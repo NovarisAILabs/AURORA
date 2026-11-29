@@ -2420,10 +2420,10 @@ export default function App() {
         onNavigate={navigate}
         sessions={chatSessions}
         activeChatId={activeChatId}
-        onSelectChat={session => { setActiveChatId(session.id); setMessages(Array.isArray(session.messages) ? session.messages : []); setDraft(""); setPage("chat"); setNotice(""); setNavigationOpen(false); }}
-        onNewChat={() => { const id = "chat-" + Date.now(); setActiveChatId(id); setMessages([]); setDraft(""); setPage("chat"); setNotice(""); setNavigationOpen(false); }}
+        onSelectChat={session => { setActiveChatId(session.id); setMessages(Array.isArray(session.messages) ? session.messages : []); setDraft(""); setPage("chat"); setNotice(""); setHistoryOpen(false); setPluginDrawerOpen(false); setProviderWorkspaceOpen(false); setWorkspaceOpen(false); setNavigationOpen(false); }}
+        onNewChat={() => { const id = "chat-" + Date.now(); setActiveChatId(id); setMessages([]); setDraft(""); setPage("chat"); setNotice(""); setHistoryOpen(false); setPluginDrawerOpen(false); setProviderWorkspaceOpen(false); setWorkspaceOpen(false); setNavigationOpen(false); }}
         userLabel={profile.nickname || profile.name || "Your AURORA space"}
-        onSignOut={authVerified ? handleSignOut : undefined}
+        onSignOut={authVerified ? () => { setNavigationOpen(false); handleSignOut(); } : undefined}
       />
       <main className={`main-layout page-${page}`}>
         <AnimatePresence mode="wait">
@@ -2509,7 +2509,7 @@ export default function App() {
                 </div>
                 {notice && <div className="notice chat-notice" role="status">{notice}<button onClick={() => setNotice("")} aria-label="Dismiss message"><X size={14} /></button></div>}
                 <form className="chat-composer glass-panel" onSubmit={(e) => { e.preventDefault(); sendMessage(); }}>
-                  <button type="button" className={"composer-tool" + (pluginDrawerOpen ? " is-active" : "")} aria-label="Open AURORA plugins" title="Plugins, agents and tools" aria-expanded={pluginDrawerOpen} onClick={() => setPluginDrawerOpen(value => !value)}><Command size={18} /></button>
+                  <button type="button" className={"composer-tool" + (pluginDrawerOpen ? " is-active" : "")} aria-label="Explore AURORA capabilities" title="Apps, tools, agents and connections" aria-expanded={pluginDrawerOpen} onClick={() => setPluginDrawerOpen(value => !value)}><Command size={18} /></button>
                   <button type="button" className="composer-tool" aria-label="Attach a file" onClick={() => setAttachmentOpen((v) => !v)} aria-expanded={attachmentOpen}><Paperclip size={18} /></button>
                   <div className="aurora-composer-input-wrap" style={{position:"relative",flex:1,minWidth:0}}>
                     {agentMention.open && agentMentionMatches.length > 0 && <div role="listbox" aria-label="Agent suggestions" style={{position:"absolute",bottom:"calc(100% + 12px)",left:0,right:0,zIndex:30,maxHeight:240,overflowY:"auto",padding:8,borderRadius:14,border:"1px solid rgba(140,180,255,.28)",background:"rgba(13,20,36,.98)",boxShadow:"0 16px 45px rgba(0,0,0,.35)"}}>
