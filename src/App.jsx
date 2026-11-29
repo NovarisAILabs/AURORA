@@ -1825,6 +1825,24 @@ export default function App() {
       const activeScheduleInstructions = schedules.filter((item) => item.status !== "cancelled" && new Date(item.startAt).getTime() <= Date.now() && Date.now() < new Date(item.endAt).getTime()).map((item) => "- " + item.title + ": " + item.instruction).join("\n");
       // Route clearly relevant requests through the shared AURORA capability tree before asking the AI.
       const liveToolResult = await auroraRuntime.surfaces.route(text, { surface: "main_chat" });
+      let capabilityDiscoveryContext = "";
+      try {
+        const capabilityPlan = await auroraRuntime.capabilityDiscovery.prepare(text);
+        if (capabilityPlan.status !== "no_generation_needed") {
+          capabilityDiscoveryContext = "AURORA CAPABILITY DISCOVERY (trusted local registry analysis):\\n" + JSON.stringify({
+            status: capabilityPlan.status,
+            risk: capabilityPlan.analysis.risk,
+            strategy: capabilityPlan.analysis.strategy,
+            matchedCapabilities: capabilityPlan.analysis.matches.map(item => ({ id: item.id, label: item.label, available: capabilityPlan.analysis.availability.find(state => state.capabilityId === item.id)?.available === true })),
+            missingIntegrations: capabilityPlan.analysis.missingIntegrations,
+            sandboxDraft: capabilityPlan.draft ? { id: capabilityPlan.draft.id, title: capabilityPlan.draft.title, sandboxOnly: true, executesCode: false, status: capabilityPlan.draft.status } : null,
+            note: capabilityPlan.note || null,
+            safety: "Do not claim the missing capability is implemented or executable. Sandbox drafts contain no code, grant no permissions and cannot perform actions."
+          }).slice(0, 5000);
+        }
+      } catch (capabilityError) {
+        capabilityDiscoveryContext = "AURORA capability discovery could not complete: " + String(capabilityError?.message || "unknown error").slice(0, 240);
+      }
       const mentionedAgent = text.match(/(?:^|\s)@([a-z][a-z0-9_.-]{2,48})(?=\s|$)/i);
       let agentExecutionContext = "";
       if (mentionedAgent) {
@@ -1843,7 +1861,7 @@ export default function App() {
       const response = await fetch(auroraApiUrl("/api/chat"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: (() => { const items = nextMessages.slice(-20); if (attachmentOverride && items.length) items[items.length - 1] = { ...items[items.length - 1], ...(attachmentOverride.mimeType?.startsWith("image/") ? { image: attachmentOverride } : { document: attachmentOverride }) }; return items; })(), profile: { ...profile, activeScheduleInstructions }, preferredProvider, preferredModel, toolContext: [liveToolResult?.context || "", agentExecutionContext].filter(Boolean).join("\n\n"), voiceIntelligence: AURORA_VOICE_INTELLIGENCE })
+        body: JSON.stringify({ messages: (() => { const items = nextMessages.slice(-20); if (attachmentOverride && items.length) items[items.length - 1] = { ...items[items.length - 1], ...(attachmentOverride.mimeType?.startsWith("image/") ? { image: attachmentOverride } : { document: attachmentOverride }) }; return items; })(), profile: { ...profile, activeScheduleInstructions }, preferredProvider, preferredModel, toolContext: [liveToolResult?.context || "", capabilityDiscoveryContext, agentExecutionContext].filter(Boolean).join("\n\n"), voiceIntelligence: AURORA_VOICE_INTELLIGENCE })
       });
       const rawResponse = await response.text();
       let data = {};
