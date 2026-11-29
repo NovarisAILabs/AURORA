@@ -91,7 +91,7 @@ function configuredProviderNames(env: Env): string[] {
 
 async function probeSupabase(env: Env): Promise<{ configured: boolean; status: "not_configured" | "reachable" | "unreachable" }> {
   const base = String(env.SUPABASE_URL || env.VITE_SUPABASE_URL || env.VITE_SUPABASE_API || "")
-    .trim().replace(/\\/$/, "").replace(/\\/(?:rest\\/v1|auth\\/v1)$/i, "");
+    .trim().replace(/\/$/, "").replace(/\/(?:rest\/v1|auth\/v1)$/i, "");
   const key = String(env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY || "").trim();
   if (!base || !key) return { configured: false, status: "not_configured" };
   try {
