@@ -2508,8 +2508,8 @@ export default function App() {
                       <span className="message-avatar"><Bot size={15} /></span>
                       <div className="message-bubble" style={{ border: "1px solid rgba(120,170,255,.24)", background: "rgba(90,130,210,.08)" }}>
                         <div className="message-label">BACKGROUND TASK · {String(task.status || task.eventType || "updated").replace(/_/g, " ").toUpperCase()}</div>
-                        <p className="message-paragraph">{task.title || "AURORA task"}{task.stepId ? " · Step " + task.stepId : ""}{task.queuePosition ? " · Queue position " + task.queuePosition : ""}</p>
-                        {["queued", "running"].includes(task.status) && <button type="button" className="message-action" onClick={() => auroraRuntime.cancelBackgroundTask(task.taskId)}>Stop task</button>}
+                        <p className="message-paragraph">{task.title || "AURORA task"}{task.persisted ? " · Interrupted history; review required" : task.stepId ? " · Step " + task.stepId : ""}{task.queuePosition ? " · Queue position " + task.queuePosition : ""}</p>
+                        {!task.persisted && ["queued", "running"].includes(task.status) && <button type="button" className="message-action" onClick={() => auroraRuntime.cancelBackgroundTask(task.taskId)}>Stop task</button>}
                         {task.verificationStatus && <small style={{ opacity: .7 }}>Verification: {task.verificationStatus.replace(/_/g, " ")}</small>}
                       </div>
                     </div>
