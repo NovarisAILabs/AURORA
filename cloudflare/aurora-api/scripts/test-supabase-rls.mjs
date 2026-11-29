@@ -8,7 +8,7 @@ assert.equal(origin.pathname, '/', 'AURORA_WORKER_URL must be a bare origin');
 assert.equal(origin.search, '', 'AURORA_WORKER_URL must not include a query');
 assert.equal(origin.hash, '', 'AURORA_WORKER_URL must not include a fragment');
 
-const supabaseUrl = (process.env.SUPABASE_URL || '').trim().replace(/\\/$/, '');
+const supabaseUrl = (process.env.SUPABASE_URL || '').trim().replace(/\/$/, '');
 const anonKey = (process.env.SUPABASE_ANON_KEY || '').trim();
 const emailA = (process.env.AURORA_RLS_TEST_USER_EMAIL || '').trim();
 const passwordA = process.env.AURORA_RLS_TEST_USER_PASSWORD || '';
