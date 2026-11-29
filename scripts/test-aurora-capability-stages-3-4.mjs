@@ -21,6 +21,7 @@ const actionEngine={
 const storage=new MemoryStorage();
 const sandbox=createAuroraCapabilitySandbox({actionEngine,storage,now:()=> "2026-11-29T00:00:00.000Z",createId:(()=>{let n=0;return()=> "test-id-"+(++n);})()});
 const discovery=createAuroraCapabilityDiscovery({actionEngine,sandbox,now:()=>1764374400000});
+sandbox.setOwner("user-a");
 
 const reused=await discovery.prepare("Export a text document for me.");
 assert.equal(reused.status,"no_generation_needed");
@@ -57,6 +58,12 @@ assert.equal(sensitive.draft,null);
 
 assert.throws(()=>sandbox.createDraft({title:"Bad code",summary:"This proposal attempts to execute code.",sourceCode:"alert(1)",steps:[]}),/Executable code/);
 assert.throws(()=>sandbox.createDraft({title:"Unknown tool",summary:"This proposal references an unknown capability.",steps:[{capabilityId:"unknown.adapter",input:{}}]}),/unregistered capability/);
+
+const isolatedSandbox = createAuroraCapabilitySandbox({actionEngine,storage,now:()=> "2026-11-29T00:00:00.000Z"});
+isolatedSandbox.setOwner("user-b");
+assert.equal(isolatedSandbox.list().length,0,"Sandbox drafts must not leak between accounts.");
+isolatedSandbox.setOwner("user-a");
+assert.ok(isolatedSandbox.list().some(item=>item.id===generated.draft.id),"The owning account can recover its sandbox drafts.");
 
 const blueprintReport=await sandbox.runContractTests(generated.draft.id);
 assert.equal(blueprintReport.passed,false);
