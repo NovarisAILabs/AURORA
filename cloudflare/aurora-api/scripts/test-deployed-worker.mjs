@@ -118,6 +118,12 @@ const { response: metadataResponse, body: metadata } = await get('/api/meta?hand
 assert.equal(metadata.ok, true, 'Metadata health must report ok=true');
 assert.ok(Array.isArray(metadata.configuredProviders), 'Metadata must return configuredProviders');
 assert.ok(metadata.integrations && typeof metadata.integrations === 'object', 'Metadata must return integration status');
+assert.equal(typeof metadata.integrations.supabaseConfigured, 'boolean',
+  'Metadata must report whether Supabase credentials are configured');
+assert.ok(['not_configured', 'reachable', 'unreachable'].includes(metadata.integrations.supabaseConnectivity),
+  'Metadata must report a safe Supabase connectivity status');
+assert.equal(metadata.integrations.supabaseAuth, metadata.integrations.supabaseConnectivity === 'reachable',
+  'Supabase auth readiness must reflect the live connectivity probe');
 if (smokeOrigin) {
   assert.equal(metadataResponse.headers.get('access-control-allow-origin'), smokeOrigin,
     'Configured smoke origin must be allowed by CORS');
@@ -126,5 +132,5 @@ if (smokeOrigin) {
 console.log('AURORA deployed Worker smoke checks passed: SPA shell, static JS asset, SPA fallback, API aliases, admin/VoiceText route preflight, health, and metadata.');
 console.log(`Platform: ${health.platform}`);
 console.log(`Stage: ${health.stage || 'unknown'}`);
-console.log(`Configured chat providers: ${metadata.configuredProviders.join(', ') || 'none'}`);
+console.log(`Configured chat providers: ${metadata.configuredProviders.join(', ') || 'none'}`);\nconsole.log(`Supabase connectivity: ${metadata.integrations.supabaseConnectivity}`);
 console.log('Client switching remains blocked pending RLS, parity, rollback, and monitoring verification.');
