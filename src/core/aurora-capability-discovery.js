@@ -32,7 +32,7 @@ function missingIntegrationHints(request) {
   return [...new Set(hints)].slice(0, 5);
 }
 
-function createAuroraCapabilityDiscovery({ actionEngine, sandbox, events = null, now = () => Date.now() } = {}) {
+function createAuroraCapabilityDiscovery({ actionEngine, sandbox, agents = null, workflows = null, extensions = null, mcpRegistry = null, events = null, now = () => Date.now() } = {}) {
   if (!actionEngine?.listCapabilities || !sandbox?.createDraft) throw new TypeError("Capability discovery requires the Action Engine and capability sandbox.");
   function rank(request) {
     const terms = words(request);
@@ -44,13 +44,33 @@ function createAuroraCapabilityDiscovery({ actionEngine, sandbox, events = null,
       return { id: capability.id, label: capability.label, category: capability.category, description: capability.description, risk: capability.risk, approvalRequired: capability.approvalRequired, score, matchedTerms: matched };
     }).filter(item => item.score > 0).sort((a, b) => b.score - a.score || a.label.localeCompare(b.label)).slice(0, 8);
   }
+  function inventoryMatches(source, terms, fields) {
+    try {
+      const values = typeof source?.list === "function" ? source.list() : [];
+      if (!Array.isArray(values)) return [];
+      return values.map(item => {
+        const text = fields.map(key => item?.[key]).filter(value => typeof value === "string").join(" ").toLowerCase();
+        const matchedTerms = terms.filter(term => text.includes(term));
+        return { id: String(item?.id || ""), name: String(item?.name || item?.title || item?.label || item?.id || "Available resource"), status: String(item?.status || "registered"), matchedTerms, score: matchedTerms.length };
+      }).filter(item => item.id && item.score > 0).sort((a,b) => b.score-a.score).slice(0,5);
+    } catch { return []; }
+  }
   async function analyze(request) {
     const text = String(request || "").trim();
     if (!text || text.length > 8000) throw new Error("Capability discovery requires a request of 1–8000 characters.");
     const matches = rank(text);
+    const terms = words(text);
+    const existing = {
+      agents: inventoryMatches(agents, terms, ["id","name","description","role"]),
+      workflows: inventoryMatches(workflows, terms, ["id","title","summary"]),
+      extensions: inventoryMatches(extensions, terms, ["id","name","version"]),
+      mcpServers: inventoryMatches(mcpRegistry, terms, ["id","name","endpoint"])
+    };
+    const resourceCount = Object.values(existing).reduce((total, items) => total + items.length, 0);
+    const totalMatches = matches.length + resourceCount;
     const actionable = ACTION_INTENT.test(text);
     const risk = classifyRisk(text);
-    const strategy = matches.length > 1 ? "compose_existing" : matches.length === 1 ? "reuse_existing" : (actionable ? "generate_missing_capability" : "answer_without_new_capability");
+    const strategy = totalMatches > 1 ? "compose_existing" : totalMatches === 1 ? "reuse_existing" : (actionable ? "generate_missing_capability" : "answer_without_new_capability");
     const coverage = matches.length === 0 ? "missing" : (matches.length > 2 ? "possible_partial" : "candidate_found");
     const availability = [];
     for (const match of matches.slice(0, 5)) {
@@ -62,7 +82,7 @@ function createAuroraCapabilityDiscovery({ actionEngine, sandbox, events = null,
       }
     }
     return Object.freeze({
-      request: text, actionable, risk, strategy, coverage, matches,
+      request: text, actionable, risk, strategy, coverage, matches, existingResources: existing,
       availability, missingIntegrations: strategy === "generate_missing_capability" ? missingIntegrationHints(text) : [],
       automaticGenerationAllowed: strategy === "generate_missing_capability" && (risk === "low" || risk === "medium"),
       requiresHumanApproval: strategy === "generate_missing_capability" && (risk === "high" || risk === "critical"),
