@@ -4,7 +4,7 @@
  let executed = 0;
  let preparedTaskId = null;
  const deps = {
-  taskOrchestrator: { createPlan: input => ({ id:"task-preview-1", title:input.title, summary:input.summary, steps:input.steps.map(step=>({...step,label:"Prepared "+step.capabilityId,risk:"medium",approvalRequired:true})) }) },
+  taskOrchestrator: { createPlan: input => ({ id:"task-preview-1", title:input.title, summary:input.summary, steps:input.steps.map(step=>({...step,label:"Prepared "+step.capabilityId,risk:"medium",approvalRequired:true})) }), runPlan: async () => ({status:"confirmation_required"}) },
   onPlanPrepared: id => { preparedTaskId = id; },
   actionEngine: { listCapabilities: () => [
    { id:"android.open_app", label:"Open app", category:"device", risk:"medium", approvalRequired:true },
@@ -46,7 +46,9 @@
  const research = await agents.research("latest science news");
  assert.equal(research.kind,"research_tool_result");
  assert.equal(research.untrustedSourceContent,true);
- for (const id of ["browser","writing","developer","device"]) assert.equal(agents[id]("review").actionsExecuted,false);
+ for (const id of ["browser","device"]) assert.equal(agents[id]("review").actionsExecuted,false);
+ assert.equal((await agents.writing("review")).actionsExecuted,false);
+ assert.equal((await agents.developer("review")).actionsExecuted,false);
  assert.equal(executed,0,"agent executors must never run Action Engine side effects");
  const unsupported = createAuroraAgentExecutors({...deps,planActions:()=>({unsupported:true,unsupportedClauses:["send message"]})}).planner("send message");
  assert.equal(unsupported.kind,"needs_clarification");
