@@ -175,7 +175,7 @@ const dataInventory = createAuroraDataInventory({
   auth_session: () => ({ label: "Android sign-in session", location: nativeSecureStorage.isAvailable() ? "Android Keystore-backed encrypted storage" : "Browser session storage", count: null, encrypted: nativeSecureStorage.isAvailable(), note: "This inventory never reads or displays session contents." })
 });
 const specialists = createAuroraSpecialistCoordinator({ maxParallel: 3 });
-const agentRegistry = createAuroraAgentRegistry({ specialists, tasks: taskOrchestrator, events: auroraEvents });
+const agentRegistry = createAuroraAgentRegistry({ specialists, tasks: taskOrchestrator, events: auroraEvents, workspace: workspaceStore });
 const agentOrchestrator = createAuroraAgentOrchestrator({ agents: agentRegistry, events: auroraEvents });
 actionEngine.registerCapability({
   id: "agents.collaborate", label: "Collaborate with specialist agents", category: "agents",
