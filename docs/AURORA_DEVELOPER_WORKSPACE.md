@@ -73,3 +73,36 @@ The UI must continue to identify unavailable integrations accurately. It must no
 8. Separately approved repository, commit, pull-request and deployment actions.
 
 No production credentials or secrets belong in the repository or client bundle.
+
+
+## Stage 3 — Capability discovery and gap analysis
+
+- Every actionable chat request can be checked against the live Action Engine capability catalogue before the model answers.
+- Discovery considers registered capabilities plus existing agents, workflows, installed extensions and connected MCP server manifests.
+- Results distinguish reuse, composition, missing capability and ordinary model-only requests.
+- Low- and medium-risk missing capability requests automatically create a declarative sandbox blueprint.
+- High- and critical-risk requests are not auto-generated; they require a reviewed scope before a draft is created.
+- Gap analysis lists likely missing adapters such as a trusted developer/build service, messaging provider, calendar connector, payment integration or media adapter.
+- Discovery never fabricates a registered adapter, never grants permissions and never treats an agent profile as proof of execution.
+- The chat model receives a bounded discovery summary and must describe a sandbox blueprint as a proposal, not as a completed feature.
+- A Capabilities tab in the Agent workspace exposes discovery, reusable resource matches, sandbox drafts and test receipts.
+
+## Stage 4 — Sandbox and verification infrastructure
+
+- Generated capability drafts use a strict declarative format: identity, purpose, risk, allowlisted registered capability references, bounded JSON inputs and missing integration requirements.
+- Drafts reject source code, executable functions, JavaScript payloads and unknown capability IDs.
+- Sandbox records explicitly declare `sandboxOnly`, `executesCode:false`, `networkAccess:false`, no permission grants and no production publication.
+- Contract tests inspect registered capability availability and validate sample inputs through the Action Engine's read-only validation method.
+- Contract tests never invoke capability executors, never access external services and never make device changes.
+- Verification receipts record each check, status, timestamp and explicit `executed:false` / `sideEffects:false` evidence.
+- Only passing drafts can be published, and publication is restricted to AURORA's local sandbox catalogue after explicit user approval.
+- Missing adapters or incomplete inputs block verification; they are not marked as passing.
+- Actual production capability adapters remain separately implemented, reviewed, permissioned and verified through the shared Action Engine.
+
+### Stage 3–4 acceptance
+
+Run `npm run test:aurora-capability-stages-3-4` for gap analysis, reuse matching, risk gating, code rejection, sandbox contract verification and non-production publication checks. The dedicated GitHub Actions workflow also runs the Vite production build.
+
+### Deliberate boundary
+
+AURORA does not download and execute generated code, install arbitrary packages, or silently grant a new tool access to accounts/devices. If a requested feature needs a genuinely new adapter, AURORA creates a clear proposal and identifies the missing trusted integration. The feature becomes executable only after that adapter is implemented and registered through the normal permission and verification system.
