@@ -56,6 +56,11 @@ try {
   assertOk(ownRead, 'User A own-row read');
   assert.equal(ownRead.data?.length, 1, 'User A must be able to read its own row.');
 
+  const ownUpdate = await request(`/api/data/aurora_rls_probe?id=eq.${encodeURIComponent(rowId)}`, tokenA,
+    'PATCH', { payload: nonce + '-owner-updated' }, 'return=representation');
+  assertOk(ownUpdate, 'User A own-row update');
+  assert.equal(ownUpdate.data?.length, 1, 'User A must be able to update its own row.');
+
   const crossRead = await request(`/api/data/aurora_rls_probe?select=id&id=eq.${encodeURIComponent(rowId)}`, tokenB);
   assertOk(crossRead, 'User B cross-user read');
   assert.deepEqual(crossRead.data, [], 'User B must not see User A row.');
@@ -67,7 +72,7 @@ try {
 
   const afterUpdate = await request(`/api/data/aurora_rls_probe?select=payload&id=eq.${encodeURIComponent(rowId)}`, tokenA);
   assertOk(afterUpdate, 'User A post-update verification');
-  assert.equal(afterUpdate.data?.[0]?.payload, nonce, 'Cross-user update must leave User A row unchanged.');
+  assert.equal(afterUpdate.data?.[0]?.payload, nonce + '-owner-updated', 'Cross-user update must leave User A row unchanged.');
 
   const crossDelete = await request(`/api/data/aurora_rls_probe?id=eq.${encodeURIComponent(rowId)}`, tokenB,
     'DELETE', undefined, 'return=representation');
@@ -77,7 +82,7 @@ try {
   const afterDelete = await request(`/api/data/aurora_rls_probe?select=id&id=eq.${encodeURIComponent(rowId)}`, tokenA);
   assertOk(afterDelete, 'User A post-delete verification');
   assert.equal(afterDelete.data?.length, 1, 'Cross-user delete must leave User A row intact.');
-  console.log('Supabase RLS integration passed: two distinct users authenticated; owner CRUD access works; cross-user read, update, and delete are blocked.');
+  console.log('Supabase RLS integration passed: two distinct users authenticated; owner insert, read, update, and cleanup delete work; cross-user read, update, and delete are blocked.');
 } finally {
   if (rowId) {
     const cleanup = await request(`/api/data/aurora_rls_probe?id=eq.${encodeURIComponent(rowId)}`, tokenA,
