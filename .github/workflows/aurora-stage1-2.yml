@@ -1,0 +1,32 @@
+name: AURORA Stage 1-2 Acceptance
+
+on:
+  push:
+    branches:
+      - feature/provider-gateway-registry
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "scripts/test-aurora-workspace-store.mjs"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/aurora-stage1-2.yml"
+
+jobs:
+  stage-1-2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Verify Stage 1 and Stage 2 contracts
+        run: npm run test:aurora-stage1-2
