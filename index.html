@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#080a12" />
+    <meta name="description" content="Meet AURORA, your personal AI assistant for conversations, learning, research, writing and everyday productivity. One intelligent workspace, ready when you are." />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta name="googlebot" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="https://aurora-api.schoolershubit5.workers.dev/" />
+    <title>AURORA — Your Personal AI Assistant</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="AURORA" />
+    <meta property="og:title" content="AURORA — Your Personal AI Assistant" />
+    <meta property="og:description" content="Conversations, learning, research, writing and everyday productivity in one intelligent workspace." />
+    <meta property="og:url" content="https://aurora-api.schoolershubit5.workers.dev/" />
+    <meta property="og:locale" content="en_US" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="AURORA — Your Personal AI Assistant" />
+    <meta name="twitter:description" content="Conversations, learning, research, writing and everyday productivity in one intelligent workspace." />
+  </head>
+  <body>
+    <div id="root">
+      <main style="min-height:100vh;display:grid;place-items:center;padding:24px;background:#050812;color:#edf5ff;font-family:system-ui">
+        <section style="max-width:480px;text-align:center;padding:28px;border:1px solid rgba(130,190,255,.2);border-radius:20px;background:#0c1628">
+          <div style="color:#7ce7ff;font-size:11px;letter-spacing:.22em;font-weight:700">AURORA</div>
+          <h1 style="font-size:23px;margin:14px 0 8px">Starting your workspace…</h1>
+          <p style="color:#aab9d0;line-height:1.6;margin:0">Loading the AURORA interface.</p>
+        </section>
+      </main>
+    </div>
+    <script>
+      (() => {
+        const root = document.getElementById("root");
+        let reported = false;
+        const showStartupFailure = (reason) => {
+          if (reported || !root || !root.textContent.includes("Starting your workspace")) return;
+          reported = true;
+          const safeReason = String(reason || "The application script did not complete startup").slice(0, 700);
+          root.innerHTML = "";
+          const panel = document.createElement("main");
+          panel.style.cssText = "min-height:100vh;display:grid;place-items:center;padding:24px;background:#050812;color:#edf5ff;font-family:system-ui";
+          const section = document.createElement("section");
+          section.style.cssText = "width:min(560px,100%);padding:26px;border-radius:22px;border:1px solid rgba(130,190,255,.22);background:#0c1628;box-shadow:0 24px 80px rgba(0,0,0,.4)";
+          const heading = document.createElement("h1");
+          heading.textContent = "AURORA startup is stuck";
+          heading.style.cssText = "font-size:24px;margin:0 0 10px";
+          const explanation = document.createElement("p");
+          explanation.textContent = "The page loaded, but its application code did not finish starting. This diagnostic helps identify what failed.";
+          explanation.style.cssText = "color:#aab9d0;line-height:1.6";
+          const detail = document.createElement("pre");
+          detail.textContent = safeReason;
+          detail.style.cssText = "white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto;padding:14px;border-radius:12px;background:rgba(0,0,0,.28);color:#ffd5a6;font-size:12px";
+          const reload = document.createElement("button");
+          reload.textContent = "Reload AURORA";
+          reload.onclick = () => location.reload();
+          reload.style.cssText = "margin-top:12px;width:100%;padding:13px;border:0;border-radius:12px;background:linear-gradient(110deg,#5bd8ed,#8d9cff);color:#07111d;font-weight:750";
+          section.append(heading, explanation, detail, reload);
+          panel.append(section);
+          root.append(panel);
+        };
+        window.addEventListener("error", (event) => {
+          if (event.target && (event.target.tagName === "SCRIPT" || event.target.tagName === "LINK")) {
+            showStartupFailure("AURORA application asset failed to load: " + (event.target.src || event.target.href || "unknown asset"));
+          } else if (event.message) {
+            showStartupFailure("JavaScript error: " + event.message + (event.filename ? " (" + event.filename + ":" + event.lineno + ")" : ""));
+          }
+        }, true);
+        window.addEventListener("unhandledrejection", (event) => {
+          const reason = event.reason && (event.reason.stack || event.reason.message) || event.reason;
+          showStartupFailure("Uncaught startup promise: " + String(reason || "unknown rejection"));
+        });
+        window.setTimeout(() => {
+          showStartupFailure("Startup timeout after 12 seconds. The JavaScript entry point may not have loaded, may have been blocked, or may have failed before React could mount. Check the application asset request and browser console.");
+        }, 12000);
+      })();
+    </script>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

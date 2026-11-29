@@ -1,0 +1,26 @@
+(async () => {
+ const assert = await import("node:assert/strict");
+ const { createAuroraAgentOrchestrator } = await import("../src/core/aurora-agent-orchestrator.js");
+ const { createAuroraMcpRegistry } = await import("../src/core/aurora-mcp-registry.js");
+ const agentDefs = [{id:"research"},{id:"planner"},{id:"writer"}];
+ const agents = { get:id=>agentDefs.find(x=>x.id===id)||null, run:async(id,request)=>({status:"completed",result:id+" reviewed "+request}) };
+ const orchestrator=createAuroraAgentOrchestrator({agents});
+ const collab=await orchestrator.collaborate({request:"Review this plan",agentIds:["research","planner"]});
+ assert.equal(collab.status,"completed"); assert.equal(collab.results.length,2); assert.equal(collab.actionsExecuted,false);
+ await assert.rejects(()=>orchestrator.collaborate({request:"x",agentIds:["research","research"]}),/unique/i);
+ await assert.rejects(()=>orchestrator.collaborate({request:"x",agentIds:["research","planner","writer","fourth"]}),/one and three/i);
+ const store=new Map(); const storage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)};
+ let connected=false,executed=0;
+ const registry=createAuroraMcpRegistry({storage,getCapabilities:()=>[{id:"memory.search"}],actionEngine:{execute:async req=>{executed++;return {status:"completed",req};}}});
+ registry.registerAdapter("exa",{connect:async()=>{connected=true;return {connected:true};},disconnect:async()=>{connected=false;}});
+ const manifest={id:"exa",name:"Exa MCP",endpoint:"https://mcp.example.com/mcp",capabilities:["memory.search"]};
+ assert.equal(registry.preview(manifest).status,"approval_required");
+ await assert.rejects(()=>registry.connect(manifest),/approval/i);
+ assert.throws(()=>registry.preview({...manifest,endpoint:"http://mcp.example.com"}),/HTTPS/i);
+ await registry.connect(manifest,{approved:true,consent:true});
+ assert.equal(connected,true); assert.equal(registry.list().length,1);
+ await registry.invoke("exa","memory.search",{query:"notes"}); assert.equal(executed,1);
+ await assert.rejects(()=>registry.invoke("exa","device.open_app",{}),/not approved/i);
+ assert.equal(await registry.disconnect("exa"),true); assert.equal(connected,false); assert.equal(registry.list().length,0);
+ console.log("AURORA stages 5–6 orchestration and MCP registry tests passed.");
+})().catch(error=>{console.error(error);process.exitCode=1;});

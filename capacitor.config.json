@@ -1,0 +1,8 @@
+{
+  "appId": "com.aurora.assistant",
+  "appName": "AURORA",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false
+  }
+}
