@@ -1,9 +1,9 @@
 import { handleResearch } from './research';
 import { runAuroraMcpResearch } from './mcp';
 import { clearResearchMemory, readResearchMemory, saveResearchMemory } from './research-memory';
-import { AURORA_PROVIDER_REGISTRY, configuredProviders, providerEndpoint, resolveProviderModel } from './provider-registry';
+import { AURORA_PROVIDER_REGISTRY, configuredProviders, providerEndpoint, resolveProviderModel, type ProviderEnvironment } from './provider-registry';
 import { routeAuroraRequest } from './model-router';
-interface ChatEnv {
+interface ChatEnv extends ProviderEnvironment {
   [key:string]: string | undefined;
   GROQ_API_KEY?:string; OPENROUTER_API_KEY?:string; GEMINI_API_KEY?:string;
   GROQ_MODEL?:string; GEMINI_MODEL?:string; OPENROUTER_MODEL?:string;
@@ -193,6 +193,28 @@ export async function handleChat(request:Request,env:ChatEnv):Promise<Response>{
    if(provider==='groq'){model=provider===route.selectedProvider?route.selectedModel:resolveProviderModel(env,provider,'text');
     if(hasImages&&provider!==route.selectedProvider)model=resolveProviderModel(env,provider,'image');const messages=[{role:'system',content:systemText},...body.messages.map((m:any)=>m.image?{role:m.role,content:[{type:'text',text:m.content},{type:'image_url',image_url:{url:'data:'+m.image.mimeType+';base64,'+m.image.data}}]}:{role:m.role,content:m.content})];response=await fetch(providerEndpoint(provider),{method:'POST',headers:{Authorization:'Bearer '+env.GROQ_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({model,messages,temperature:0.7,max_completion_tokens:1200}),signal:AbortSignal.timeout(18000)});data=await response.json().catch(()=>({}));const answer=data?.choices?.[0]?.message?.content;if(response.ok&&typeof answer==='string'&&answer.trim()){if(route.mode==='automatic')await setPreferred(env,provider);return reply({reply:answer.trim(),model:data.model||model,provider,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task:route.task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h)}
    }else if(provider==='openrouter'){model=provider===route.selectedProvider?route.selectedModel:resolveProviderModel(env,provider,'text');const messages=[{role:'system',content:systemText},...body.messages.map(openRouterMessage)];response=await fetch(providerEndpoint(provider),{method:'POST',headers:{Authorization:'Bearer '+env.OPENROUTER_API_KEY,'Content-Type':'application/json','X-Title':'AURORA'},body:JSON.stringify({model,messages,temperature:0.7,max_tokens:1200}),signal:AbortSignal.timeout(18000)});data=await response.json().catch(()=>({}));const answer=data?.choices?.[0]?.message?.content;if(response.ok&&typeof answer==='string'&&answer.trim()){if(route.mode==='automatic')await setPreferred(env,provider);return reply({reply:answer.trim(),model:data.model||model,provider,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task:route.task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h)}
+   }else if(provider==='openai'||provider==='xai'){
+    model=provider===route.selectedProvider?route.selectedModel:resolveProviderModel(env,provider,'text');
+    const apiKey=provider==='openai'?env.OPENAI_API_KEY:env.XAI_API_KEY;
+    const responseEndpoint=providerEndpoint(provider);
+    const messages=[{role:'system',content:systemText},...body.messages.map((m:any)=>m.image?{role:m.role,content:[{type:'text',text:m.content},{type:'image_url',image_url:{url:'data:'+m.image.mimeType+';base64,'+m.image.data}}]}:{role:m.role,content:m.content})];
+    response=await fetch(responseEndpoint,{method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify({model,messages,max_tokens:1200}),signal:AbortSignal.timeout(25000)});
+    data=await response.json().catch(()=>({}));
+    const answer=data?.choices?.[0]?.message?.content;
+    if(response.ok&&typeof answer==='string'&&answer.trim()){
+     if(route.mode==='automatic')await setPreferred(env,provider);
+     return reply({reply:answer.trim(),model:data.model||model,provider,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task:route.task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h);
+    }
+   }else if(provider==='anthropic'){
+    model=provider===route.selectedProvider?route.selectedModel:resolveProviderModel(env,provider,'text');
+    const messages=body.messages.map((m:any)=>({role:m.role,content:m.image?[{type:'text',text:m.content},{type:'image',source:{type:'base64',media_type:m.image.mimeType,data:m.image.data}}]:m.content}));
+    response=await fetch(providerEndpoint(provider),{method:'POST',headers:{'x-api-key':env.ANTHROPIC_API_KEY!,'anthropic-version':'2023-06-01','Content-Type':'application/json'},body:JSON.stringify({model,max_tokens:1200,system:systemText,messages}),signal:AbortSignal.timeout(25000)});
+    data=await response.json().catch(()=>({}));
+    const answer=Array.isArray(data?.content)?data.content.filter((part:any)=>part.type==='text').map((part:any)=>part.text).join('').trim():'';
+    if(response.ok&&answer){
+     if(route.mode==='automatic')await setPreferred(env,provider);
+     return reply({reply:answer,model:data.model||model,provider,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task:route.task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h);
+    }
    }else{const candidates=[...new Set([provider===route.selectedProvider?route.selectedModel:resolveProviderModel(env,provider,task), 'gemini-2.5-flash','gemini-2.5-flash-lite','gemini-flash-latest'])];for(const candidate of candidates){model=candidate;response=await fetch(providerEndpoint(provider)+'/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers:{'x-goog-api-key':env.GEMINI_API_KEY!,'Content-Type':'application/json'},body:JSON.stringify({systemInstruction:{parts:[{text:systemText}]},contents:geminiContents(body.messages),generationConfig:{temperature:0.7,maxOutputTokens:1200}}),signal:AbortSignal.timeout(18000)});data=await response.json().catch(()=>({}));if(response.ok)break;if(![400,404].includes(response.status))break;}const answer=data?.candidates?.[0]?.content?.parts?.map((p:any)=>typeof p.text==='string'?p.text:'').join('').trim();if(response.ok&&answer){if(route.mode==='automatic')await setPreferred(env,provider);return reply({reply:answer,model,provider,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task:route.task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h)}}
    const status=response.status;const message=text(data?.error?.message,140)||'Provider returned no reply';failures.push({provider,status,message});
   }catch(e:any){failures.push({provider,status:0,message:text(e?.message,140)||'Provider request failed'})}
