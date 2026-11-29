@@ -12,6 +12,8 @@ import CreativeLearningWorkspace from "./components/CreativeLearningWorkspace";
 import PredictiveDashboard from "./components/PredictiveDashboard";
 import IntelligenceEcosystemWorkspace from "./components/IntelligenceEcosystemWorkspace";
 import ChatboxPluginDrawer from "./components/ChatboxPluginDrawer.jsx";
+import ProviderWorkspace from "./components/ProviderWorkspace.jsx";
+import AuroraWorkspace from "./components/AuroraWorkspace.jsx";
 import AgentWorkspace from "./components/AgentWorkspace.jsx";
 import AgentWorkspaceBoundary from "./components/AgentWorkspaceBoundary.jsx";
 import AdminAgentFactoryPanel from "./components/AdminAgentFactoryPanel.jsx";
@@ -25,7 +27,7 @@ import {
   Activity, ArrowDown, ArrowLeft, ArrowLeftRight, ArrowUp, AudioLines, BookOpen, CalendarDays, Calculator, Copy, Bot,
   Bell, CalendarClock, Camera, Check, ChevronRight, CircleHelp, Clock3, Command, FileText, House,
   Image as ImageIcon, Mic, MoreHorizontal, NotebookPen, Paperclip, Pause, Play, Plus, Send, Settings2, ShieldCheck, RotateCcw,
-  SlidersHorizontal, Sparkles, MessageCircle, Search, SquarePen, Timer, Trash2, UserRound, Volume2, VolumeX, WandSparkles, X, GraduationCap, ArrowUpRight, Languages, History, Mail, LockKeyhole, Eye, EyeOff, MapPinned, Maximize2, Minimize2
+  SlidersHorizontal, Sparkles, MessageCircle, Search, SquarePen, Timer, Trash2, UserRound, Volume2, VolumeX, WandSparkles, X, GraduationCap, ArrowUpRight, Languages, History, Mail, LockKeyhole, Eye, EyeOff, MapPinned, Maximize2, Minimize2, Cpu
 } from "lucide-react";
 
 
@@ -449,6 +451,7 @@ export default function App() {
   const [authBusy, setAuthBusy] = useState(false);
   const [authMessage, setAuthMessage] = useState("");
   const [authSession, setAuthSession] = useState(() => { try { return JSON.parse(localStorage.getItem("aurora-auth-session") || "null"); } catch { return null; } });
+  useEffect(() => { try { const ownerId = authSession?.user?.id || "guest"; auroraRuntime.workspace.setOwner(ownerId); auroraRuntime.capabilitySandbox.setOwner(ownerId); } catch (error) { console.warn("AURORA local project scope unavailable", error); } }, [authSession?.user?.id]);
   const [authStorageReady, setAuthStorageReady] = useState(() => !AuroraNative.isAndroid());
   const [guestMode, setGuestMode] = useState(false);
   const [authVerified, setAuthVerified] = useState(false);
@@ -529,6 +532,13 @@ export default function App() {
   const [executorLog, setExecutorLog] = useState([{ role: "system", text: "Executor ready. Try â€œrun system diagnosticsâ€, â€œtest live AI providersâ€, â€œopen tools workspaceâ€, or â€œopen custom schedulesâ€." }]);
   const [providerTests, setProviderTests] = useState(null);
   const [draft, setDraft] = useState("");
+  const chatComposerRef = useRef(null);
+  const [agentMention, setAgentMention] = useState({ open: false, query: "", start: 0, end: 0 });
+  const agentMentionMatches = useMemo(() => auroraRuntime.agents.list().filter(agent => !agentMention.query || (agent.name + " " + agent.id + " " + agent.description).toLowerCase().includes(agentMention.query.toLowerCase())).slice(0, 7), [agentMention.query]);
+  const [selectedProvider, setSelectedProvider] = useState(() => { try { return localStorage.getItem("aurora-selected-model-provider") || "auto"; } catch { return "auto"; } });
+  const [selectedModel, setSelectedModel] = useState(() => { try { return localStorage.getItem("aurora-selected-model-id") || ""; } catch { return ""; } });
+  const [providerWorkspaceOpen, setProviderWorkspaceOpen] = useState(false);
+  const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const [chatSessions, setChatSessions] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem("aurora-chat-sessions") || "[]");
@@ -985,6 +995,13 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    try { localStorage.setItem("aurora-selected-model-provider", selectedProvider); } catch {}
+  }, [selectedProvider]);
+  useEffect(() => {
+    try { if (selectedModel) localStorage.setItem("aurora-selected-model-id", selectedModel); else localStorage.removeItem("aurora-selected-model-id"); } catch {}
+  }, [selectedModel]);
+
+  useEffect(() => {
     try { localStorage.setItem("aurora-selected-voice", selectedVoice); } catch {}
   }, [selectedVoice]);
 
@@ -1026,7 +1043,7 @@ export default function App() {
       const id = activeChatId || ("chat-" + Date.now());
       const firstUserMessage = safeMessages.find((message) => message.role === "user")?.content || "New conversation";
       const existing = current.find((session) => session.id === id);
-      const updated = { id, title: String(firstUserMessage).replace(/\s+/g, " ").slice(0, 48), messages: safeMessages, updatedAt: Date.now() };
+      const updated = { id, providerId: existing?.providerId || selectedProvider || "auto", title: String(firstUserMessage).replace(/\s+/g, " ").slice(0, 48), messages: safeMessages, updatedAt: Date.now() };
       return existing ? current.map((session) => session.id === id ? updated : session).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 30) : [updated, ...current].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 30);
     });
   }, [messages, activeChatId]);
@@ -1616,6 +1633,81 @@ export default function App() {
     }
   }
 
+  function selectProviderWorkspace(provider, model = "") {
+    const nextProvider = provider || "auto";
+    if (nextProvider === selectedProvider) {
+      setSelectedModel(model || "");
+      return;
+    }
+    setSelectedProvider(nextProvider);
+    setSelectedModel(model || "");
+    const matching = chatSessions
+      .filter((session) => (session.providerId || "auto") === nextProvider)
+      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
+    if (matching) {
+      setActiveChatId(matching.id);
+      setMessages(Array.isArray(matching.messages) ? matching.messages : []);
+    } else {
+      const id = "chat-" + nextProvider + "-" + Date.now();
+      setActiveChatId(id);
+      setMessages([]);
+    }
+    setDraft("");
+    setNotice("");
+    setPage("chat");
+  }
+
+  function handleComposerChange(event) {
+    const value = event.target.value;
+    const caret = event.target.selectionStart ?? value.length;
+    setDraft(value);
+    const before = value.slice(0, caret);
+    const at = before.lastIndexOf("@");
+    const validStart = at >= 0 && (at === 0 || /\s/.test(before[at - 1]));
+    const token = validStart ? before.slice(at + 1) : "";
+    if (validStart && !/[\s@]/.test(token) && token.length <= 48) {
+      setAgentMention({ open: true, query: token, start: at, end: caret });
+    } else {
+      setAgentMention(current => current.open ? { ...current, open: false } : current);
+    }
+    requestAnimationFrame(() => {
+      const field = event.target;
+      field.style.height = "auto";
+      field.style.height = Math.min(field.scrollHeight, 160) + "px";
+    });
+  }
+
+  function handleComposerKeyDown(event) {
+    if (event.key === "Escape" && agentMention.open) {
+      event.preventDefault();
+      setAgentMention(current => ({ ...current, open: false }));
+      return;
+    }
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      if (agentMention.open && agentMentionMatches.length) {
+        insertAgentMention(agentMentionMatches[0]);
+        return;
+      }
+      sendMessage();
+    }
+  }
+
+  function insertAgentMention(agent) {
+    const start = agentMention.start;
+    const end = agentMention.end;
+    const next = draft.slice(0, start) + "@" + agent.id + " " + draft.slice(end);
+    setDraft(next);
+    setAgentMention(current => ({ ...current, open: false }));
+    requestAnimationFrame(() => {
+      if (chatComposerRef.current) {
+        chatComposerRef.current.focus();
+        const position = start + agent.id.length + 2;
+        chatComposerRef.current.setSelectionRange(position, position);
+      }
+    });
+  }
+
   async function sendMessage(textOverride, attachmentOverride = null) {
     const text = (textOverride ?? draft).trim();
     if (!text || busy) return;
@@ -1728,11 +1820,39 @@ export default function App() {
         if (soundOn || assistantSessionVoiceReplyRef.current) speak(searchReply, { force: assistantSessionVoiceReplyRef.current, assistantSession: assistantSessionVoiceReplyRef.current });
         return;
       }
-      let preferredProvider;
-      try { preferredProvider = localStorage.getItem("aurora-active-ai-provider") || undefined; } catch {}
+      const preferredProvider = selectedProvider === "auto" ? undefined : selectedProvider;
+      const preferredModel = selectedProvider === "auto" ? undefined : (selectedModel || undefined);
       const activeScheduleInstructions = schedules.filter((item) => item.status !== "cancelled" && new Date(item.startAt).getTime() <= Date.now() && Date.now() < new Date(item.endAt).getTime()).map((item) => "- " + item.title + ": " + item.instruction).join("\n");
       // Route clearly relevant requests through the shared AURORA capability tree before asking the AI.
       const liveToolResult = await auroraRuntime.surfaces.route(text, { surface: "main_chat" });
+      let capabilityDiscoveryContext = "";
+      try {
+        const capabilityPlan = await auroraRuntime.capabilityDiscovery.prepare(text);
+        if (capabilityPlan.status !== "no_generation_needed") {
+          capabilityDiscoveryContext = "AURORA CAPABILITY DISCOVERY (trusted local registry analysis):\\n" + JSON.stringify({
+            status: capabilityPlan.status,
+            risk: capabilityPlan.analysis.risk,
+            strategy: capabilityPlan.analysis.strategy,
+            matchedCapabilities: capabilityPlan.analysis.matches.map(item => ({ id: item.id, label: item.label, available: capabilityPlan.analysis.availability.find(state => state.capabilityId === item.id)?.available === true })),
+            missingIntegrations: capabilityPlan.analysis.missingIntegrations,
+            sandboxDraft: capabilityPlan.draft ? { id: capabilityPlan.draft.id, title: capabilityPlan.draft.title, sandboxOnly: true, executesCode: false, status: capabilityPlan.draft.status } : null,
+            note: capabilityPlan.note || null,
+            safety: "Do not claim the missing capability is implemented or executable. Sandbox drafts contain no code, grant no permissions and cannot perform actions."
+          }).slice(0, 5000);
+        }
+      } catch (capabilityError) {
+        capabilityDiscoveryContext = "AURORA capability discovery could not complete: " + String(capabilityError?.message || "unknown error").slice(0, 240);
+      }
+      const mentionedAgent = text.match(/(?:^|\s)@([a-z][a-z0-9_.-]{2,48})(?=\s|$)/i);
+      let agentExecutionContext = "";
+      if (mentionedAgent) {
+        const agent = auroraRuntime.agents.get(mentionedAgent[1].toLowerCase());
+        if (agent) {
+          const agentRequest = text.replace(mentionedAgent[0], " ").trim();
+          const agentResult = await auroraRuntime.agents.run(agent.id, agentRequest || text);
+          agentExecutionContext = "AGENT EXECUTION RESULT (actual local executor result; not proof of external changes):\n" + JSON.stringify(agentResult).slice(0, 7000);
+        }
+      }
       if (liveToolResult?.error) {
         setMessages((current) => [...current, { role: "assistant", content: liveToolResult.error }]);
         if (soundOn || assistantSessionVoiceReplyRef.current) speak(liveToolResult.error, { force: assistantSessionVoiceReplyRef.current, assistantSession: assistantSessionVoiceReplyRef.current });
@@ -1741,7 +1861,7 @@ export default function App() {
       const response = await fetch(auroraApiUrl("/api/chat"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: (() => { const items = nextMessages.slice(-20); if (attachmentOverride && items.length) items[items.length - 1] = { ...items[items.length - 1], ...(attachmentOverride.mimeType?.startsWith("image/") ? { image: attachmentOverride } : { document: attachmentOverride }) }; return items; })(), profile: { ...profile, activeScheduleInstructions }, preferredProvider, toolContext: liveToolResult?.context || "", voiceIntelligence: AURORA_VOICE_INTELLIGENCE })
+        body: JSON.stringify({ messages: (() => { const items = nextMessages.slice(-20); if (attachmentOverride && items.length) items[items.length - 1] = { ...items[items.length - 1], ...(attachmentOverride.mimeType?.startsWith("image/") ? { image: attachmentOverride } : { document: attachmentOverride }) }; return items; })(), profile: { ...profile, activeScheduleInstructions }, preferredProvider, preferredModel, toolContext: [liveToolResult?.context || "", capabilityDiscoveryContext, agentExecutionContext].filter(Boolean).join("\n\n"), voiceIntelligence: AURORA_VOICE_INTELLIGENCE })
       });
       const rawResponse = await response.text();
       let data = {};
@@ -1753,7 +1873,7 @@ export default function App() {
       const reply = String(data.reply || "").trim();
       if (!reply) throw new Error("AURORA returned an empty response.");
       if (["groq", "openrouter", "gemini"].includes(data.provider)) { try { localStorage.setItem("aurora-active-ai-provider", data.provider); } catch {} }
-      setMessages((current) => [...current, { role: "assistant", content: reply }]);
+      setMessages((current) => [...current, { role: "assistant", content: reply, provider: data.provider || "aurora", model: data.model || "", routing: data.routing || null }]);
       if (soundOn || assistantSessionVoiceReplyRef.current) speak(reply, { force: assistantSessionVoiceReplyRef.current, assistantSession: assistantSessionVoiceReplyRef.current });
     } catch (error) {
       setNotice(error.message || "Couldn't reach AURORA's AI service. Check the Vercel environment variables.");
@@ -2342,11 +2462,15 @@ export default function App() {
                 <div className="chat-heading">
                   <div className="chat-title-wrap"><span className="mini-orb"><Orb compact speaking={speaking} /></span><div><h1>AURORA <span>CHAT</span></h1><p><span className="live-dot" /> Your assistant is here</p></div></div>
                   <div className="chat-heading-actions">
+                    <button className={"icon-button" + (workspaceOpen ? " is-active" : "")} onClick={() => { setWorkspaceOpen(open => !open); setProviderWorkspaceOpen(false); setChatToolsOpen(false); }} aria-label="Open shared workspace" aria-expanded={workspaceOpen} title="Shared project workspace"><FileText size={18} /></button>
+                    <button className={"icon-button" + (providerWorkspaceOpen ? " is-active" : "")} onClick={() => setProviderWorkspaceOpen(open => !open)} aria-label="Choose AI model" aria-expanded={providerWorkspaceOpen} title="Models and provider workspaces"><Cpu size={18} /></button>
                     <button className={"icon-button chat-tools-toggle " + (chatToolsOpen ? "is-active" : "")} onClick={() => { setChatToolsOpen((open) => !open); setHistoryOpen(false); }} aria-label="Chat workspace shortcuts" aria-expanded={chatToolsOpen} aria-controls="chat-workspace-shortcuts" title="Workspace shortcuts"><Command size={18} /></button>
                     <button className="icon-button" onClick={() => { setHistoryOpen((open) => !open); setChatToolsOpen(false); }} aria-label="Chat history" title="Chat history"><History size={18} /></button>
                     <button className="icon-button" onClick={() => { const id = "chat-" + Date.now(); setActiveChatId(id); setMessages([]); setDraft(""); setHistoryOpen(false); setChatToolsOpen(false); setNotice(""); }} aria-label="New conversation" title="New conversation"><SquarePen size={18} /></button>
                   </div>
                 </div>
+                {providerWorkspaceOpen && <ProviderWorkspace selectedProvider={selectedProvider} selectedModel={selectedModel} onSelect={selectProviderWorkspace} onClose={() => setProviderWorkspaceOpen(false)} />}
+                {workspaceOpen && <AuroraWorkspace onClose={() => setWorkspaceOpen(false)} initialPanel="overview" />}
                 {chatToolsOpen && <section className="chat-workspace-shortcuts" id="chat-workspace-shortcuts" aria-label="AURORA workspace shortcuts">
                   <div className="chat-workspace-shortcuts-heading"><div><span className="panel-eyebrow">QUICK ACCESS</span><strong>Open a workspace</strong></div><button type="button" className="chat-shortcuts-close" onClick={() => setChatToolsOpen(false)} aria-label="Close workspace shortcuts"><X size={15}/></button></div>
                   <div className="chat-workspace-shortcuts-grid">
@@ -2354,6 +2478,7 @@ export default function App() {
                     <button type="button" onClick={() => { setChatToolsOpen(false); navigate("maps"); }}><MapPinned size={17}/><span><strong>Maps & places</strong><small>Explore locations and routes</small></span><ChevronRight size={15}/></button>
                     <button type="button" onClick={() => { setChatToolsOpen(false); navigate("library"); }}><BookOpen size={17}/><span><strong>Knowledge library</strong><small>Return to saved knowledge</small></span><ChevronRight size={15}/></button>
                     <button type="button" onClick={() => { setChatToolsOpen(false); navigate("activities"); }}><Activity size={17}/><span><strong>Daily insights</strong><small>Tasks, reminders and activity</small></span><ChevronRight size={15}/></button>
+                    <button type="button" onClick={() => { setChatToolsOpen(false); setWorkspaceOpen(true); }}><FileText size={17}/><span><strong>Shared workspace</strong><small>Projects, files, editor and canvas</small></span><ChevronRight size={15}/></button>
                     <button type="button" onClick={() => { setChatToolsOpen(false); navigate("agents"); }}><Bot size={17}/><span><strong>AI Agents</strong><small>Manage, create and coordinate agents</small></span><ChevronRight size={15}/></button>
                   </div>
                 </section>}
@@ -2365,7 +2490,7 @@ export default function App() {
                   {messages.map((message, index) => (
                     <div key={index} className={`message-row ${message.role === "user" ? "message-user" : "message-assistant"}`}>
                       {message.role === "assistant" && <span className="message-avatar"><Sparkles size={15} /></span>}
-                      <div className="message-bubble"><div className="message-label">{message.role === "user" ? "YOU" : "AURORA"}</div>{message.role === "assistant" ? <FormattedMessage content={message.content} onChoice={(choice) => sendMessage(choice)} /> : <p className="message-paragraph">{message.content}</p>}{message.role === "assistant" && <div className="message-actions"><button type="button" className="message-action" onClick={() => copyAssistantMessage(message.content)}><Copy size={13}/> Copy</button><button type="button" className="speak-message" onClick={() => speak(message.content.replace(/\[\[CHOICES:[\s\S]*?\]\]/g, ""))}><Volume2 size={14}/> Read aloud</button></div>}</div>
+                      <div className="message-bubble"><div className="message-label">{message.role === "user" ? "YOU" : (message.provider && message.provider !== "aurora" ? "AURORA · " + String(message.provider).toUpperCase() : "AURORA")}{message.role === "assistant" && message.model ? " · " + message.model : ""}</div>{message.role === "assistant" ? <FormattedMessage content={message.content} onChoice={(choice) => sendMessage(choice)} /> : <p className="message-paragraph">{message.content}</p>}{message.role === "assistant" && <div className="message-actions"><button type="button" className="message-action" onClick={() => copyAssistantMessage(message.content)}><Copy size={13}/> Copy</button><button type="button" className="speak-message" onClick={() => speak(message.content.replace(/\[\[CHOICES:[\s\S]*?\]\]/g, ""))}><Volume2 size={14}/> Read aloud</button></div>}</div>
                     </div>
                   ))}
                   {busy && <div className="message-row message-assistant"><span className="message-avatar"><Sparkles size={15} /></span><div className="message-bubble"><div className="message-label">AURORA</div><div className="typing-indicator"><i /><i /><i /></div></div></div>}
@@ -2375,7 +2500,14 @@ export default function App() {
                 <form className="chat-composer glass-panel" onSubmit={(e) => { e.preventDefault(); sendMessage(); }}>
                   <button type="button" className={"composer-tool" + (pluginDrawerOpen ? " is-active" : "")} aria-label="Open AURORA plugins" title="Plugins, agents and tools" aria-expanded={pluginDrawerOpen} onClick={() => setPluginDrawerOpen(value => !value)}><Command size={18} /></button>
                   <button type="button" className="composer-tool" aria-label="Attach a file" onClick={() => setAttachmentOpen((v) => !v)} aria-expanded={attachmentOpen}><Paperclip size={18} /></button>
-                  <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Message AURORA..." aria-label="Message AURORA" />
+                  <div className="aurora-composer-input-wrap" style={{position:"relative",flex:1,minWidth:0}}>
+                    {agentMention.open && agentMentionMatches.length > 0 && <div role="listbox" aria-label="Agent suggestions" style={{position:"absolute",bottom:"calc(100% + 12px)",left:0,right:0,zIndex:30,maxHeight:240,overflowY:"auto",padding:8,borderRadius:14,border:"1px solid rgba(140,180,255,.28)",background:"rgba(13,20,36,.98)",boxShadow:"0 16px 45px rgba(0,0,0,.35)"}}>
+                      {agentMentionMatches.map(agent=><button key={agent.id} type="button" role="option" aria-selected="false" onClick={()=>insertAgentMention(agent)} style={{width:"100%",display:"flex",alignItems:"center",gap:10,padding:"9px 10px",border:0,borderRadius:10,background:"transparent",color:"inherit",textAlign:"left",cursor:"pointer"}}>
+                        <span style={{width:30,height:30,borderRadius:10,display:"grid",placeItems:"center",background:"rgba(130,115,240,.18)"}}><Bot size={16}/></span><span style={{minWidth:0,flex:1}}><strong style={{display:"block",fontSize:12}}>{agent.name}</strong><small style={{display:"block",opacity:.65,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>@{agent.id} · {agent.description}</small></span>
+                      </button>)}
+                    </div>}
+                    <textarea ref={chatComposerRef} value={draft} onChange={handleComposerChange} onKeyDown={handleComposerKeyDown} rows={1} placeholder="Message AURORA… use @ to select an agent" aria-label="Message AURORA" style={{display:"block",width:"100%",minHeight:38,maxHeight:160,resize:"none",overflowY:"auto",border:0,outline:0,background:"transparent",color:"inherit",font:"inherit",lineHeight:1.45,padding:"8px 2px",boxSizing:"border-box"}} />
+                  </div>
                   <button type="button" className={`composer-tool mic-tool ${listening ? "is-listening" : ""}`} onClick={toggleMic} aria-label="Use microphone"><Mic size={18} /></button>
                   <button className="send-button" type="submit" disabled={!draft.trim() || busy} aria-label="Send message">{busy ? <span className="mini-loader" /> : <ArrowUp size={20} />}</button>
                 </form>
@@ -2842,6 +2974,7 @@ export default function App() {
                   {pulseToolsOpen && <div className="aurora-pulse-tools-grid">
                     <button type="button" className="aurora-pulse-tool-card" onClick={() => { setPulseToolsOpen(false); setPulsePluginDrawerOpen(true); }}><Command size={19}/> Plugins & agents</button>
                     <button type="button" className="aurora-pulse-tool-card" onClick={() => { setPulseToolsOpen(false); setPulseOpen(false); navigate("agents"); }}><Bot size={19}/> Agent workspace</button>
+                    <button type="button" className="aurora-pulse-tool-card" onClick={() => { setPulseToolsOpen(false); setPulseOpen(false); setPage("chat"); setWorkspaceOpen(true); }}><FileText size={19}/> Shared workspace</button>
                     <button type="button" className="aurora-pulse-tool-card" onClick={() => { setPulseToolsOpen(false); setPulseOpen(false); openTool("search"); }}><Sparkles size={19}/> Web search</button>
                     <button type="button" className="aurora-pulse-tool-card" onClick={() => { setPulseToolsOpen(false); setPulseOpen(false); openTool("calculator"); }}><Calculator size={19}/> Calculator</button>
                     <button type="button" className="aurora-pulse-tool-card" onClick={() => { setPulseToolsOpen(false); setPulseOpen(false); openTool("study"); }}><GraduationCap size={19}/> Study</button>

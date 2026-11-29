@@ -1,6 +1,8 @@
 import { handleChat } from './chat';
 import { getMcpStatus } from './mcp';
 import { researchMemoryConfigured } from './research-memory';
+import { providerCatalog } from './model-router';
+import type { ProviderEnvironment } from './provider-registry';
 import { handleCalling } from './calling';
 export { AuroraCallsDurableObject } from './calling';
 import { handleResearch } from './research';
@@ -14,7 +16,7 @@ import { handleMediaSearch } from './media-search';
 import { handleAdmin, handleAdminCode, handleVersionedChat } from './admin';
 import { handleAgentFactory, handlePublishedAgentCatalog, handleAgentOutcome, runScheduledAgentFactory, AuroraAgentFactoryDurableObject } from './agent-factory';
 export { AuroraAgentFactoryDurableObject };
-interface Env {
+interface Env extends ProviderEnvironment {
   [key: string]: any;
   LEGACY_API_ORIGIN?: string;
   AURORA_BACKEND_STAGE?: string;
@@ -85,8 +87,14 @@ function jsonWithHeaders(body: unknown, headers: Headers, status = 200): Respons
 }
 
 function configuredProviderNames(env: Env): string[] {
-  return [env.GROQ_API_KEY ? "groq" : null, env.OPENROUTER_API_KEY ? "openrouter" : null, env.GEMINI_API_KEY ? "gemini" : null]
-    .filter((value): value is string => Boolean(value));
+  return [
+    env.GROQ_API_KEY ? "groq" : null,
+    env.OPENROUTER_API_KEY ? "openrouter" : null,
+    env.GEMINI_API_KEY ? "gemini" : null,
+    env.OPENAI_API_KEY ? "openai" : null,
+    env.ANTHROPIC_API_KEY ? "anthropic" : null,
+    env.XAI_API_KEY ? "xai" : null
+  ].filter((value): value is string => Boolean(value));
 }
 
 async function probeSupabase(env: Env): Promise<{ configured: boolean; status: "not_configured" | "reachable" | "unreachable" }> {
@@ -133,7 +141,7 @@ async function handleMetadata(request: Request, env: Env, route: string): Promis
     return jsonWithHeaders({
       ok: true, service: "AURORA API", method: request.method,
       configuredProviders: providers,
-      providerOrder: ["groq", "openrouter", "gemini"].filter(provider => providers.includes(provider)),
+      providerOrder: ["groq", "openrouter", "gemini", "openai", "anthropic", "xai"].filter(provider => providers.includes(provider)),
       providerState: sharedState ? "shared-kv-and-client-sticky" : "client-sticky-plus-instance-fallback",
       integrations: {
         supabaseConfigured: supabaseProbe.configured,
@@ -155,6 +163,19 @@ async function handleMetadata(request: Request, env: Env, route: string): Promis
     const supabaseAnonKey = env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY || "";
     if (!supabaseUrl || !supabaseAnonKey) return jsonWithHeaders({ error: "Public sign-in configuration is not available on the server." }, headers, 503);
     return jsonWithHeaders({ supabaseUrl, supabaseAnonKey }, headers);
+  }
+
+  if (route === "providers") {
+    const providers = providerCatalog(env);
+    return jsonWithHeaders({
+      providers,
+      routing: {
+        mode: "automatic",
+        manualSelection: true,
+        fallback: true,
+        healthSemantics: "configured credentials indicate readiness only; live health is reported after a provider request"
+      }
+    }, headers);
   }
 
   if (route === "models") {
@@ -293,6 +314,7 @@ export default {
     if (url.pathname === "/api/health") return handleMetadata(request, env, "health");
     if (url.pathname === "/api/public-config") return handleMetadata(request, env, "public-config");
     if (url.pathname === "/api/models") return handleMetadata(request, env, "models");
+    if (url.pathname === "/api/providers") return handleMetadata(request, env, "providers");
 
     if (url.pathname.startsWith("/api/calls")) {
       return handleCalling(request, env);

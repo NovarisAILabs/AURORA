@@ -53,6 +53,9 @@ import { auroraNearby } from "../lib/aurora-nearby";
 import { createAuroraExperimentalIntelligence } from "./aurora-experimental-intelligence";
 import { createAuroraCertificationLedger } from "./aurora-certification-ledger";
 import { createAuroraCompanyOperatingSystem } from "./aurora-company-operating-system.js";
+import { createAuroraWorkspaceStore } from "./aurora-workspace-store.js";
+import { createAuroraCapabilitySandbox } from "./aurora-capability-sandbox.js";
+import { createAuroraCapabilityDiscovery } from "./aurora-capability-discovery.js";
 import { createAuroraUniversalEnvironmentEngine } from "./aurora-universal-environment-engine.js";
 
 const approvalBroker = createAuroraApprovalBroker();
@@ -71,6 +74,7 @@ const actionEngine = createAuroraCapabilityRuntime({
   }
 });
 const taskOrchestrator = createAuroraTaskOrchestrator(actionEngine);
+const workspaceStore = createAuroraWorkspaceStore();
 const memorySync = createAuroraMemorySync(auroraMemory, { isConsentGranted: () => auroraConsents.isGranted("memory.cloud_sync", "supabase") });
 const appEnv = import.meta.env || {};
 const supabaseMemoryAdapter = createAuroraSupabaseMemoryAdapter({
@@ -173,7 +177,7 @@ const dataInventory = createAuroraDataInventory({
   auth_session: () => ({ label: "Android sign-in session", location: nativeSecureStorage.isAvailable() ? "Android Keystore-backed encrypted storage" : "Browser session storage", count: null, encrypted: nativeSecureStorage.isAvailable(), note: "This inventory never reads or displays session contents." })
 });
 const specialists = createAuroraSpecialistCoordinator({ maxParallel: 3 });
-const agentRegistry = createAuroraAgentRegistry({ specialists, tasks: taskOrchestrator, events: auroraEvents });
+const agentRegistry = createAuroraAgentRegistry({ specialists, tasks: taskOrchestrator, events: auroraEvents, workspace: workspaceStore });
 const agentOrchestrator = createAuroraAgentOrchestrator({ agents: agentRegistry, events: auroraEvents });
 actionEngine.registerCapability({
   id: "agents.collaborate", label: "Collaborate with specialist agents", category: "agents",
@@ -183,6 +187,8 @@ actionEngine.registerCapability({
   execute: input => agentOrchestrator.collaborate(input)
 });
 const pluginCatalog = createAuroraPluginCatalog({ getCapabilities: () => actionEngine.listCapabilities(), getAgents: () => agentRegistry.list(), extensions: extensionRegistry, mcpRegistry, actionEngine, events: auroraEvents });
+const capabilitySandbox = createAuroraCapabilitySandbox({ actionEngine, events: auroraEvents });
+const capabilityDiscovery = createAuroraCapabilityDiscovery({ actionEngine, sandbox: capabilitySandbox, agents: agentRegistry, workflows: auroraWorkflows, extensions: extensionRegistry, mcpRegistry, events: auroraEvents });
 const reliability = createAuroraReliabilityCoordinator({ events: auroraEvents, taskJournal: auroraTaskJournal });
 const environmentMonitor = createAuroraEnvironmentMonitor({ events: auroraEvents });
 const contextSessions = createAuroraContextSessions({ events: auroraEvents });
@@ -193,6 +199,8 @@ specialists.register({ id: "context_intelligence", label: "Context and research"
 const agentExecutors = createAuroraAgentExecutors({
   actionEngine,
   planActions: planAuroraActions,
+  taskOrchestrator,
+  onPlanPrepared: (taskId) => { latestPendingTaskId = taskId; },
   memory: auroraMemory,
   knowledge: auroraKnowledge,
   knowledgeUniverse: auroraKnowledgeUniverse,
@@ -855,6 +863,7 @@ async function routeMessage(text, options = {}) {
 }
 
 const auroraRuntime = Object.freeze({
+  workspace: workspaceStore,
   layers: auroraLayerRegistry,
   actions: actionEngine,
   approvals: approvalBroker,
@@ -874,6 +883,8 @@ const auroraRuntime = Object.freeze({
   cancelTask: (taskId) => taskOrchestrator.cancelPlan(taskId),
   memorySync,
   capabilityIntelligence,
+  capabilityDiscovery,
+  capabilitySandbox,
   consents: auroraConsents,
   universalSearch,
   extensions: extensionRegistry,

@@ -25,12 +25,57 @@ Implemented route groups:
 - `GET /api/admin`: verifies the signed-in administrator against `ADMIN_EMAIL_ALLOWLIST` and reports configured provider presence without exposing secrets.
 - `POST /api/admin-execute`: administrator-only live provider diagnostics for Groq, OpenRouter, and Gemini; responses redact likely credentials and provider URLs.
 - `POST /api/v1/chat`: authenticated versioned chat alias with the legacy 1–20 message and 6,000-character validation contract, routed to the Worker chat engine.
-- `POST /api/chat`: text chat with Groq → OpenRouter → Gemini fallback, including validated PDF/image/audio-video attachments, adaptive voice-intelligence instructions, turn-taking guidance, teaching modes, and Core task planning.
+- `GET /api/providers`: credential-safe provider catalogue, model choices, configuration status and supported tasks. `POST /api/chat`: text chat with task-aware provider routing and fallback, including validated PDF/image/audio-video attachments, adaptive voice-intelligence instructions, turn-taking guidance, teaching modes, and Core task planning.
 - `GET|POST /api/voicetext`: compatibility alias for persistent VoiceText job creation, section processing, and status retrieval. It uses the same Supabase caller verification and server-only VoiceText token as `/api/voicetext-transcribe`.
 - `GET /api/auth/user`: verifies the caller's Supabase bearer token.
 - `GET|POST|PATCH|DELETE /api/data/{table}`: caller-token PostgREST proxy. Supabase Row Level Security remains the authorization boundary; no service-role key is used.
 - `POST /api/admin-code` and `POST /api/admin?handler=code`: administrator-only Worker code editor. It restricts edits to three allowlisted source files, checks exact unique patch targets against full file contents, creates an isolated `aurora-executor/*` branch, and opens a review PR. It never merges or deploys.
 - Routes with explicit credential-readiness fallback may still use `LEGACY_API_ORIGIN` until their required Worker secrets are configured. Unknown `/api/*` paths also use the fixed-origin HTTPS fallback.
+
+
+## External model providers and chat workspaces
+
+The server-side registry supports Groq, OpenRouter, Google Gemini, OpenAI, Anthropic Claude, and xAI Grok. Configure only the providers intended for use as Cloudflare Worker secrets:
+
+| Provider | Worker secret | Optional model override |
+| --- | --- | --- |
+| Groq | `GROQ_API_KEY` | `GROQ_MODEL`, `GROQ_VISION_MODEL` |
+| OpenRouter | `OPENROUTER_API_KEY` | `OPENROUTER_MODEL` |
+| Gemini | `GEMINI_API_KEY` | `GEMINI_MODEL` |
+| OpenAI | `OPENAI_API_KEY` | `OPENAI_MODEL` |
+| Anthropic Claude | `ANTHROPIC_API_KEY` | `ANTHROPIC_MODEL` |
+| xAI Grok | `XAI_API_KEY` | `XAI_MODEL` |
+
+Never put provider credentials in Vite variables, browser code, Android assets, repository files, or chat messages. A provider without a configured secret is excluded from routing. Configured means a secret exists, not that the upstream service is currently healthy. Provider APIs may have separate usage charges, so configure spending controls with the provider before enabling paid API access.
+
+OpenAI uses its chat completions API, Claude uses the Anthropic Messages API, xAI uses its current Responses API with request storage disabled, Gemini uses generateContent, and Groq/OpenRouter retain their existing adapters. Task compatibility is enforced before a provider is attempted. xAI is currently text-only in this adapter; unsupported task types are not advertised.
+
+The Models & Workspaces panel is integrated into the main chat. AURORA Auto is the default. Manual provider/model selection is request-scoped, and each provider selection opens its own locally persisted conversation thread. Microsoft 365 / Graph is shown separately as an integration ecosystem; a Microsoft OAuth connector is not yet implemented and no Copilot model connection is claimed.
+
+## Unified provider gateway and model registry
+
+The chat Worker now uses one server-side provider registry as the source of truth
+for provider identity, endpoint, default model, optional vision model, credentials,
+and supported task types. The registry includes Groq, OpenRouter, Google Gemini, OpenAI, Anthropic Claude, and xAI Grok. Provider secrets remain Cloudflare Worker secrets and are never
+returned to the client.
+
+The gateway filters providers by task compatibility before attempting a request: text, image, PDF/document, and audio/video. It honours an explicitly requested compatible provider/model, otherwise uses task intent and complexity to rank configured providers, then falls back through compatible providers. Model defaults can be overridden with GROQ_MODEL, GROQ_VISION_MODEL, OPENROUTER_MODEL, GEMINI_MODEL, OPENAI_MODEL, ANTHROPIC_MODEL, and XAI_MODEL Worker variables.
+
+The web chat now exposes a Models & Workspaces panel. AURORA Auto is the default; a user can select a configured provider and a registry-listed model. Manual overrides apply only to that request and do not mutate shared automatic preferences. Provider credentials, upstream access, model entitlements, and task compatibility still determine actual availability.
+
+The provider registry contract is checked by npm run test:contracts through
+scripts/test-provider-registry.mjs.
+
+
+## Intelligent model routing and provider catalogue
+
+The chat Worker now runs a task-aware router before calling an upstream model. It classifies the request intent (coding, research, analysis, learning, writing, or general), estimates low/medium/high complexity from explicit request signals, and combines that with the attachment task to choose an ordered list of configured, compatible providers. The first provider is attempted first; failures and timeouts fall through to the remaining compatible providers.
+
+Clients may pass `preferredProvider` and/or `preferredModel` in the chat request for an explicit override. Overrides are validated against configured providers, task compatibility, and the model IDs exposed by the registry. Unsupported or unavailable overrides return HTTP 400 rather than silently selecting another model. Without an override, routing remains automatic.
+
+`GET /api/providers` returns a credential-safe provider catalogue containing provider IDs, labels, configured/readiness state, supported task types, and registry model choices. It never returns API keys. A configured status means credentials exist; it is not an upstream uptime probe. Successful chat responses include routing mode, intent, complexity, task, attempted providers, and the provider's successful status. Failed requests include per-provider status diagnostics without credential material.
+
+This endpoint and request contract provide the backend foundation for the future in-app model picker and provider workspaces. The current change does not yet add those UI surfaces.
 
 ## Private server-side Agent Factory
 
@@ -127,7 +172,7 @@ Required Worker runtime configuration:
 
 - `LEGACY_API_ORIGIN`: bare HTTPS origin for the current legacy API.
 - `SUPABASE_URL` and `SUPABASE_ANON_KEY` (or supported compatibility variables).
-- At least one of `GROQ_API_KEY`, `OPENROUTER_API_KEY`, or `GEMINI_API_KEY` for chat.
+- At least one of `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `XAI_API_KEY` for chat.
 - `AURORA_ALLOWED_ORIGIN`: exact additional web origins when required.
 
 Optional integrations include Upstash, Exa MCP, Cloudflare Browser Run,
