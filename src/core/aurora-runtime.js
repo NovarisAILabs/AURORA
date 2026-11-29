@@ -193,6 +193,8 @@ specialists.register({ id: "context_intelligence", label: "Context and research"
 const agentExecutors = createAuroraAgentExecutors({
   actionEngine,
   planActions: planAuroraActions,
+  taskOrchestrator,
+  onPlanPrepared: (taskId) => { latestPendingTaskId = taskId; },
   memory: auroraMemory,
   knowledge: auroraKnowledge,
   knowledgeUniverse: auroraKnowledgeUniverse,
