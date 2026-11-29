@@ -1,6 +1,7 @@
 import { handleChat } from './chat';
 import { getMcpStatus } from './mcp';
 import { researchMemoryConfigured } from './research-memory';
+import { providerCatalog } from './model-router';
 import { handleCalling } from './calling';
 export { AuroraCallsDurableObject } from './calling';
 import { handleResearch } from './research';
@@ -157,6 +158,19 @@ async function handleMetadata(request: Request, env: Env, route: string): Promis
     return jsonWithHeaders({ supabaseUrl, supabaseAnonKey }, headers);
   }
 
+  if (route === "providers") {
+    const providers = providerCatalog(env);
+    return jsonWithHeaders({
+      providers,
+      routing: {
+        mode: "automatic",
+        manualSelection: true,
+        fallback: true,
+        healthSemantics: "configured credentials indicate readiness only; live health is reported after a provider request"
+      }
+    }, headers);
+  }
+
   if (route === "models") {
     if (!env.GEMINI_API_KEY) return jsonWithHeaders({ error: "GEMINI_API_KEY is not configured on the server." }, headers, 503);
     try {
@@ -293,6 +307,7 @@ export default {
     if (url.pathname === "/api/health") return handleMetadata(request, env, "health");
     if (url.pathname === "/api/public-config") return handleMetadata(request, env, "public-config");
     if (url.pathname === "/api/models") return handleMetadata(request, env, "models");
+    if (url.pathname === "/api/providers") return handleMetadata(request, env, "providers");
 
     if (url.pathname.startsWith("/api/calls")) {
       return handleCalling(request, env);
