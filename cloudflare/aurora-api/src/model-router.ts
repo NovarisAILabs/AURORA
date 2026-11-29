@@ -45,10 +45,13 @@ export function estimateAuroraComplexity(query: string, messageCount = 1): Auror
   return "low";
 }
 
-export function taskPriority(intent: AuroraIntent, task: AuroraTask): AuroraProvider[] {
+export function taskPriority(intent: AuroraIntent, task: AuroraTask, complexity: AuroraComplexity): AuroraProvider[] {
   if (task === "media" || task === "document") return ["gemini", "openrouter", "groq"];
-  if (intent === "coding" || intent === "analysis") return ["openrouter", "gemini", "groq"];
+  if (complexity === "high" && (intent === "coding" || intent === "analysis")) return ["openrouter", "gemini", "groq"];
+  if (complexity === "high") return ["gemini", "openrouter", "groq"];
+  if (intent === "coding" || intent === "analysis") return ["openrouter", "groq", "gemini"];
   if (intent === "research") return ["gemini", "openrouter", "groq"];
+  if (complexity === "medium") return ["gemini", "groq", "openrouter"];
   return ["groq", "gemini", "openrouter"];
 }
 
@@ -79,7 +82,8 @@ export function routeAuroraRequest(args: {
     }
     if (!manualProvider) return null;
   }
-  if (args.preferredProvider && AURORA_PROVIDER_REGISTRY.some(p => p.id === args.preferredProvider)) {
+  if (args.preferredProvider) {
+    if (!AURORA_PROVIDER_REGISTRY.some(p => p.id === args.preferredProvider)) return null;
     manualProvider = args.preferredProvider as AuroraProvider;
   }
   if (manualProvider && (!compatible.includes(manualProvider) ||
@@ -90,11 +94,11 @@ export function routeAuroraRequest(args: {
   }
 
   const mode = manualProvider ? "manual" : "automatic";
-  const preferred = manualProvider || taskPriority(intent, args.task).find(id => compatible.includes(id)) || compatible[0];
+  const preferred = manualProvider || taskPriority(intent, args.task, complexity).find(id => compatible.includes(id)) || compatible[0];
   const ordered = mode === "manual"
     ? orderProviders(compatible, preferred)
-    : [...taskPriority(intent, args.task).filter(id => compatible.includes(id)),
-       ...compatible.filter(id => !taskPriority(intent, args.task).includes(id))];
+    : [...taskPriority(intent, args.task, complexity).filter(id => compatible.includes(id)),
+       ...compatible.filter(id => !taskPriority(intent, args.task, complexity).includes(id))];
   const selectedProvider = ordered[0];
   return {
     task: args.task,
