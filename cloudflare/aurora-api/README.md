@@ -205,3 +205,32 @@ The `POST /api/media-generate` route runs in the Cloudflare Worker when the
 Supabase URL, anon key, and Gemini key are configured. It verifies the caller
 before contacting the provider and returns generated image data to the
 authenticated client. Keep provider credentials in Worker secrets only.
+
+
+## Live Supabase authentication and RLS verification
+
+The Worker already verifies the caller's access token at `/api/auth/user`
+and forwards that same caller JWT to PostgREST at `/api/data/{table}`. It
+never substitutes a service-role key. To prove the behavior against real
+policies, this repository includes a disposable test table and a two-user
+integration probe:
+
+1. Run `supabase/aurora_rls_probe.sql` once in the existing Supabase project's
+   SQL Editor. This creates only `public.aurora_rls_probe`, grants table
+   operations to authenticated users, and restricts every row to its
+   `owner_id = auth.uid()`.
+2. Create or use two separate, non-production Supabase test accounts and sign
+   both in to obtain their access tokens. Do not commit tokens or paste them
+   into chat.
+3. For automatic CI verification, add GitHub Actions repository secrets
+   `AURORA_RLS_TEST_USER_TOKEN` and `AURORA_RLS_TEST_OTHER_TOKEN`. The tokens
+   must belong to different users. They are optional; when absent, CI reports
+   the RLS probe as skipped rather than claiming it passed.
+4. Run `AURORA_WORKER_URL=https://aurora-api.schoolershubit5.workers.dev npm run test:deployed`
+   from this directory. The probe authenticates both users, checks owner
+   insert/read, and verifies the second user cannot read, update, or delete
+   the first user's row. It removes its temporary row afterward.
+
+The probe tests this dedicated table only. It does not certify every
+application table's policies, and it does not change the Worker's
+`rowLevelSecurityVerified` release gate or authorize switching clients.
