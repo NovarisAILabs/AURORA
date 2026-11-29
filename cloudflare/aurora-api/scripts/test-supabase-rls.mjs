@@ -82,7 +82,13 @@ try {
   const afterDelete = await request(`/api/data/aurora_rls_probe?select=id&id=eq.${encodeURIComponent(rowId)}`, tokenA);
   assertOk(afterDelete, 'User A post-delete verification');
   assert.equal(afterDelete.data?.length, 1, 'Cross-user delete must leave User A row intact.');
-  console.log('Supabase RLS integration passed: two distinct users authenticated; owner insert, read, update, and cleanup delete work; cross-user read, update, and delete are blocked.');
+
+  const ownDelete = await request(`/api/data/aurora_rls_probe?id=eq.${encodeURIComponent(rowId)}`, tokenA,
+    'DELETE', undefined, 'return=representation');
+  assertOk(ownDelete, 'User A own-row delete');
+  assert.equal(ownDelete.data?.length, 1, 'User A must be able to delete its own row.');
+  rowId = '';
+  console.log('Supabase RLS integration passed: two distinct users authenticated; owner insert, read, update, and delete work; cross-user read, update, and delete are blocked.');
 } finally {
   if (rowId) {
     const cleanup = await request(`/api/data/aurora_rls_probe?id=eq.${encodeURIComponent(rowId)}`, tokenA,
