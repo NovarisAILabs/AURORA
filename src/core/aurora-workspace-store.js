@@ -49,12 +49,14 @@ function defaultState(now) {
 
 function createAuroraWorkspaceStore({ storage = globalThis.localStorage, now = () => Date.now() } = {}) {
   let memoryState = null;
+  let ownerKey = "guest";
   const listeners = new Set();
+  const currentStorageKey = () => STORAGE_KEY + ":" + ownerKey;
 
   function read() {
     if (storage?.getItem) {
       try {
-        const parsed = JSON.parse(storage.getItem(STORAGE_KEY) || "null");
+        const parsed = JSON.parse(storage.getItem(currentStorageKey()) || "null");
         if (parsed?.version === 1 && Array.isArray(parsed.projects) && parsed.projects.length <= MAX_PROJECTS) return parsed;
       } catch { /* corrupted local data fails closed to a fresh workspace */ }
     }
@@ -69,7 +71,7 @@ function createAuroraWorkspaceStore({ storage = globalThis.localStorage, now = (
   function write(state) {
     memoryState = clone(state);
     if (storage?.setItem) {
-      try { storage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+      try { storage.setItem(currentStorageKey(), JSON.stringify(state)); }
       catch { throw new Error("Workspace storage is unavailable or full. Export your work before continuing."); }
     }
     notify(state);
@@ -79,7 +81,7 @@ function createAuroraWorkspaceStore({ storage = globalThis.localStorage, now = (
     let state = read();
     if (!state.projects?.length) state = defaultState(now);
     if (!state.projects.some(project => project.id === state.activeProjectId)) state.activeProjectId = state.projects[0].id;
-    if (!memoryState && !storage?.getItem?.(STORAGE_KEY)) write(state);
+    if (!memoryState && !storage?.getItem?.(currentStorageKey())) write(state);
     return state;
   }
   function getState() { return clone(ensure()); }
@@ -198,12 +200,22 @@ function createAuroraWorkspaceStore({ storage = globalThis.localStorage, now = (
     write(state);
     return clone(file);
   }
+  function setOwner(ownerId) {
+    const next = String(ownerId || "guest").trim().toLowerCase();
+    if (!/^[a-z0-9_-]{1,128}$/.test(next)) throw new Error("Workspace owner ID is invalid.");
+    if (next === ownerKey) return getState();
+    ownerKey = next;
+    memoryState = null;
+    const state = ensure();
+    notify(state);
+    return clone(state);
+  }
   function subscribe(listener) {
     if (typeof listener !== "function") throw new Error("A workspace listener is required.");
     listeners.add(listener);
     return () => listeners.delete(listener);
   }
-  return Object.freeze({ getState, listProjects, getProject, getActiveProject, createProject, setActiveProject, createFile, updateFile, deleteFile, addActivity, restoreRevision, subscribe });
+  return Object.freeze({ getState, listProjects, getProject, getActiveProject, createProject, setActiveProject, setOwner, createFile, updateFile, deleteFile, addActivity, restoreRevision, subscribe });
 }
 
 export { createAuroraWorkspaceStore, STORAGE_KEY as AURORA_WORKSPACE_STORAGE_KEY };
