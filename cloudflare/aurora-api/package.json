@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test:contracts": "node scripts/test-agent-factory-contracts.mjs && node scripts/test-mcp-architecture.mjs && node scripts/test-worker-contracts.mjs",
     "test:smoke-contracts": "node scripts/test-deployed-worker-contracts.mjs",
-    "test:deployed": "node scripts/test-deployed-worker.mjs",
+    "test:deployed": "node scripts/test-deployed-worker.mjs && node scripts/test-supabase-rls.mjs",
     "test:preflight": "node scripts/deployment-preflight.mjs"
   },
   "devDependencies": {
