@@ -193,17 +193,27 @@ export async function handleChat(request:Request,env:ChatEnv):Promise<Response>{
    if(provider==='groq'){model=provider===route.selectedProvider?route.selectedModel:resolveProviderModel(env,provider,'text');
     if(hasImages&&provider!==route.selectedProvider)model=resolveProviderModel(env,provider,'image');const messages=[{role:'system',content:systemText},...body.messages.map((m:any)=>m.image?{role:m.role,content:[{type:'text',text:m.content},{type:'image_url',image_url:{url:'data:'+m.image.mimeType+';base64,'+m.image.data}}]}:{role:m.role,content:m.content})];response=await fetch(providerEndpoint(provider),{method:'POST',headers:{Authorization:'Bearer '+env.GROQ_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({model,messages,temperature:0.7,max_completion_tokens:1200}),signal:AbortSignal.timeout(18000)});data=await response.json().catch(()=>({}));const answer=data?.choices?.[0]?.message?.content;if(response.ok&&typeof answer==='string'&&answer.trim()){if(route.mode==='automatic')await setPreferred(env,provider);return reply({reply:answer.trim(),model:data.model||model,provider,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task:route.task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h)}
    }else if(provider==='openrouter'){model=provider===route.selectedProvider?route.selectedModel:resolveProviderModel(env,provider,'text');const messages=[{role:'system',content:systemText},...body.messages.map(openRouterMessage)];response=await fetch(providerEndpoint(provider),{method:'POST',headers:{Authorization:'Bearer '+env.OPENROUTER_API_KEY,'Content-Type':'application/json','X-Title':'AURORA'},body:JSON.stringify({model,messages,temperature:0.7,max_tokens:1200}),signal:AbortSignal.timeout(18000)});data=await response.json().catch(()=>({}));const answer=data?.choices?.[0]?.message?.content;if(response.ok&&typeof answer==='string'&&answer.trim()){if(route.mode==='automatic')await setPreferred(env,provider);return reply({reply:answer.trim(),model:data.model||model,provider,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task:route.task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h)}
-   }else if(provider==='openai'||provider==='xai'){
+   }else if(provider==='openai'){
     model=provider===route.selectedProvider?route.selectedModel:resolveProviderModel(env,provider,'text');
-    const apiKey=provider==='openai'?env.OPENAI_API_KEY:env.XAI_API_KEY;
-    const responseEndpoint=providerEndpoint(provider);
     const messages=[{role:'system',content:systemText},...body.messages.map((m:any)=>m.image?{role:m.role,content:[{type:'text',text:m.content},{type:'image_url',image_url:{url:'data:'+m.image.mimeType+';base64,'+m.image.data}}]}:{role:m.role,content:m.content})];
-    response=await fetch(responseEndpoint,{method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify({model,messages,max_tokens:1200}),signal:AbortSignal.timeout(25000)});
+    response=await fetch(providerEndpoint(provider),{method:'POST',headers:{Authorization:'Bearer '+env.OPENAI_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({model,messages,max_completion_tokens:1200}),signal:AbortSignal.timeout(25000)});
     data=await response.json().catch(()=>({}));
     const answer=data?.choices?.[0]?.message?.content;
     if(response.ok&&typeof answer==='string'&&answer.trim()){
      if(route.mode==='automatic')await setPreferred(env,provider);
      return reply({reply:answer.trim(),model:data.model||model,provider,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task:route.task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h);
+    }
+   }else if(provider==='xai'){
+    model=provider===route.selectedProvider?route.selectedModel:resolveProviderModel(env,provider,'text');
+    const input=[{role:'system',content:systemText},...body.messages.map((m:any)=>({role:m.role,content:m.content}))];
+    response=await fetch(providerEndpoint(provider),{method:'POST',headers:{Authorization:'Bearer '+env.XAI_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({model,input,store:false}),signal:AbortSignal.timeout(30000)});
+    data=await response.json().catch(()=>({}));
+    const outputText=typeof data?.output_text==='string'?data.output_text:'';
+    const outputParts=Array.isArray(data?.output)?data.output.flatMap((item:any)=>Array.isArray(item?.content)?item.content:[]):[];
+    const answer=(outputText||outputParts.filter((part:any)=>part.type==='output_text'||part.type==='text').map((part:any)=>part.text||'').join('')).trim();
+    if(response.ok&&answer){
+     if(route.mode==='automatic')await setPreferred(env,provider);
+     return reply({reply:answer,model:data.model||model,provider,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task:route.task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h);
     }
    }else if(provider==='anthropic'){
     model=provider===route.selectedProvider?route.selectedModel:resolveProviderModel(env,provider,'text');
