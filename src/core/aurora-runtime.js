@@ -188,7 +188,7 @@ actionEngine.registerCapability({
 });
 const pluginCatalog = createAuroraPluginCatalog({ getCapabilities: () => actionEngine.listCapabilities(), getAgents: () => agentRegistry.list(), extensions: extensionRegistry, mcpRegistry, actionEngine, events: auroraEvents });
 const capabilitySandbox = createAuroraCapabilitySandbox({ actionEngine, events: auroraEvents });
-const capabilityDiscovery = createAuroraCapabilityDiscovery({ actionEngine, sandbox: capabilitySandbox, events: auroraEvents });
+const capabilityDiscovery = createAuroraCapabilityDiscovery({ actionEngine, sandbox: capabilitySandbox, agents: agentRegistry, workflows: auroraWorkflows, extensions: extensionRegistry, mcpRegistry, events: auroraEvents });
 const reliability = createAuroraReliabilityCoordinator({ events: auroraEvents, taskJournal: auroraTaskJournal });
 const environmentMonitor = createAuroraEnvironmentMonitor({ events: auroraEvents });
 const contextSessions = createAuroraContextSessions({ events: auroraEvents });
