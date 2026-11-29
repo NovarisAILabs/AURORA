@@ -13,6 +13,7 @@ let clock = 1_800_000_000_000;
 const storage = new MemoryStorage();
 const now = () => clock++;
 const first = createAuroraWorkspaceStore({ storage, now });
+first.setOwner("user-a");
 const initial = first.getActiveProject();
 assert.equal(initial.name, "My AURORA Project");
 assert.ok(initial.files.some(file => file.path === "README.md"));
@@ -34,6 +35,9 @@ assert.throws(() => first.createFile(project.id, "src/app.js"), /already exists/
 assert.throws(() => first.updateFile(project.id, file.id, "x".repeat(300001)), /too large/);
 
 const second = createAuroraWorkspaceStore({ storage, now });
+second.setOwner("user-b");
+assert.notEqual(second.getActiveProject().id, project.id, "Workspace projects must be isolated between accounts");
+second.setOwner("user-a");
 assert.equal(second.getActiveProject().id, project.id);
 assert.equal(second.getProject(project.id).files.find(item => item.id === file.id).content, "export const app = 'AURORA';");
 
@@ -51,6 +55,7 @@ assert.match(runtimeSource, /createAuroraWorkspaceStore/);
 assert.match(runtimeSource, /workspace:\\s*workspaceStore/);
 assert.match(appSource, /import AuroraWorkspace from ".\\/components\\/AuroraWorkspace\\.jsx"/);
 assert.match(appSource, /setWorkspaceOpen/);
+assert.match(appSource, /workspace\\.setOwner\\(authSession/);
 assert.match(appSource, /Shared workspace/);
 assert.match(developerSource, /AuroraWorkspace embedded initialPanel="editor"/);
 assert.match(workspaceSource, /aria-label="AURORA shared workspace"/);
