@@ -55,14 +55,6 @@ function headersFor(request:Request,env:ChatEnv):Headers {
 }
 function reply(body:unknown,h:Headers,status=200):Response{return new Response(JSON.stringify(body),{status,headers:h})}
 function text(value:unknown,max=300):string{return typeof value==='string'?value.trim().slice(0,max):''}
-async function getPreferred(env:ChatEnv):Promise<string>{
- const url=env.UPSTASH_REDIS_REST_URL||env.KV_REST_API_URL,token=env.UPSTASH_REDIS_REST_TOKEN||env.KV_REST_API_TOKEN;if(!url||!token)return 'groq';
- try{const r=await fetch(url.replace(/\/$/,'')+'/get/aurora:active-ai-provider',{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(2200)});const d:any=await r.json();return AURORA_PROVIDER_REGISTRY.some(provider=>provider.id===d?.result)?d.result:'groq'}catch{return 'groq'}
-}
-async function setPreferred(env:ChatEnv,provider:string):Promise<void>{
- const url=env.UPSTASH_REDIS_REST_URL||env.KV_REST_API_URL,token=env.UPSTASH_REDIS_REST_TOKEN||env.KV_REST_API_TOKEN;if(!url||!token)return;
- try{await fetch(url.replace(/\/$/,'')+'/set/aurora:active-ai-provider/'+encodeURIComponent(provider),{method:'POST',headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(2200)})}catch{}
-}
 function buildVoiceIntelligenceInstructions():string{
  return [
   'CONVERSATIONAL PERSONALITY: Be friendly, intelligent, mature and professional. Sound like a natural, attentive assistant. Be warm without becoming overfamiliar, theatrical, clingy or repetitive.',
@@ -200,7 +192,6 @@ export async function handleChat(request:Request,env:ChatEnv):Promise<Response>{
     data=await response.json().catch(()=>({}));
     const answer=data?.choices?.[0]?.message?.content;
     if(response.ok&&typeof answer==='string'&&answer.trim()){
-     if(route.mode==='automatic')await setPreferred(env,provider);
      return reply({reply:answer.trim(),model:data.model||model,provider,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task:route.task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h);
     }
    }else if(provider==='xai'){
@@ -212,7 +203,6 @@ export async function handleChat(request:Request,env:ChatEnv):Promise<Response>{
     const outputParts=Array.isArray(data?.output)?data.output.flatMap((item:any)=>Array.isArray(item?.content)?item.content:[]):[];
     const answer=(outputText||outputParts.filter((part:any)=>part.type==='output_text'||part.type==='text').map((part:any)=>part.text||'').join('')).trim();
     if(response.ok&&answer){
-     if(route.mode==='automatic')await setPreferred(env,provider);
      return reply({reply:answer,model:data.model||model,provider,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task:route.task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h);
     }
    }else if(provider==='anthropic'){
@@ -222,7 +212,6 @@ export async function handleChat(request:Request,env:ChatEnv):Promise<Response>{
     data=await response.json().catch(()=>({}));
     const answer=Array.isArray(data?.content)?data.content.filter((part:any)=>part.type==='text').map((part:any)=>part.text).join('').trim():'';
     if(response.ok&&answer){
-     if(route.mode==='automatic')await setPreferred(env,provider);
      return reply({reply:answer,model:data.model||model,provider,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task:route.task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h);
     }
    }else{const candidates=[...new Set([provider===route.selectedProvider?route.selectedModel:resolveProviderModel(env,provider,task), 'gemini-2.5-flash','gemini-2.5-flash-lite','gemini-flash-latest'])];for(const candidate of candidates){model=candidate;response=await fetch(providerEndpoint(provider)+'/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers:{'x-goog-api-key':env.GEMINI_API_KEY!,'Content-Type':'application/json'},body:JSON.stringify({systemInstruction:{parts:[{text:systemText}]},contents:geminiContents(body.messages),generationConfig:{temperature:0.7,maxOutputTokens:1200}}),signal:AbortSignal.timeout(18000)});data=await response.json().catch(()=>({}));if(response.ok)break;if(![400,404].includes(response.status))break;}const answer=data?.candidates?.[0]?.content?.parts?.map((p:any)=>typeof p.text==='string'?p.text:'').join('').trim();if(response.ok&&answer){if(route.mode==='automatic')await setPreferred(env,provider);return reply({reply:answer,model,provider,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task:route.task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h)}}
