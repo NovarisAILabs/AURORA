@@ -51,15 +51,15 @@ const runtimeSource = readFileSync(new URL("../src/core/aurora-runtime.js", impo
 const appSource = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
 const developerSource = readFileSync(new URL("../src/components/DeveloperWorkspace.jsx", import.meta.url), "utf8");
 const workspaceSource = readFileSync(new URL("../src/components/AuroraWorkspace.jsx", import.meta.url), "utf8");
-assert.match(runtimeSource, /createAuroraWorkspaceStore/);
-assert.match(runtimeSource, /workspace:\\s*workspaceStore/);
+assert.ok(runtimeSource.includes("createAuroraWorkspaceStore"));
+assert.ok(runtimeSource.includes("workspace: workspaceStore"));
 assert.ok(appSource.includes('import AuroraWorkspace from "./components/AuroraWorkspace.jsx"'));
-assert.match(appSource, /setWorkspaceOpen/);
-assert.match(appSource, /workspace\\.setOwner\\(authSession/);
-assert.match(appSource, /Shared workspace/);
-assert.match(developerSource, /AuroraWorkspace embedded initialPanel="editor"/);
-assert.match(workspaceSource, /aria-label="AURORA shared workspace"/);
-assert.match(workspaceSource, /sandbox=""/);
+assert.ok(appSource.includes("setWorkspaceOpen"));
+assert.ok(appSource.includes("workspace.setOwner(authSession"));
+assert.ok(appSource.includes("Shared workspace"));
+assert.ok(developerSource.includes('AuroraWorkspace embedded initialPanel="editor"'));
+assert.ok(workspaceSource.includes('aria-label="AURORA shared workspace"'));
+assert.ok(workspaceSource.includes('sandbox=""'));
 const agentRegistry = createAuroraAgentRegistry({ storage: new MemoryStorage(), workspace: second, now });
 let agentWorkspace = null;
 agentRegistry.registerExecutor("developer", async (_request, context) => {
