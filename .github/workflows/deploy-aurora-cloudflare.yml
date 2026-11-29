@@ -70,8 +70,10 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx wrangler deploy --config wrangler.jsonc
 
-      - name: Verify deployed Worker and hosted application
+      - name: Verify deployed Worker, hosted application, and optional two-user RLS probe
         working-directory: cloudflare/aurora-api
         env:
           AURORA_WORKER_URL: https://aurora-api.schoolershubit5.workers.dev
+          AURORA_RLS_TEST_USER_TOKEN: ${{ secrets.AURORA_RLS_TEST_USER_TOKEN }}
+          AURORA_RLS_TEST_OTHER_TOKEN: ${{ secrets.AURORA_RLS_TEST_OTHER_TOKEN }}
         run: npm run test:deployed
