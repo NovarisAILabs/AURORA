@@ -1822,6 +1822,16 @@ export default function App() {
       const activeScheduleInstructions = schedules.filter((item) => item.status !== "cancelled" && new Date(item.startAt).getTime() <= Date.now() && Date.now() < new Date(item.endAt).getTime()).map((item) => "- " + item.title + ": " + item.instruction).join("\n");
       // Route clearly relevant requests through the shared AURORA capability tree before asking the AI.
       const liveToolResult = await auroraRuntime.surfaces.route(text, { surface: "main_chat" });
+      const mentionedAgent = text.match(/(?:^|\s)@([a-z][a-z0-9_.-]{2,48})(?=\s|$)/i);
+      let agentExecutionContext = "";
+      if (mentionedAgent) {
+        const agent = auroraRuntime.agents.get(mentionedAgent[1].toLowerCase());
+        if (agent) {
+          const agentRequest = text.replace(mentionedAgent[0], " ").trim();
+          const agentResult = await auroraRuntime.agents.run(agent.id, agentRequest || text);
+          agentExecutionContext = "AGENT EXECUTION RESULT (actual local executor result; not proof of external changes):\n" + JSON.stringify(agentResult).slice(0, 7000);
+        }
+      }
       if (liveToolResult?.error) {
         setMessages((current) => [...current, { role: "assistant", content: liveToolResult.error }]);
         if (soundOn || assistantSessionVoiceReplyRef.current) speak(liveToolResult.error, { force: assistantSessionVoiceReplyRef.current, assistantSession: assistantSessionVoiceReplyRef.current });
@@ -1830,7 +1840,7 @@ export default function App() {
       const response = await fetch(auroraApiUrl("/api/chat"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: (() => { const items = nextMessages.slice(-20); if (attachmentOverride && items.length) items[items.length - 1] = { ...items[items.length - 1], ...(attachmentOverride.mimeType?.startsWith("image/") ? { image: attachmentOverride } : { document: attachmentOverride }) }; return items; })(), profile: { ...profile, activeScheduleInstructions }, preferredProvider, preferredModel, toolContext: liveToolResult?.context || "", voiceIntelligence: AURORA_VOICE_INTELLIGENCE })
+        body: JSON.stringify({ messages: (() => { const items = nextMessages.slice(-20); if (attachmentOverride && items.length) items[items.length - 1] = { ...items[items.length - 1], ...(attachmentOverride.mimeType?.startsWith("image/") ? { image: attachmentOverride } : { document: attachmentOverride }) }; return items; })(), profile: { ...profile, activeScheduleInstructions }, preferredProvider, preferredModel, toolContext: [liveToolResult?.context || "", agentExecutionContext].filter(Boolean).join("\n\n"), voiceIntelligence: AURORA_VOICE_INTELLIGENCE })
       });
       const rawResponse = await response.text();
       let data = {};
