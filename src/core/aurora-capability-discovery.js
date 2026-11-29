@@ -4,7 +4,7 @@
  * declarative sandbox proposal. It cannot grant permissions or run actions.
  */
 const STOP = new Set(["please","could","would","should","want","need","help","make","build","create","develop","generate","implement","add","the","and","for","with","from","that","this","into","my","me","you","your","aurora","can","it","something","feature","tool","new"]);
-const ACTION_INTENT = /\b(build|create|develop|generate|implement|automate|integrate|connect|execute|edit|export|deploy|publish|manage|track|schedule|monitor|transcribe|analyse|analyze|design|draw|convert|sync|import)\b/i;
+const ACTION_INTENT = /\b(build|create|develop|generate|implement|automate|integrate|connect|execute|edit|export|deploy|publish|manage|track|schedule|monitor|transcribe|analyse|analyze|design|draw|convert|sync|import|send|delete|remove|transfer|pay|purchase|buy|sell|post|share|submit|sign|approve)\b/i;
 const HIGH_RISK = /\b(send|delete|remove|transfer|pay|purchase|buy|sell|publish|post|share|submit|sign|approve|unlock|install|run command|terminal|shell|credentials|password|private|medical|health record|bank|financial|money|location|camera|microphone|screen|contact|message|email)\b/i;
 const CRITICAL_RISK = /\b(bypass security|disable security|exfiltrate|steal credentials|evade detection|exploit|weapon|malware|ransomware)\b/i;
 
