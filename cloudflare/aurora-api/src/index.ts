@@ -87,8 +87,14 @@ function jsonWithHeaders(body: unknown, headers: Headers, status = 200): Respons
 }
 
 function configuredProviderNames(env: Env): string[] {
-  return [env.GROQ_API_KEY ? "groq" : null, env.OPENROUTER_API_KEY ? "openrouter" : null, env.GEMINI_API_KEY ? "gemini" : null]
-    .filter((value): value is string => Boolean(value));
+  return [
+    env.GROQ_API_KEY ? "groq" : null,
+    env.OPENROUTER_API_KEY ? "openrouter" : null,
+    env.GEMINI_API_KEY ? "gemini" : null,
+    env.OPENAI_API_KEY ? "openai" : null,
+    env.ANTHROPIC_API_KEY ? "anthropic" : null,
+    env.XAI_API_KEY ? "xai" : null
+  ].filter((value): value is string => Boolean(value));
 }
 
 async function probeSupabase(env: Env): Promise<{ configured: boolean; status: "not_configured" | "reachable" | "unreachable" }> {
@@ -135,7 +141,7 @@ async function handleMetadata(request: Request, env: Env, route: string): Promis
     return jsonWithHeaders({
       ok: true, service: "AURORA API", method: request.method,
       configuredProviders: providers,
-      providerOrder: ["groq", "openrouter", "gemini"].filter(provider => providers.includes(provider)),
+      providerOrder: ["groq", "openrouter", "gemini", "openai", "anthropic", "xai"].filter(provider => providers.includes(provider)),
       providerState: sharedState ? "shared-kv-and-client-sticky" : "client-sticky-plus-instance-fallback",
       integrations: {
         supabaseConfigured: supabaseProbe.configured,
