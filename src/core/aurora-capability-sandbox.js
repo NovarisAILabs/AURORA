@@ -33,19 +33,27 @@ function createAuroraCapabilitySandbox({ actionEngine, storage = globalThis.loca
     throw new TypeError("Capability sandbox requires the Action Engine's read-only contract inspection methods.");
   }
   const idFactory = createId || (() => globalThis.crypto?.randomUUID?.() || "sandbox-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8));
+  let ownerKey = "guest";
+  const currentStorageKey = () => KEY + ":" + ownerKey;
   function read() {
     try {
-      const value = JSON.parse(storage?.getItem?.(KEY) || "[]");
+      const value = JSON.parse(storage?.getItem?.(currentStorageKey()) || "[]");
       if (!Array.isArray(value) || value.length > MAX_DRAFTS) return [];
       return value.filter(item => item && ID.test(String(item.id || "")) && item.status && item.sandboxOnly === true && item.executesCode === false && Array.isArray(item.steps));
     } catch { return []; }
   }
   function write(items) {
     if (!storage?.setItem) throw new Error("Capability sandbox storage is unavailable.");
-    storage.setItem(KEY, JSON.stringify(items.slice(-MAX_DRAFTS)));
+    storage.setItem(currentStorageKey(), JSON.stringify(items.slice(-MAX_DRAFTS)));
   }
   function emit(type, payload) {
     try { events?.publish?.(type, payload, { source: "capability_sandbox" }); } catch {}
+  }
+  function setOwner(ownerId) {
+    const next = String(ownerId || "guest").trim().toLowerCase();
+    if (!/^[a-z0-9_-]{1,128}$/.test(next)) throw new Error("Capability sandbox owner ID is invalid.");
+    ownerKey = next;
+    return list();
   }
   function list() { return read().slice().reverse().map(item => Object.freeze({ ...item, steps: item.steps.map(step => ({ ...step })) })); }
   function get(id) { const item = read().find(entry => entry.id === String(id)); return item ? Object.freeze({ ...item, steps: item.steps.map(step => ({ ...step })) }) : null; }
@@ -141,7 +149,7 @@ function createAuroraCapabilitySandbox({ actionEngine, storage = globalThis.loca
     return Object.freeze({ id: updated.id, title: updated.title, status: updated.status, sandboxOnly: true, publishedToProduction: false });
   }
 
-  return Object.freeze({ list, get, createDraft, runContractTests, publishToSandbox });
+  return Object.freeze({ list, get, setOwner, createDraft, runContractTests, publishToSandbox });
 }
 
 export { createAuroraCapabilitySandbox };
