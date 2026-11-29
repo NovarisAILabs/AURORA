@@ -74,6 +74,10 @@ jobs:
         working-directory: cloudflare/aurora-api
         env:
           AURORA_WORKER_URL: https://aurora-api.schoolershubit5.workers.dev
-          AURORA_RLS_TEST_USER_TOKEN: ${{ secrets.AURORA_RLS_TEST_USER_TOKEN }}
-          AURORA_RLS_TEST_OTHER_TOKEN: ${{ secrets.AURORA_RLS_TEST_OTHER_TOKEN }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          AURORA_RLS_TEST_USER_EMAIL: ${{ secrets.AURORA_RLS_TEST_USER_EMAIL }}
+          AURORA_RLS_TEST_USER_PASSWORD: ${{ secrets.AURORA_RLS_TEST_USER_PASSWORD }}
+          AURORA_RLS_TEST_OTHER_EMAIL: ${{ secrets.AURORA_RLS_TEST_OTHER_EMAIL }}
+          AURORA_RLS_TEST_OTHER_PASSWORD: ${{ secrets.AURORA_RLS_TEST_OTHER_PASSWORD }}
         run: npm run test:deployed
