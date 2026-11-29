@@ -530,6 +530,9 @@ export default function App() {
   const [executorLog, setExecutorLog] = useState([{ role: "system", text: "Executor ready. Try â€œrun system diagnosticsâ€, â€œtest live AI providersâ€, â€œopen tools workspaceâ€, or â€œopen custom schedulesâ€." }]);
   const [providerTests, setProviderTests] = useState(null);
   const [draft, setDraft] = useState("");
+  const chatComposerRef = useRef(null);
+  const [agentMention, setAgentMention] = useState({ open: false, query: "", start: 0, end: 0 });
+  const agentMentionMatches = useMemo(() => auroraRuntime.agents.list().filter(agent => !agentMention.query || (agent.name + " " + agent.id + " " + agent.description).toLowerCase().includes(agentMention.query.toLowerCase())).slice(0, 7), [agentMention.query, catalogVersion]);
   const [selectedProvider, setSelectedProvider] = useState(() => { try { return localStorage.getItem("aurora-selected-model-provider") || "auto"; } catch { return "auto"; } });
   const [selectedModel, setSelectedModel] = useState(() => { try { return localStorage.getItem("aurora-selected-model-id") || ""; } catch { return ""; } });
   const [providerWorkspaceOpen, setProviderWorkspaceOpen] = useState(false);
@@ -1651,6 +1654,57 @@ export default function App() {
     setPage("chat");
   }
 
+  function handleComposerChange(event) {
+    const value = event.target.value;
+    const caret = event.target.selectionStart ?? value.length;
+    setDraft(value);
+    const before = value.slice(0, caret);
+    const at = before.lastIndexOf("@");
+    const validStart = at >= 0 && (at === 0 || /\s/.test(before[at - 1]));
+    const token = validStart ? before.slice(at + 1) : "";
+    if (validStart && !/[\s@]/.test(token) && token.length <= 48) {
+      setAgentMention({ open: true, query: token, start: at, end: caret });
+    } else {
+      setAgentMention(current => current.open ? { ...current, open: false } : current);
+    }
+    requestAnimationFrame(() => {
+      const field = event.target;
+      field.style.height = "auto";
+      field.style.height = Math.min(field.scrollHeight, 160) + "px";
+    });
+  }
+
+  function handleComposerKeyDown(event) {
+    if (event.key === "Escape" && agentMention.open) {
+      event.preventDefault();
+      setAgentMention(current => ({ ...current, open: false }));
+      return;
+    }
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      if (agentMention.open && agentMentionMatches.length) {
+        insertAgentMention(agentMentionMatches[0]);
+        return;
+      }
+      sendMessage();
+    }
+  }
+
+  function insertAgentMention(agent) {
+    const start = agentMention.start;
+    const end = agentMention.end;
+    const next = draft.slice(0, start) + "@" + agent.id + " " + draft.slice(end);
+    setDraft(next);
+    setAgentMention(current => ({ ...current, open: false }));
+    requestAnimationFrame(() => {
+      if (chatComposerRef.current) {
+        chatComposerRef.current.focus();
+        const position = start + agent.id.length + 2;
+        chatComposerRef.current.setSelectionRange(position, position);
+      }
+    });
+  }
+
   async function sendMessage(textOverride, attachmentOverride = null) {
     const text = (textOverride ?? draft).trim();
     if (!text || busy) return;
@@ -2410,7 +2464,14 @@ export default function App() {
                 <form className="chat-composer glass-panel" onSubmit={(e) => { e.preventDefault(); sendMessage(); }}>
                   <button type="button" className={"composer-tool" + (pluginDrawerOpen ? " is-active" : "")} aria-label="Open AURORA plugins" title="Plugins, agents and tools" aria-expanded={pluginDrawerOpen} onClick={() => setPluginDrawerOpen(value => !value)}><Command size={18} /></button>
                   <button type="button" className="composer-tool" aria-label="Attach a file" onClick={() => setAttachmentOpen((v) => !v)} aria-expanded={attachmentOpen}><Paperclip size={18} /></button>
-                  <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Message AURORA..." aria-label="Message AURORA" />
+                  <div className="aurora-composer-input-wrap" style={{position:"relative",flex:1,minWidth:0}}>
+                    {agentMention.open && agentMentionMatches.length > 0 && <div role="listbox" aria-label="Agent suggestions" style={{position:"absolute",bottom:"calc(100% + 12px)",left:0,right:0,zIndex:30,maxHeight:240,overflowY:"auto",padding:8,borderRadius:14,border:"1px solid rgba(140,180,255,.28)",background:"rgba(13,20,36,.98)",boxShadow:"0 16px 45px rgba(0,0,0,.35)"}}>
+                      {agentMentionMatches.map(agent=><button key={agent.id} type="button" role="option" aria-selected="false" onClick={()=>insertAgentMention(agent)} style={{width:"100%",display:"flex",alignItems:"center",gap:10,padding:"9px 10px",border:0,borderRadius:10,background:"transparent",color:"inherit",textAlign:"left",cursor:"pointer"}}>
+                        <span style={{width:30,height:30,borderRadius:10,display:"grid",placeItems:"center",background:"rgba(130,115,240,.18)"}}><Bot size={16}/></span><span style={{minWidth:0,flex:1}}><strong style={{display:"block",fontSize:12}}>{agent.name}</strong><small style={{display:"block",opacity:.65,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>@{agent.id} · {agent.description}</small></span>
+                      </button>)}
+                    </div>}
+                    <textarea ref={chatComposerRef} value={draft} onChange={handleComposerChange} onKeyDown={handleComposerKeyDown} rows={1} placeholder="Message AURORA… use @ to select an agent" aria-label="Message AURORA" style={{display:"block",width:"100%",minHeight:38,maxHeight:160,resize:"none",overflowY:"auto",border:0,outline:0,background:"transparent",color:"inherit",font:"inherit",lineHeight:1.45,padding:"8px 2px",boxSizing:"border-box"}} />
+                  </div>
                   <button type="button" className={`composer-tool mic-tool ${listening ? "is-listening" : ""}`} onClick={toggleMic} aria-label="Use microphone"><Mic size={18} /></button>
                   <button className="send-button" type="submit" disabled={!draft.trim() || busy} aria-label="Send message">{busy ? <span className="mini-loader" /> : <ArrowUp size={20} />}</button>
                 </form>
