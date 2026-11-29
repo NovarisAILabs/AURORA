@@ -989,6 +989,13 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    try { localStorage.setItem("aurora-selected-model-provider", selectedProvider); } catch {}
+  }, [selectedProvider]);
+  useEffect(() => {
+    try { if (selectedModel) localStorage.setItem("aurora-selected-model-id", selectedModel); else localStorage.removeItem("aurora-selected-model-id"); } catch {}
+  }, [selectedModel]);
+
+  useEffect(() => {
     try { localStorage.setItem("aurora-selected-voice", selectedVoice); } catch {}
   }, [selectedVoice]);
 
