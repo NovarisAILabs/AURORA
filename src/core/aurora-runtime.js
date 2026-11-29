@@ -22,6 +22,7 @@ import { createAuroraAgentMemory } from "./aurora-agent-memory.js";
 import { createAuroraAgentOrchestrator } from "./aurora-agent-orchestrator.js";
 import { createAuroraAgentExecutors } from "./aurora-agent-executors.js";
 import { createAuroraMcpRegistry } from "./aurora-mcp-registry.js";
+import { createAuroraUniversalIntegrationEngine } from "./aurora-universal-integration-engine.js";
 import { createAuroraWorkflowControl } from "./aurora-workflow-control.js";
 import { createAuroraPluginCatalog } from "./aurora-plugin-catalog.js";
 import { auroraWorkflows } from "./aurora-workflow-registry";
@@ -134,6 +135,7 @@ const universalSearch = createAuroraUniversalSearch({ maxResults: 20 });
 const extensionRegistry = createAuroraExtensionRegistry({ getCapabilities: () => actionEngine.listCapabilities(), executeCapability: (request) => actionEngine.execute(request) });
 const connectedEcosystem = createAuroraConnectedEcosystem({ getCapabilities: () => actionEngine.listCapabilities(), executeCapability: (request) => actionEngine.execute(request), events: auroraEvents });
 const mcpRegistry = createAuroraMcpRegistry({ getCapabilities: () => actionEngine.listCapabilities(), actionEngine, events: auroraEvents });
+const integrationEngine = createAuroraUniversalIntegrationEngine({ getCapabilities: () => actionEngine.listCapabilities(), executeCapability: request => actionEngine.execute(request), events: auroraEvents });
 const deviceContinuity = createAuroraDeviceContinuity({ events: auroraEvents });
 const nearbyDeviceTransport = createAuroraNearbyDeviceAdapter({ nativeTransport: auroraNearby, deviceContinuity, events: auroraEvents });
 try {
@@ -890,6 +892,8 @@ const auroraRuntime = Object.freeze({
   extensions: extensionRegistry,
   connected: connectedEcosystem,
   mcpRegistry,
+  integrations: integrationEngine,
+  integrationStatus: () => integrationEngine.status(),
   agentOrchestrator,
   experiments: experimentalIntelligence,
   certification: certificationLedger,
