@@ -177,7 +177,7 @@ export async function handleChat(request:Request,env:ChatEnv):Promise<Response>{
  if(!configured.length)return reply({error:'AI service is not configured. Add GROQ_API_KEY, OPENROUTER_API_KEY, or GEMINI_API_KEY as Worker secrets.'},h,503);
  const task=hasMedia?'media':hasPdfs?'document':hasImages?'image':'text';
  const route=routeAuroraRequest({
-  env,configured,task,query,messagesCount:body.messages.length,
+  env,configured,task,query,messageCount:body.messages.length,
   preferredProvider:text(body.preferredProvider,40)||undefined,
   preferredModel:text(body.preferredModel,120)||undefined
  });
