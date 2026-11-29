@@ -2,6 +2,7 @@ import { handleChat } from './chat';
 import { getMcpStatus } from './mcp';
 import { researchMemoryConfigured } from './research-memory';
 import { providerCatalog } from './model-router';
+import type { ProviderEnvironment } from './provider-registry';
 import { handleCalling } from './calling';
 export { AuroraCallsDurableObject } from './calling';
 import { handleResearch } from './research';
@@ -15,7 +16,7 @@ import { handleMediaSearch } from './media-search';
 import { handleAdmin, handleAdminCode, handleVersionedChat } from './admin';
 import { handleAgentFactory, handlePublishedAgentCatalog, handleAgentOutcome, runScheduledAgentFactory, AuroraAgentFactoryDurableObject } from './agent-factory';
 export { AuroraAgentFactoryDurableObject };
-interface Env {
+interface Env extends ProviderEnvironment {
   [key: string]: any;
   LEGACY_API_ORIGIN?: string;
   AURORA_BACKEND_STAGE?: string;
