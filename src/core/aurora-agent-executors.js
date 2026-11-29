@@ -23,7 +23,7 @@ function safeList(source, mapper, limit = 8) {
   } catch { return []; }
 }
 function createAuroraAgentExecutors(deps = {}) {
-  const { actionEngine, planActions, taskOrchestrator, memory, knowledge, knowledgeUniverse, learningUniverse, workflows, taskJournal, routines, mcpRegistry, research, developerWorkspace, writingWorkspace } = deps;
+  const { actionEngine, planActions, taskOrchestrator, onPlanPrepared, memory, knowledge, knowledgeUniverse, learningUniverse, workflows, taskJournal, routines, mcpRegistry, research, developerWorkspace, writingWorkspace } = deps;
   const listCapabilities = () => actionEngine?.listCapabilities?.() || [];
   const searchLocalMemory = query => memory?.search?.(query, { limit: 8 }) || [];
   const searchKnowledge = query => knowledgeUniverse?.search?.(query, { limit: 8 }) || [];
@@ -34,6 +34,7 @@ function createAuroraAgentExecutors(deps = {}) {
     if (proposal.unsupported) return { kind:"needs_clarification", unsupportedClauses:proposal.unsupportedClauses||[], requiresConfirmation:true, actionsExecuted:false, note:"Some steps do not map to registered capabilities. Nothing was executed." };
     if (!taskOrchestrator?.createPlan || !taskOrchestrator?.runPlan) return { kind:"task_plan_preview", title:clean(proposal.title,120), summary:clean(proposal.summary,500), steps:(proposal.steps||[]).slice(0,8).map(step=>({id:step.id,capabilityId:step.capabilityId,input:step.input,dependsOn:Array.isArray(step.dependsOn)?step.dependsOn:[]})), requiresConfirmation:true, actionsExecuted:false, note:"Plan preview only. The task execution service is not connected." };
     const plan = taskOrchestrator.createPlan({ title:clean(proposal.title,120), summary:clean(proposal.summary,500), steps:(proposal.steps||[]).slice(0,8) });
+    if (typeof onPlanPrepared === "function") onPlanPrepared(plan.id);
     return { kind:"task_plan_preview", planId:plan.id, title:plan.title, summary:plan.summary, steps:plan.steps.map(step=>({id:step.id,capabilityId:step.capabilityId,label:step.label,risk:step.risk,approvalRequired:step.approvalRequired,dependsOn:[...step.dependsOn]})), requiresConfirmation:true, actionsExecuted:false, note:"Plan saved for review. Nothing has run. Choose Execute plan to start; individual capabilities still enforce their own approval and permission gates." };
   };
   const memoryAgent = request => ({ kind:"local_memory_search", matches:safeList(()=>searchLocalMemory(request),item=>({id:clean(item.id,100),title:clean(item.title,120),content:clean(item.content,600),score:Number.isFinite(Number(item.score))?Number(item.score):undefined})), actionsExecuted:false });
