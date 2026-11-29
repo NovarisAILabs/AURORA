@@ -30,8 +30,8 @@ import { auroraTaskJournal } from "./aurora-task-journal";
 import { createAuroraMemorySync } from "./aurora-memory-sync";
 import { createAuroraCapabilityIntelligence } from "./aurora-capability-intelligence";
 import { createAuroraCapabilityOrchestrator } from "./aurora-capability-orchestrator.js";
-import { createAuroraCapabilityOrchestrator } from "./aurora-capability-orchestrator.js";
-import { auroraConsents } from "./aurora-consent-registry";
+import { createAuroraBackgroundTaskCoordinator } from "./aurora-background-task-coordinator.js";
+import { createAuroraAgentExecutionService } from "./aurora-agent-execution-service.js";import { auroraConsents } from "./aurora-consent-registry";
 import { createAuroraUniversalSearch } from "./aurora-universal-search";
 import { createAuroraExtensionRegistry } from "./aurora-extension-registry";
 import { createAuroraDataInventory } from "./aurora-data-inventory";
@@ -77,6 +77,7 @@ const actionEngine = createAuroraCapabilityRuntime({
   }
 });
 const taskOrchestrator = createAuroraTaskOrchestrator(actionEngine);
+const backgroundTasks = createAuroraBackgroundTaskCoordinator({ tasks: taskOrchestrator, journal: auroraTaskJournal, events: auroraEvents, maxConcurrent: 2 });
 const workspaceStore = createAuroraWorkspaceStore();
 const memorySync = createAuroraMemorySync(auroraMemory, { isConsentGranted: () => auroraConsents.isGranted("memory.cloud_sync", "supabase") });
 const appEnv = import.meta.env || {};
@@ -183,6 +184,7 @@ const dataInventory = createAuroraDataInventory({
 const specialists = createAuroraSpecialistCoordinator({ maxParallel: 3 });
 const agentRegistry = createAuroraAgentRegistry({ specialists, tasks: taskOrchestrator, events: auroraEvents, workspace: workspaceStore });
 const agentOrchestrator = createAuroraAgentOrchestrator({ agents: agentRegistry, events: auroraEvents });
+const agentExecutionService = createAuroraAgentExecutionService({ agents: agentRegistry, events: auroraEvents });
 actionEngine.registerCapability({
   id: "agents.collaborate", label: "Collaborate with specialist agents", category: "agents",
   description: "Runs up to three selected AURORA specialist agents in parallel to produce advice. Does not execute device or external actions.",
@@ -191,8 +193,7 @@ actionEngine.registerCapability({
   execute: input => agentOrchestrator.collaborate(input)
 });
 const pluginCatalog = createAuroraPluginCatalog({ getCapabilities: () => actionEngine.listCapabilities(), getAgents: () => agentRegistry.list(), extensions: extensionRegistry, mcpRegistry, actionEngine, events: auroraEvents });
-const capabilityOrchestrator = createAuroraCapabilityOrchestrator({ actionEngine, agents: agentRegistry, extensions: extensionRegistry, integrations: integrationEngine, mcp: mcpRegistry, workflows: auroraWorkflows });
-const capabilityOrchestrator = createAuroraCapabilityOrchestrator({ actionEngine, agents: agentRegistry, plugins: pluginCatalog, extensions: extensionRegistry, integrations: integrationEngine, mcp: mcpRegistry, workflows: auroraWorkflows, now: () => new Date().toISOString() });
+const capabilityOrchestrator = createAuroraCapabilityOrchestrator({ actionEngine, agents: agentRegistry, extensions: extensionRegistry, integrations: integrationEngine, mcp: mcpRegistry, workflows: auroraWorkflows, now: () => new Date().toISOString() });
 const capabilitySandbox = createAuroraCapabilitySandbox({ actionEngine, events: auroraEvents });
 const capabilityDiscovery = createAuroraCapabilityDiscovery({ actionEngine, sandbox: capabilitySandbox, agents: agentRegistry, workflows: auroraWorkflows, extensions: extensionRegistry, mcpRegistry, events: auroraEvents });
 const reliability = createAuroraReliabilityCoordinator({ events: auroraEvents, taskJournal: auroraTaskJournal });
@@ -282,6 +283,11 @@ actionEngine.registerCapability({
 async function routeMessage(text, options = {}) {
   const requestSurface = ["main_chat", "pulse", "voice"].includes(options?.surface) ? options.surface : "main_chat";
   const message = String(text || "").trim();
+  const agentMatch = message.match(/^@([a-z][a-z0-9_.-]{2,48})\\s+([\\s\\S]+)$/i);
+  if (agentMatch) {
+    const execution = await agentExecutionService.run(agentMatch[1], agentMatch[2], { surface: requestSurface });
+    return { tool: "aurora_agent_execution", agentId: agentMatch[1], executionId: execution.executionId, status: execution.status, agentResult: execution.result || null, context: execution.status === "completed" || execution.status === "completed_with_warnings" ? "The selected AURORA agent completed its registered workflow. Review its result below." : execution.reason || "The selected agent could not complete this request. No unverified action is being reported as successful." };
+  }
 
   const reminderMatch = message.match(/^remind me to (.{2,180}) in (\d{1,5})\s*(minutes?|mins?|hours?|hrs?|days?)$/i);
   if (reminderMatch) {
@@ -421,13 +427,15 @@ async function routeMessage(text, options = {}) {
     if (!latestPendingTaskId || taskId !== latestPendingTaskId) {
       return { tool: "aurora_task", context: "That task is not the current pending plan. Ask AURORA to prepare the actions again so you can review the latest plan." };
     }
-    const result = await taskOrchestrator.runPlan(taskId, { confirmed: true });
+    const result = backgroundTasks.start(taskId, { confirmed: true });
     latestPendingTaskId = null;
     return {
       tool: "aurora_task_execution",
       taskId,
       status: result.status,
-      context: "Task " + result.status + ". " + (result.steps || []).map((step) => step.label + ": " + step.status).join("; ")
+      context: result.status === "queued" || result.status === "running"
+        ? "Task accepted into AURORA background execution. Progress events are emitted as each step runs; Action Engine permissions and approvals remain in force."
+        : "Task could not be started: " + result.status + "."
     };
   }
 
@@ -439,7 +447,7 @@ async function routeMessage(text, options = {}) {
       latestPendingTaskId = null;
       return { tool: "aurora_task_cancelled", taskId, status: "discarded", context: "The pending task plan was discarded. No actions were run." };
     }
-    const requested = taskOrchestrator.cancelPlan(taskId);
+    const requested = backgroundTasks.cancel(taskId);
     return requested
       ? { tool: "aurora_task_cancel_requested", taskId, status: "cancellation_requested", context: "A cancellation request was sent to the running task. The task will stop at its next safe cancellation check; already completed external actions are not undone." }
       : { tool: "aurora_task_cancel", taskId, status: "not_running", context: "AURORA could not find an active run for that task ID. No action was taken." };
@@ -874,6 +882,11 @@ const auroraRuntime = Object.freeze({
   actions: actionEngine,
   approvals: approvalBroker,
   tasks: taskOrchestrator,
+  backgroundTasks,
+  startBackgroundTask: (taskId, options) => backgroundTasks.start(taskId, options),
+  cancelBackgroundTask: (taskId) => backgroundTasks.cancel(taskId),
+  backgroundTask: (taskId) => backgroundTasks.get(taskId),
+  backgroundTaskQueue: () => backgroundTasks.list(),
   taskJournal: auroraTaskJournal,
   reliability,
   environment: environmentMonitor,
@@ -899,6 +912,10 @@ const auroraRuntime = Object.freeze({
   integrations: integrationEngine,
   integrationStatus: () => integrationEngine.status(),
   agentOrchestrator,
+  agentExecution: agentExecutionService,
+  runAgent: (agentId, request, context) => agentExecutionService.run(agentId, request, context),
+  getAgentExecution: (executionId) => agentExecutionService.get(executionId),
+  listAgentExecutions: (limit) => agentExecutionService.list(limit),
   experiments: experimentalIntelligence,
   certification: certificationLedger,
   dataInventory,
