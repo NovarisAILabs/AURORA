@@ -132,5 +132,6 @@ if (smokeOrigin) {
 console.log('AURORA deployed Worker smoke checks passed: SPA shell, static JS asset, SPA fallback, API aliases, admin/VoiceText route preflight, health, and metadata.');
 console.log(`Platform: ${health.platform}`);
 console.log(`Stage: ${health.stage || 'unknown'}`);
-console.log(`Configured chat providers: ${metadata.configuredProviders.join(', ') || 'none'}`);\nconsole.log(`Supabase connectivity: ${metadata.integrations.supabaseConnectivity}`);
+console.log(`Configured chat providers: ${metadata.configuredProviders.join(', ') || 'none'}`);
+console.log(`Supabase connectivity: ${metadata.integrations.supabaseConnectivity}`);
 console.log('Client switching remains blocked pending RLS, parity, rollback, and monitoring verification.');
