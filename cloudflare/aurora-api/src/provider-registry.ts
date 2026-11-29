@@ -91,3 +91,7 @@ export function resolveProviderModel(
     : env.GEMINI_MODEL;
   return configured || provider.defaultModel;
 }
+
+export function providerEndpoint(providerId: AuroraProvider): string {
+  return AURORA_PROVIDER_REGISTRY.find(provider => provider.id === providerId)!.endpoint;
+}
