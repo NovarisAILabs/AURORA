@@ -17,13 +17,14 @@ The goal is capability convergence, not a UI or implementation clone of another 
 ### Stage 2 — Shared workspace engine
 - One workspace store is exposed through the shared `auroraRuntime.workspace` service.
 - Projects have a shared project ID, description, files, activity and revision history.
-- The same project data is used by the chat workspace and the Developer tab; storage is local-first on the current device.
+- The same project data is used by the chat workspace and the Developer tab; storage is local-first on the current device and namespaced by the signed-in Supabase user ID (guest data uses a separate namespace).
 - The chat header and chat quick-access panel open the shared workspace directly.
 - Pulse tool shortcuts can open the same workspace through the main chat surface.
 - Workspace panels include Overview, Files, Editor, Canvas, Preview, Activity and History.
 - File creation, editing, saving, export and revision restoration operate on the shared project store.
 - HTML preview is sandboxed without script or network permissions.
 - Project-relative paths are validated; file size, project count, file count, revision and activity limits are enforced.
+- Agent executors receive a read-only project context facade; they cannot write or delete workspace files through that context.
 
 ## Workspace panels
 
