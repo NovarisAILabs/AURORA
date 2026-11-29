@@ -1,6 +1,6 @@
 export type AuroraProvider = "groq" | "openrouter" | "gemini" | "openai" | "anthropic" | "xai";
 export type AuroraTask = "text" | "image" | "document" | "media";
-export type ProviderApi = "openai-compatible" | "anthropic" | "gemini";
+export type ProviderApi = "openai-compatible" | "anthropic" | "gemini" | "xai-responses";
 
 export interface ProviderEnvironment {
   GROQ_API_KEY?: string; OPENROUTER_API_KEY?: string; GEMINI_API_KEY?: string;
@@ -27,7 +27,7 @@ export const AURORA_PROVIDER_REGISTRY: readonly ProviderDescriptor[] = [
   { id: "gemini", label: "Google Gemini", endpoint: "https://generativelanguage.googleapis.com/v1beta/models", credential: "GEMINI_API_KEY", modelEnvironment: "GEMINI_MODEL", defaultModel: "gemini-2.5-flash", models: ["gemini-2.5-flash", "gemini-2.5-flash-lite"], api: "gemini", tasks: ["text", "image", "document", "media"] },
   { id: "openai", label: "OpenAI", endpoint: "https://api.openai.com/v1/chat/completions", credential: "OPENAI_API_KEY", modelEnvironment: "OPENAI_MODEL", defaultModel: "gpt-4.1-mini", models: ["gpt-4.1-mini", "gpt-4.1"], api: "openai-compatible", tasks: ["text", "image"] },
   { id: "anthropic", label: "Anthropic Claude", endpoint: "https://api.anthropic.com/v1/messages", credential: "ANTHROPIC_API_KEY", modelEnvironment: "ANTHROPIC_MODEL", defaultModel: "claude-sonnet-4-5", models: ["claude-sonnet-4-5", "claude-haiku-4-5"], api: "anthropic", tasks: ["text", "image"] },
-  { id: "xai", label: "xAI Grok", endpoint: "https://api.x.ai/v1/chat/completions", credential: "XAI_API_KEY", modelEnvironment: "XAI_MODEL", defaultModel: "grok-4.7", models: ["grok-4.7"], api: "openai-compatible", tasks: ["text", "image"] }
+  { id: "xai", label: "xAI Grok", endpoint: "https://api.x.ai/v1/responses", credential: "XAI_API_KEY", modelEnvironment: "XAI_MODEL", defaultModel: "grok-4.7", models: ["grok-4.7"], api: "xai-responses", tasks: ["text"] }
 ] as const;
 
 export function configuredProviders(env: ProviderEnvironment): AuroraProvider[] {
