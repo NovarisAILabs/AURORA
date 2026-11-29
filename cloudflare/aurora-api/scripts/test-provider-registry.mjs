@@ -17,11 +17,19 @@ assert.match(registry, /export function compatibleProviders/, 'registry must fil
 assert.match(registry, /export function orderProviders/, 'registry must provide deterministic preference/fallback order');
 assert.match(registry, /export function resolveProviderModel/, 'registry must resolve configured/default models');
 assert.match(registry, /export function providerEndpoint/, 'registry must own provider endpoints');
-assert.match(chat, /configuredProviders\(env\)/, 'chat must use registry configuration');
-assert.match(chat, /compatibleProviders\(configured,task\)/, 'chat must use registry task compatibility');
-assert.match(chat, /orderProviders\(compatible,preferred\)/, 'chat must use registry fallback ordering');
-assert.match(chat, /resolveProviderModel\(env,provider/, 'chat must resolve models through registry');
-assert.match(chat, /providerEndpoint\(provider\)/, 'chat must resolve endpoints through registry');
+
+assert.match(router, /export function classifyAuroraIntent/, 'router must classify task intent');
+assert.match(router, /export function estimateAuroraComplexity/, 'router must estimate request complexity');
+assert.match(router, /export function routeAuroraRequest/, 'router must select a provider and model');
+assert.match(router, /taskPriority\(intent, args.task, complexity\)/, 'routing must use task intent and complexity');
+assert.match(router, /mode === "manual"/, 'router must support manual provider selection');
+assert.match(router, /export function providerCatalog/, 'router must expose a safe provider catalog');
+assert.match(chat, /routeAuroraRequest\(/, 'chat must use the model router');
+assert.match(chat, /preferredModel:text\(body.preferredModel/, 'chat must accept explicit model selection');
+assert.match(chat, /attemptedProviders/, 'chat must report provider fallback attempts');
+assert.match(chat, /providerEndpoint\(provider\)/, 'chat must resolve provider endpoints through registry');
+assert.match(index, /route === "providers"/, 'metadata must expose provider catalog');
+assert.match(index, /url.pathname === "\/api\/providers"/, 'Worker must expose providers endpoint');
 assert.doesNotMatch(chat, /const PROVIDERS=\[/, 'chat must not keep a duplicate provider list');
 
-console.log('AURORA provider registry contracts passed.');
+console.log('AURORA provider registry and intelligent model-router contracts passed.');
