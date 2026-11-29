@@ -1629,6 +1629,10 @@ export default function App() {
 
   function selectProviderWorkspace(provider, model = "") {
     const nextProvider = provider || "auto";
+    if (nextProvider === selectedProvider) {
+      setSelectedModel(model || "");
+      return;
+    }
     setSelectedProvider(nextProvider);
     setSelectedModel(model || "");
     const matching = chatSessions
@@ -1759,8 +1763,8 @@ export default function App() {
         if (soundOn || assistantSessionVoiceReplyRef.current) speak(searchReply, { force: assistantSessionVoiceReplyRef.current, assistantSession: assistantSessionVoiceReplyRef.current });
         return;
       }
-      let preferredProvider;
-      try { preferredProvider = localStorage.getItem("aurora-active-ai-provider") || undefined; } catch {}
+      const preferredProvider = selectedProvider === "auto" ? undefined : selectedProvider;
+      const preferredModel = selectedProvider === "auto" ? undefined : (selectedModel || undefined);
       const activeScheduleInstructions = schedules.filter((item) => item.status !== "cancelled" && new Date(item.startAt).getTime() <= Date.now() && Date.now() < new Date(item.endAt).getTime()).map((item) => "- " + item.title + ": " + item.instruction).join("\n");
       // Route clearly relevant requests through the shared AURORA capability tree before asking the AI.
       const liveToolResult = await auroraRuntime.surfaces.route(text, { surface: "main_chat" });
