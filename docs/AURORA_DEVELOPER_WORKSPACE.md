@@ -1,60 +1,74 @@
-# AURORA Developer Workspace
+# AURORA Shared Workspace and Developer Environment
 
 ## Product direction
 
-AURORA should provide one first-party creation and engineering environment rather than a collection of links to other assistants. The workspace combines document/canvas authoring, repository-aware engineering, controlled execution, previews, verification and specialist collaboration behind the existing AURORA identity, model routing, memory controls and Universal Action Engine.
+AURORA provides one first-party workspace shared by chat, Pulse and specialist agents. It is not a separate developer application. The workspace owns project context, files, editor state, canvas/preview surfaces, activity and revision history. Agent-specific tools appear as panels inside this shared environment.
 
-The goal is capability convergence, not a UI or implementation clone of any other product. AURORA owns its interaction model, permission system, project context and action receipts.
+The goal is capability convergence, not a UI or implementation clone of another product. AURORA owns its interaction model, permission system, project context and action receipts.
 
-## Unified workspace surfaces
+## Implemented in this branch
 
-- **Project overview:** project identity, connected repository, branch, active task, recent changes and environment health.
-- **Editor:** multi-file code and document editing, structured diffs, diagnostics, safe search/replace and undoable change sets.
-- **Canvas:** editable documents, diagrams, plans, UI mockups and generated artifacts with preview and export.
-- **Browser preview:** isolated project preview with responsive viewport controls and a clear distinction between preview and production.
-- **Terminal:** isolated, resource-limited execution environment; commands and network access are policy-controlled and logged.
-- **Tests and builds:** run approved test/build commands, stream actual output, retain exit codes and produce verifiable artifacts.
-- **Repository operations:** connect GitHub through a server-side, least-privilege installation; inspect branches/files/commits; create a working branch; propose diffs; commit and open a PR only after approval.
-- **Agent team:** Developer, Designer, Researcher, Tester and Documentation specialists share a project task contract and hand off artifacts, not unverified claims.
-- **Model choice:** automatic routing by task with optional explicit provider/model choice. Provider credentials remain server-side.
+### Stage 1 — Foundation verification
+- Existing provider gateway and task-aware model routing are retained.
+- Existing shared Action Engine and preview-first Task Orchestrator are retained.
+- Task plans remain reviewable before execution and each capability enforces its own approval and permission contract.
+- A dedicated Stage 1–2 acceptance command runs provider routing, task orchestrator, task planner, agent executor/factory contracts, shared workspace store tests and the Vite production build.
+
+### Stage 2 — Shared workspace engine
+- One workspace store is exposed through the shared `auroraRuntime.workspace` service.
+- Projects have a shared project ID, description, files, activity and revision history.
+- The same project data is used by the chat workspace and the Developer tab; storage is local-first on the current device.
+- The chat header and chat quick-access panel open the shared workspace directly.
+- Pulse tool shortcuts can open the same workspace through the main chat surface.
+- Workspace panels include Overview, Files, Editor, Canvas, Preview, Activity and History.
+- File creation, editing, saving, export and revision restoration operate on the shared project store.
+- HTML preview is sandboxed without script or network permissions.
+- Project-relative paths are validated; file size, project count, file count, revision and activity limits are enforced.
+
+## Workspace panels
+
+- **Overview:** active project, file count, recent activity and integration status.
+- **Files:** project explorer and file creation.
+- **Editor:** editable text/code files with explicit save and export.
+- **Canvas:** readable preview of the selected artifact; richer interactive authoring belongs to the Creator stage.
+- **Preview:** sandboxed static HTML preview. It does not execute scripts or access network resources.
+- **Activity:** project changes and workspace actions.
+- **History:** saved revisions with restore support.
 
 ## Execution and safety contract
 
-1. Read-only repository inspection can be separately permissioned from writes.
-2. Changes are prepared as a diff/change set before applying them.
-3. File writes, shell commands, dependency installation, network access, commits, pushes and deployment each have distinct capability and approval scopes.
-4. The terminal runs in an isolated environment with CPU, memory, time, filesystem and network limits.
-5. Secrets are injected only server-side, redacted from logs and never copied into prompts or browser storage.
-6. Tests/builds report actual command, exit code, bounded logs and artifact identifiers.
+1. Local workspace drafts are not repository changes.
+2. Read-only repository inspection can be separately permissioned from writes.
+3. Changes must be prepared as a diff/change set before applying repository writes.
+4. File writes, shell commands, dependency installation, network access, commits, pushes and deployment each have distinct capability and approval scopes.
+5. The terminal must run in an isolated, resource-limited environment with policy-controlled network access and audit logs.
+6. Tests/builds must report actual commands, exit codes, bounded logs and verifiable artifact identifiers.
 7. A completed action is not called verified unless a registered verification adapter confirms its outcome.
 8. Deployment is a separate, explicitly approved action; a successful local build is not a deployment.
 9. Agents share only task-relevant context. Project memory and provider access remain scoped and inspectable.
+10. Generated or agent-authored code cannot change AURORA production infrastructure or grant itself permissions.
 
-## Current implementation status
+## Not connected yet
 
-### Available now in this branch
-- AURORA's existing shared Action Engine and preview-first Task Orchestrator.
-- Explicit task confirmation, per-capability approval gates, cancellation, idempotency-aware retries and verification receipts.
-- Existing specialist-agent coordination and provider routing.
-- A first Developer Workspace surface in the Agents hub with local draft files, editor/canvas preview, local save and file export.
-
-### Not connected yet
+- Cross-device/cloud workspace synchronization.
 - Trusted GitHub repository adapter inside the AURORA app runtime.
 - Isolated terminal/code execution service.
 - Actual test/build runner and artifact store.
 - Repository diff application, commit/PR operations and deployment adapter.
-- Full diagram/UI canvas renderer and browser preview environment.
+- Full diagram/UI canvas renderer and interactive app preview.
+- Agent-aware project task handoffs beyond the existing task planner/orchestrator contracts.
 
-The current Developer Workspace explicitly labels these integrations as unavailable. Local drafts are not repository changes; no terminal command, test, build, commit or deployment is implied by the UI.
+The UI must continue to identify unavailable integrations accurately. It must not imply that a local draft was pushed, a terminal command ran, tests passed, or a deployment occurred.
 
-## Delivery sequence
+## Next delivery stages
 
-1. Verify the existing planner → pending task → confirmation → Action Engine path with end-to-end tests.
-2. Add a least-privilege GitHub App/OAuth adapter and read-only repository explorer.
-3. Add a change-set/diff workflow with approved file writes on a dedicated working branch.
-4. Add an isolated execution service with bounded commands and audit receipts.
-5. Add test/build orchestration and artifact verification.
-6. Add live preview, richer canvas tools and coordinated Designer/Tester/Documentation handoffs.
-7. Add separately approved commit, pull-request and deployment capabilities.
+1. Capability discovery and gap analysis.
+2. Sandbox and verification infrastructure.
+3. Dynamic generation of agents, skills, tools and workflows.
+4. Creator and Developer capabilities beyond the current shared workspace.
+5. Research, Analyst, Operator and Learning agents.
+6. Automatic agent teams and persistent background tasks.
+7. Private/shared capability publication, versioning and rollback.
+8. Separately approved repository, commit, pull-request and deployment actions.
 
-No production credentials or secrets belong in this repository or the client bundle.
+No production credentials or secrets belong in the repository or client bundle.
