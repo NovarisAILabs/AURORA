@@ -29,6 +29,7 @@ import { auroraWorkflows } from "./aurora-workflow-registry";
 import { auroraTaskJournal } from "./aurora-task-journal";
 import { createAuroraMemorySync } from "./aurora-memory-sync";
 import { createAuroraCapabilityIntelligence } from "./aurora-capability-intelligence";
+import { createAuroraCapabilityOrchestrator } from "./aurora-capability-orchestrator.js";
 import { auroraConsents } from "./aurora-consent-registry";
 import { createAuroraUniversalSearch } from "./aurora-universal-search";
 import { createAuroraExtensionRegistry } from "./aurora-extension-registry";
@@ -189,6 +190,7 @@ actionEngine.registerCapability({
   execute: input => agentOrchestrator.collaborate(input)
 });
 const pluginCatalog = createAuroraPluginCatalog({ getCapabilities: () => actionEngine.listCapabilities(), getAgents: () => agentRegistry.list(), extensions: extensionRegistry, mcpRegistry, actionEngine, events: auroraEvents });
+const capabilityOrchestrator = createAuroraCapabilityOrchestrator({ actionEngine, agents: agentRegistry, plugins: pluginCatalog, extensions: extensionRegistry, integrations: integrationEngine, mcp: mcpRegistry, workflows: auroraWorkflows, now: () => new Date().toISOString() });
 const capabilitySandbox = createAuroraCapabilitySandbox({ actionEngine, events: auroraEvents });
 const capabilityDiscovery = createAuroraCapabilityDiscovery({ actionEngine, sandbox: capabilitySandbox, agents: agentRegistry, workflows: auroraWorkflows, extensions: extensionRegistry, mcpRegistry, events: auroraEvents });
 const reliability = createAuroraReliabilityCoordinator({ events: auroraEvents, taskJournal: auroraTaskJournal });
