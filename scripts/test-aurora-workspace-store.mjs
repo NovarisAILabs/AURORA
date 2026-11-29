@@ -55,7 +55,7 @@ assert.ok(runtimeSource.includes("createAuroraWorkspaceStore"));
 assert.ok(runtimeSource.includes("workspace: workspaceStore"));
 assert.ok(appSource.includes('import AuroraWorkspace from "./components/AuroraWorkspace.jsx"'));
 assert.ok(appSource.includes("setWorkspaceOpen"));
-assert.ok(appSource.includes("workspace.setOwner(authSession"));
+assert.ok(appSource.includes("workspace.setOwner(ownerId)"));
 assert.ok(appSource.includes("Shared workspace"));
 assert.ok(developerSource.includes('AuroraWorkspace embedded initialPanel="editor"'));
 assert.ok(workspaceSource.includes('aria-label="AURORA shared workspace"'));
