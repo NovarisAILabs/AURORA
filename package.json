@@ -56,7 +56,9 @@
     "test:aurora-api-routing": "node scripts/test-aurora-api-routing.cjs",
     "test:aurora-agent-plugin": "node scripts/test-aurora-agent-plugin-stages.cjs",
     "test:aurora-agent-stages-3-4": "node scripts/test-aurora-agent-stages-3-4.cjs",
-    "test:aurora-agent-stages-5-6": "node scripts/test-aurora-agent-stages-5-6.cjs"
+    "test:aurora-agent-stages-5-6": "node scripts/test-aurora-agent-stages-5-6.cjs",
+    "test:aurora-workspace-store": "node scripts/test-aurora-workspace-store.mjs",
+    "test:aurora-stage1-2": "npm run test:aurora-workspace-store && npm run test:aurora-api-routing && node scripts/test-aurora-task-orchestrator.cjs && node scripts/test-aurora-task-planner.cjs && node scripts/test-aurora-agent-executors.cjs && node scripts/test-aurora-agent-factory.cjs && npm run build"
   },
   "dependencies": {
     "framer-motion": "^12.23.12",
