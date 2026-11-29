@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createAuroraWorkspaceStore } from "../src/core/aurora-workspace-store.js";
 
 class MemoryStorage {
@@ -41,4 +42,16 @@ second.addActivity(project.id, "Workspace store subscription verified.", "test")
 assert.equal(notified, true);
 unsubscribe();
 
+const runtimeSource = readFileSync(new URL("../src/core/aurora-runtime.js", import.meta.url), "utf8");
+const appSource = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+const developerSource = readFileSync(new URL("../src/components/DeveloperWorkspace.jsx", import.meta.url), "utf8");
+const workspaceSource = readFileSync(new URL("../src/components/AuroraWorkspace.jsx", import.meta.url), "utf8");
+assert.match(runtimeSource, /createAuroraWorkspaceStore/);
+assert.match(runtimeSource, /workspace:\\s*workspaceStore/);
+assert.match(appSource, /import AuroraWorkspace from ".\\/components\\/AuroraWorkspace\\.jsx"/);
+assert.match(appSource, /setWorkspaceOpen/);
+assert.match(appSource, /Shared workspace/);
+assert.match(developerSource, /AuroraWorkspace embedded initialPanel="editor"/);
+assert.match(workspaceSource, /aria-label="AURORA shared workspace"/);
+assert.match(workspaceSource, /sandbox=""/);
 console.log("AURORA shared workspace store contracts passed.");
