@@ -53,7 +53,7 @@ const developerSource = readFileSync(new URL("../src/components/DeveloperWorkspa
 const workspaceSource = readFileSync(new URL("../src/components/AuroraWorkspace.jsx", import.meta.url), "utf8");
 assert.match(runtimeSource, /createAuroraWorkspaceStore/);
 assert.match(runtimeSource, /workspace:\\s*workspaceStore/);
-assert.match(appSource, /import AuroraWorkspace from ".\\/components\\/AuroraWorkspace\\.jsx"/);
+assert.ok(appSource.includes('import AuroraWorkspace from "./components/AuroraWorkspace.jsx"'));
 assert.match(appSource, /setWorkspaceOpen/);
 assert.match(appSource, /workspace\\.setOwner\\(authSession/);
 assert.match(appSource, /Shared workspace/);
