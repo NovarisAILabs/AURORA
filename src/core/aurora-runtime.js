@@ -54,6 +54,8 @@ import { createAuroraExperimentalIntelligence } from "./aurora-experimental-inte
 import { createAuroraCertificationLedger } from "./aurora-certification-ledger";
 import { createAuroraCompanyOperatingSystem } from "./aurora-company-operating-system.js";
 import { createAuroraWorkspaceStore } from "./aurora-workspace-store.js";
+import { createAuroraCapabilitySandbox } from "./aurora-capability-sandbox.js";
+import { createAuroraCapabilityDiscovery } from "./aurora-capability-discovery.js";
 import { createAuroraUniversalEnvironmentEngine } from "./aurora-universal-environment-engine.js";
 
 const approvalBroker = createAuroraApprovalBroker();
@@ -185,6 +187,8 @@ actionEngine.registerCapability({
   execute: input => agentOrchestrator.collaborate(input)
 });
 const pluginCatalog = createAuroraPluginCatalog({ getCapabilities: () => actionEngine.listCapabilities(), getAgents: () => agentRegistry.list(), extensions: extensionRegistry, mcpRegistry, actionEngine, events: auroraEvents });
+const capabilitySandbox = createAuroraCapabilitySandbox({ actionEngine, events: auroraEvents });
+const capabilityDiscovery = createAuroraCapabilityDiscovery({ actionEngine, sandbox: capabilitySandbox, events: auroraEvents });
 const reliability = createAuroraReliabilityCoordinator({ events: auroraEvents, taskJournal: auroraTaskJournal });
 const environmentMonitor = createAuroraEnvironmentMonitor({ events: auroraEvents });
 const contextSessions = createAuroraContextSessions({ events: auroraEvents });
@@ -879,6 +883,8 @@ const auroraRuntime = Object.freeze({
   cancelTask: (taskId) => taskOrchestrator.cancelPlan(taskId),
   memorySync,
   capabilityIntelligence,
+  capabilityDiscovery,
+  capabilitySandbox,
   consents: auroraConsents,
   universalSearch,
   extensions: extensionRegistry,
