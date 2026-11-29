@@ -283,9 +283,10 @@ actionEngine.registerCapability({
 async function routeMessage(text, options = {}) {
   const requestSurface = ["main_chat", "pulse", "voice"].includes(options?.surface) ? options.surface : "main_chat";
   const message = String(text || "").trim();
-  const agentMatch = message.match(/^@([a-z][a-z0-9_.-]{2,48})\s+([\s\S]+)$/i);
-  if (agentMatch) {
-    const execution = await agentExecutionService.run(agentMatch[1], agentMatch[2], { surface: requestSurface });
+  const agentMatch = message.match(/(?:^|\s)@([a-z][a-z0-9_.-]{2,48})(?=\s|$)/i);
+  if (agentMatch && agentRegistry.get(agentMatch[1])) {
+    const agentRequest = message.replace(agentMatch[0], " ").trim() || message;
+    const execution = await agentExecutionService.run(agentMatch[1], agentRequest, { surface: requestSurface });
     return { tool: "aurora_agent_execution", agentId: agentMatch[1], executionId: execution.executionId, status: execution.status, agentResult: execution.result || null, context: execution.status === "completed" || execution.status === "completed_with_warnings" ? "The selected AURORA agent completed its registered workflow. Review its result below." : execution.reason || "The selected agent could not complete this request. No unverified action is being reported as successful." };
   }
 
