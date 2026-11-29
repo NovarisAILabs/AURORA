@@ -25,7 +25,7 @@ Implemented route groups:
 - `GET /api/admin`: verifies the signed-in administrator against `ADMIN_EMAIL_ALLOWLIST` and reports configured provider presence without exposing secrets.
 - `POST /api/admin-execute`: administrator-only live provider diagnostics for Groq, OpenRouter, and Gemini; responses redact likely credentials and provider URLs.
 - `POST /api/v1/chat`: authenticated versioned chat alias with the legacy 1–20 message and 6,000-character validation contract, routed to the Worker chat engine.
-- `POST /api/chat`: text chat with Groq → OpenRouter → Gemini fallback, including validated PDF/image/audio-video attachments, adaptive voice-intelligence instructions, turn-taking guidance, teaching modes, and Core task planning.
+- `GET /api/providers`: credential-safe provider catalogue, model choices, configuration status and supported tasks. `POST /api/chat`: text chat with task-aware provider routing and fallback, including validated PDF/image/audio-video attachments, adaptive voice-intelligence instructions, turn-taking guidance, teaching modes, and Core task planning.
 - `GET|POST /api/voicetext`: compatibility alias for persistent VoiceText job creation, section processing, and status retrieval. It uses the same Supabase caller verification and server-only VoiceText token as `/api/voicetext-transcribe`.
 - `GET /api/auth/user`: verifies the caller's Supabase bearer token.
 - `GET|POST|PATCH|DELETE /api/data/{table}`: caller-token PostgREST proxy. Supabase Row Level Security remains the authorization boundary; no service-role key is used.
@@ -37,22 +37,12 @@ Implemented route groups:
 
 The chat Worker now uses one server-side provider registry as the source of truth
 for provider identity, endpoint, default model, optional vision model, credentials,
-and supported task types. The initial registry includes Groq, OpenRouter, and
-Google Gemini. Provider secrets remain Cloudflare Worker secrets and are never
+and supported task types. The registry includes Groq, OpenRouter, Google Gemini, OpenAI, Anthropic Claude, and xAI Grok. Provider secrets remain Cloudflare Worker secrets and are never
 returned to the client.
 
-The gateway filters providers by task compatibility before attempting a request:
-text, image, PDF/document, and audio/video. It honours an explicitly requested
-compatible provider, otherwise uses the shared preferred-provider setting when
-available, and falls back through the configured compatible providers. Model
-defaults can be overridden with the existing GROQ_MODEL, GROQ_VISION_MODEL,
-OPENROUTER_MODEL, and GEMINI_MODEL Worker variables. Gemini retains its
-bounded model-name fallback list for provider-side model availability changes.
+The gateway filters providers by task compatibility before attempting a request: text, image, PDF/document, and audio/video. It honours an explicitly requested compatible provider/model, otherwise uses task intent and complexity to rank configured providers, then falls back through compatible providers. Model defaults can be overridden with GROQ_MODEL, GROQ_VISION_MODEL, OPENROUTER_MODEL, GEMINI_MODEL, OPENAI_MODEL, ANTHROPIC_MODEL, and XAI_MODEL Worker variables.
 
-This is the backend foundation for the later user-facing model picker and
-dedicated provider workspaces. It does not claim that every provider/model is
-available on every account; provider credentials, upstream access, model
-entitlements, and task compatibility still determine actual availability.
+The web chat now exposes a Models & Workspaces panel. AURORA Auto is the default; a user can select a configured provider and a registry-listed model. Manual overrides apply only to that request and do not mutate shared automatic preferences. Provider credentials, upstream access, model entitlements, and task compatibility still determine actual availability.
 
 The provider registry contract is checked by npm run test:contracts through
 scripts/test-provider-registry.mjs.
