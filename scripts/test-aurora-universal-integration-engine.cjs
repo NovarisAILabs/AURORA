@@ -34,7 +34,7 @@ const assert = require("node:assert/strict");
   assert.equal(engine.status().connected, 1);
   assert.equal(await engine.disconnect(base.id), true);
   assert.equal(engine.status().connected, 0);
-  assert.deepEqual(calls.map(x => x[0]), ["test","test","test","connect","disconnect"]);
+  assert.deepEqual(calls.map(x => x[0]), ["test","test","connect","disconnect"]);
   const android = { id: "android.bridge", name: "Android Bridge", transport: "android", capabilities: ["files.read"] };
   assert.equal(engine.preview(android).transport, "android");
   const local = { id: "local.bridge", name: "Local Bridge", transport: "local", capabilities: ["files.read"] };
