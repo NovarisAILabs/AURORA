@@ -67,9 +67,10 @@ function createAuroraCapabilityOrchestrator(options = {}) {
       const haystack = [item.id,item.name,item.description,item.category,item.source].join(" ").toLowerCase();
       const lexical = terms.reduce((score, term) => score + (haystack.includes(term) ? (item.id.includes(term) ? 4 : 1) : 0), 0);
       const intent = categories.includes(item.category) ? 3 : 0;
+      const matched = lexical + intent > 0;
       const ready = ["registered","installed","connected","available","saved"].includes(item.availability) ? 1 : 0;
-      return { ...item, score: lexical + intent + ready };
-    }).filter(item => !text || item.score > 0)
+      return { ...item, matched, score: lexical + intent + (matched ? ready : 0) };
+    }).filter(item => !text || item.matched)
       .sort((a,b) => b.score-a.score || a.name.localeCompare(b.name))
       .slice(0, clamp(limit,1,MAX_RESULTS));
     return Object.freeze({ query: text, matchedCategories: categories, totalRegistered: all.length,
