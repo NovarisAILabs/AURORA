@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { Activity, Bot, Brain, Check, ChevronRight, Clock3, GitBranch, Layers3, Plus, Radio, Search, ShieldCheck, Sparkles, Workflow } from "lucide-react";
+import { Activity, Bot, Brain, Check, ChevronRight, Clock3, FlaskConical, GitBranch, Layers3, Plus, Radio, Search, ShieldCheck, Sparkles, Workflow } from "lucide-react";
 import { auroraRuntime } from "../core/aurora-runtime";
 import { auroraApiUrl } from "../lib/aurora-native";
 import DeveloperWorkspace from "./DeveloperWorkspace.jsx";
+import CapabilityLab from "./CapabilityLab.jsx";
 
 const panel = { border:"1px solid rgba(255,255,255,.12)", borderRadius:18, padding:16, background:"rgba(255,255,255,.045)" };
 const muted = { color:"var(--muted,#9eabc0)", fontSize:12, lineHeight:1.55 };
@@ -77,7 +78,7 @@ export default function AgentWorkspace({accessToken=""}) {
   try{auroraRuntime.agentMemory.save({scope:memoryScope,ownerId:memoryOwner,title:"Agent workspace note",content:memoryDraft.trim(),approved:true});setMemoryDraft("");setNotice("Memory saved in the selected scope.");setMemoryResults([]);}
   catch(err){setError(err?.message||"Could not save memory.");}
  }
- const tabs=[["agents","Agents",Bot],["developer","Developer",GitBranch],["environments","Environments",Layers3],["workflows","Workflows",Workflow],["memory","Memory",Brain],["activity","Activity",Activity],["connections","Connections",Radio]];
+ const tabs=[["agents","Agents",Bot],["developer","Developer",GitBranch],["capabilities","Capabilities",FlaskConical],["environments","Environments",Layers3],["workflows","Workflows",Workflow],["memory","Memory",Brain],["activity","Activity",Activity],["connections","Connections",Radio]];
  return <section className="utility-page" style={{maxWidth:980,margin:"0 auto",paddingBottom:90}}>
   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:14,marginBottom:20}}>
    <div><p className="panel-eyebrow"><Sparkles size={13}/> AURORA INTELLIGENCE</p><h1 style={{margin:"4px 0"}}>Agents<span>.</span></h1><p className="utility-intro">Create, coordinate and supervise your AI team across personal, creative and operational environments.</p></div>
@@ -105,6 +106,7 @@ export default function AgentWorkspace({accessToken=""}) {
    {result&&<div style={{...panel,marginBottom:14}}><div style={{display:"flex",justifyContent:"space-between",gap:8}}><strong>Collaboration result</strong><span style={muted}>{result.status}</span></div><p style={muted}>{result.note}</p>{result.results?.map(item=><div key={item.agentId} style={{borderTop:"1px solid rgba(255,255,255,.1)",padding:"10px 0"}}><strong>{agents.find(x=>x.id===item.agentId)?.name||item.agentId}</strong><p style={muted}>Status: {item.status}</p><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontSize:12}}>{typeof item.result==="string"?item.result:JSON.stringify(item.result||item.reason||item.errorCode||"",null,2)}</pre></div>)}<div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",marginTop:12}}><small style={muted}>Was this result useful?</small><button type="button" disabled={!accessToken||!!feedback} onClick={()=>sendFeedback("success")} style={action}>Helpful</button><button type="button" disabled={!accessToken||!!feedback} onClick={()=>sendFeedback("user_correction")} style={{...action,background:"rgba(190,130,70,.28)"}}>Needs improvement</button>{feedback&&<small style={muted}>{feedback}</small>}</div></div>}
    <div style={panel}><strong>Create a custom agent</strong><p style={muted}>Create a reusable role and instruction profile. Custom agents do not run arbitrary code; a supported executor must be connected separately.</p><form onSubmit={createAgent} style={{display:"grid",gap:8}}><input required pattern="[a-z][a-z0-9_.-]{2,48}" value={custom.id} onChange={e=>setCustom(v=>({...v,id:e.target.value.toLowerCase()}))} placeholder="agent_id (e.g. report_writer)" style={field}/><input required maxLength={80} value={custom.name} onChange={e=>setCustom(v=>({...v,name:e.target.value}))} placeholder="Agent name" style={field}/><input maxLength={60} value={custom.role} onChange={e=>setCustom(v=>({...v,role:e.target.value}))} placeholder="Role" style={field}/><textarea required maxLength={500} rows={2} value={custom.description} onChange={e=>setCustom(v=>({...v,description:e.target.value}))} placeholder="Describe this agent's responsibility" style={field}/><button type="submit" style={action}><Plus size={15}/> Save custom agent</button></form></div>
   </>}
+  {tab==="capabilities"&&<CapabilityLab/>}
   {tab==="environments"&&<div style={{display:"grid",gap:12}}>
    <div style={panel}>
     <div style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"center"}}><div><strong>Universal environments</strong><p style={muted}>AURORA can model any kind of work or life environment — not just companies. Define the setting, then assemble the specialist roles it needs.</p></div><span style={muted}>{environmentList.length} created</span></div>
