@@ -1,0 +1,44 @@
+import assert from "node:assert/strict";
+import { createAuroraWorkspaceStore } from "../src/core/aurora-workspace-store.js";
+
+class MemoryStorage {
+  constructor() { this.values = new Map(); }
+  getItem(key) { return this.values.has(key) ? this.values.get(key) : null; }
+  setItem(key, value) { this.values.set(key, String(value)); }
+}
+
+let clock = 1_800_000_000_000;
+const storage = new MemoryStorage();
+const now = () => clock++;
+const first = createAuroraWorkspaceStore({ storage, now });
+const initial = first.getActiveProject();
+assert.equal(initial.name, "My AURORA Project");
+assert.ok(initial.files.some(file => file.path === "README.md"));
+assert.ok(initial.files.some(file => file.path === "index.html"));
+
+const project = first.createProject({ name: "Science Learning App", description: "Interactive learning project" });
+assert.equal(first.getActiveProject().id, project.id);
+const file = first.createFile(project.id, "src/app.js", "export const app = 'AURORA';");
+assert.equal(file.language, "javascript");
+first.updateFile(project.id, file.id, "export const app = 'AURORA 2';");
+const afterSave = first.getProject(project.id);
+assert.equal(afterSave.files.find(item => item.id === file.id).content, "export const app = 'AURORA 2';");
+assert.equal(afterSave.history.length, 1);
+first.restoreRevision(project.id, afterSave.history[0].id);
+assert.equal(first.getProject(project.id).files.find(item => item.id === file.id).content, "export const app = 'AURORA';");
+
+assert.throws(() => first.createFile(project.id, "../outside.txt"), /valid project-relative/);
+assert.throws(() => first.createFile(project.id, "src/app.js"), /already exists/);
+assert.throws(() => first.updateFile(project.id, file.id, "x".repeat(300001)), /too large/);
+
+const second = createAuroraWorkspaceStore({ storage, now });
+assert.equal(second.getActiveProject().id, project.id);
+assert.equal(second.getProject(project.id).files.find(item => item.id === file.id).content, "export const app = 'AURORA';");
+
+let notified = false;
+const unsubscribe = second.subscribe(() => { notified = true; });
+second.addActivity(project.id, "Workspace store subscription verified.", "test");
+assert.equal(notified, true);
+unsubscribe();
+
+console.log("AURORA shared workspace store contracts passed.");
