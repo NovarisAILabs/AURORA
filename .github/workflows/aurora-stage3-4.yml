@@ -1,0 +1,32 @@
+name: AURORA Stage 3-4 Acceptance
+
+on:
+  push:
+    branches:
+      - feature/provider-gateway-registry
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "scripts/test-aurora-capability-stages-3-4.mjs"
+      - "package.json"
+      - ".github/workflows/aurora-stage3-4.yml"
+
+jobs:
+  capability-discovery-sandbox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Test capability discovery and sandbox safety
+        run: npm run test:aurora-capability-stages-3-4
+      - name: Build AURORA web app
+        run: npm run build
