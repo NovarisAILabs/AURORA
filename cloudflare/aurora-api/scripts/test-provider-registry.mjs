@@ -31,7 +31,9 @@ assert.match(router, /export function providerCatalog/, 'router must expose a sa
 
 assert.match(chat, /routeAuroraRequest\(/, 'chat must use the model router');
 assert.match(chat, /preferredModel:text\(body.preferredModel/, 'chat must accept explicit model selection');
-assert.match(chat, /provider==='openai'\|\|provider==='xai'/, 'chat must call OpenAI and xAI compatible endpoints');
+assert.match(chat, /provider==='openai'/, 'chat must call the OpenAI chat endpoint');
+assert.match(chat, /provider==='xai'/, 'chat must call the xAI Responses API');
+assert.match(registry, /api: "xai-responses"/, 'xAI must use the Responses API adapter');
 assert.match(chat, /provider==='anthropic'/, 'chat must call the Anthropic Messages API');
 assert.match(chat, /attemptedProviders/, 'chat must report provider fallback attempts');
 assert.match(index, /route === "providers"/, 'metadata must expose provider catalog');
