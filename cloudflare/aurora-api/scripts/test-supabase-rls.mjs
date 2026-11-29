@@ -8,13 +8,36 @@ assert.equal(origin.pathname, '/', 'AURORA_WORKER_URL must be a bare origin');
 assert.equal(origin.search, '', 'AURORA_WORKER_URL must not include a query');
 assert.equal(origin.hash, '', 'AURORA_WORKER_URL must not include a fragment');
 
-const tokenA = (process.env.AURORA_RLS_TEST_USER_TOKEN || '').trim();
-const tokenB = (process.env.AURORA_RLS_TEST_OTHER_TOKEN || '').trim();
-if (!tokenA && !tokenB) {
-  console.log('Supabase RLS integration test skipped: add both AURORA_RLS_TEST_USER_TOKEN and AURORA_RLS_TEST_OTHER_TOKEN to enable it.');
+const supabaseUrl = (process.env.SUPABASE_URL || '').trim().replace(/\\/$/, '');
+const anonKey = (process.env.SUPABASE_ANON_KEY || '').trim();
+const emailA = (process.env.AURORA_RLS_TEST_USER_EMAIL || '').trim();
+const passwordA = process.env.AURORA_RLS_TEST_USER_PASSWORD || '';
+const emailB = (process.env.AURORA_RLS_TEST_OTHER_EMAIL || '').trim();
+const passwordB = process.env.AURORA_RLS_TEST_OTHER_PASSWORD || '';
+const credentials = [emailA, passwordA, emailB, passwordB];
+if (credentials.every(value => !value)) {
+  console.log('Supabase RLS integration test skipped: configure the six Supabase test-login GitHub Actions secrets to enable it.');
   process.exit(0);
 }
-assert.ok(tokenA && tokenB, 'Both distinct test-user access tokens are required; token values are never printed.');
+assert.ok(supabaseUrl && anonKey && emailA && passwordA && emailB && passwordB,
+  'SUPABASE_URL, SUPABASE_ANON_KEY and both test-account email/password pairs are required.');
+assert.notEqual(emailA.toLowerCase(), emailB.toLowerCase(), 'RLS verification requires two different test accounts.');
+
+async function signIn(email, password, label) {
+  const response = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=password`, {
+    method: 'POST',
+    headers: { apikey: anonKey, 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ email, password }),
+    signal: AbortSignal.timeout(15000),
+    redirect: 'manual'
+  });
+  const data = await response.json().catch(() => null);
+  assert.ok(response.ok && typeof data?.access_token === 'string',
+    `${label} Supabase sign-in failed (HTTP ${response.status}); check the test-account credentials and Supabase Auth settings.`);
+  return data.access_token;
+}
+const tokenA = await signIn(emailA, passwordA, 'User A');
+const tokenB = await signIn(emailB, passwordB, 'User B');
 
 async function request(path, token, method = 'GET', body, prefer) {
   const headers = { Authorization: `Bearer ${token}`, Accept: 'application/json' };
