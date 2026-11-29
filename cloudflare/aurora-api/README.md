@@ -33,6 +33,25 @@ Implemented route groups:
 - Routes with explicit credential-readiness fallback may still use `LEGACY_API_ORIGIN` until their required Worker secrets are configured. Unknown `/api/*` paths also use the fixed-origin HTTPS fallback.
 
 
+## External model providers and chat workspaces
+
+The server-side registry supports Groq, OpenRouter, Google Gemini, OpenAI, Anthropic Claude, and xAI Grok. Configure only the providers intended for use as Cloudflare Worker secrets:
+
+| Provider | Worker secret | Optional model override |
+| --- | --- | --- |
+| Groq | `GROQ_API_KEY` | `GROQ_MODEL`, `GROQ_VISION_MODEL` |
+| OpenRouter | `OPENROUTER_API_KEY` | `OPENROUTER_MODEL` |
+| Gemini | `GEMINI_API_KEY` | `GEMINI_MODEL` |
+| OpenAI | `OPENAI_API_KEY` | `OPENAI_MODEL` |
+| Anthropic Claude | `ANTHROPIC_API_KEY` | `ANTHROPIC_MODEL` |
+| xAI Grok | `XAI_API_KEY` | `XAI_MODEL` |
+
+Never put provider credentials in Vite variables, browser code, Android assets, repository files, or chat messages. A provider without a configured secret is excluded from routing. Configured means a secret exists, not that the upstream service is currently healthy. Provider APIs may have separate usage charges, so configure spending controls with the provider before enabling paid API access.
+
+OpenAI uses its chat completions API, Claude uses the Anthropic Messages API, xAI uses its current Responses API with request storage disabled, Gemini uses generateContent, and Groq/OpenRouter retain their existing adapters. Task compatibility is enforced before a provider is attempted. xAI is currently text-only in this adapter; unsupported task types are not advertised.
+
+The Models & Workspaces panel is integrated into the main chat. AURORA Auto is the default. Manual provider/model selection is request-scoped, and each provider selection opens its own locally persisted conversation thread. Microsoft 365 / Graph is shown separately as an integration ecosystem; a Microsoft OAuth connector is not yet implemented and no Copilot model connection is claimed.
+
 ## Unified provider gateway and model registry
 
 The chat Worker now uses one server-side provider registry as the source of truth
@@ -153,7 +172,7 @@ Required Worker runtime configuration:
 
 - `LEGACY_API_ORIGIN`: bare HTTPS origin for the current legacy API.
 - `SUPABASE_URL` and `SUPABASE_ANON_KEY` (or supported compatibility variables).
-- At least one of `GROQ_API_KEY`, `OPENROUTER_API_KEY`, or `GEMINI_API_KEY` for chat.
+- At least one of `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `XAI_API_KEY` for chat.
 - `AURORA_ALLOWED_ORIGIN`: exact additional web origins when required.
 
 Optional integrations include Upstash, Exa MCP, Cloudflare Browser Run,
