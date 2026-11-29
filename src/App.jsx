@@ -1037,7 +1037,7 @@ export default function App() {
       const id = activeChatId || ("chat-" + Date.now());
       const firstUserMessage = safeMessages.find((message) => message.role === "user")?.content || "New conversation";
       const existing = current.find((session) => session.id === id);
-      const updated = { id, title: String(firstUserMessage).replace(/\s+/g, " ").slice(0, 48), messages: safeMessages, updatedAt: Date.now() };
+      const updated = { id, providerId: existing?.providerId || selectedProvider || "auto", title: String(firstUserMessage).replace(/\s+/g, " ").slice(0, 48), messages: safeMessages, updatedAt: Date.now() };
       return existing ? current.map((session) => session.id === id ? updated : session).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 30) : [updated, ...current].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 30);
     });
   }, [messages, activeChatId]);
@@ -1627,6 +1627,26 @@ export default function App() {
     }
   }
 
+  function selectProviderWorkspace(provider, model = "") {
+    const nextProvider = provider || "auto";
+    setSelectedProvider(nextProvider);
+    setSelectedModel(model || "");
+    const matching = chatSessions
+      .filter((session) => (session.providerId || "auto") === nextProvider)
+      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
+    if (matching) {
+      setActiveChatId(matching.id);
+      setMessages(Array.isArray(matching.messages) ? matching.messages : []);
+    } else {
+      const id = "chat-" + nextProvider + "-" + Date.now();
+      setActiveChatId(id);
+      setMessages([]);
+    }
+    setDraft("");
+    setNotice("");
+    setPage("chat");
+  }
+
   async function sendMessage(textOverride, attachmentOverride = null) {
     const text = (textOverride ?? draft).trim();
     if (!text || busy) return;
@@ -1764,7 +1784,7 @@ export default function App() {
       const reply = String(data.reply || "").trim();
       if (!reply) throw new Error("AURORA returned an empty response.");
       if (["groq", "openrouter", "gemini"].includes(data.provider)) { try { localStorage.setItem("aurora-active-ai-provider", data.provider); } catch {} }
-      setMessages((current) => [...current, { role: "assistant", content: reply }]);
+      setMessages((current) => [...current, { role: "assistant", content: reply, provider: data.provider || "aurora", model: data.model || "", routing: data.routing || null }]);
       if (soundOn || assistantSessionVoiceReplyRef.current) speak(reply, { force: assistantSessionVoiceReplyRef.current, assistantSession: assistantSessionVoiceReplyRef.current });
     } catch (error) {
       setNotice(error.message || "Couldn't reach AURORA's AI service. Check the Vercel environment variables.");
@@ -2358,7 +2378,7 @@ export default function App() {
                     <button className="icon-button" onClick={() => { const id = "chat-" + Date.now(); setActiveChatId(id); setMessages([]); setDraft(""); setHistoryOpen(false); setChatToolsOpen(false); setNotice(""); }} aria-label="New conversation" title="New conversation"><SquarePen size={18} /></button>
                   </div>
                 </div>
-                {providerWorkspaceOpen && <ProviderWorkspace selectedProvider={selectedProvider} selectedModel={selectedModel} onSelect={(provider, model) => { setSelectedProvider(provider); setSelectedModel(model || ""); }} onClose={() => setProviderWorkspaceOpen(false)} />}\n                {chatToolsOpen && <section className="chat-workspace-shortcuts" id="chat-workspace-shortcuts" aria-label="AURORA workspace shortcuts">
+                {providerWorkspaceOpen && <ProviderWorkspace selectedProvider={selectedProvider} selectedModel={selectedModel} onSelect={selectProviderWorkspace} onClose={() => setProviderWorkspaceOpen(false)} />}\n                {chatToolsOpen && <section className="chat-workspace-shortcuts" id="chat-workspace-shortcuts" aria-label="AURORA workspace shortcuts">
                   <div className="chat-workspace-shortcuts-heading"><div><span className="panel-eyebrow">QUICK ACCESS</span><strong>Open a workspace</strong></div><button type="button" className="chat-shortcuts-close" onClick={() => setChatToolsOpen(false)} aria-label="Close workspace shortcuts"><X size={15}/></button></div>
                   <div className="chat-workspace-shortcuts-grid">
                     <button type="button" onClick={() => { setChatToolsOpen(false); navigate("tools"); }}><WandSparkles size={17}/><span><strong>All tools</strong><small>Utilities and creative tools</small></span><ChevronRight size={15}/></button>
@@ -2376,7 +2396,7 @@ export default function App() {
                   {messages.map((message, index) => (
                     <div key={index} className={`message-row ${message.role === "user" ? "message-user" : "message-assistant"}`}>
                       {message.role === "assistant" && <span className="message-avatar"><Sparkles size={15} /></span>}
-                      <div className="message-bubble"><div className="message-label">{message.role === "user" ? "YOU" : "AURORA"}</div>{message.role === "assistant" ? <FormattedMessage content={message.content} onChoice={(choice) => sendMessage(choice)} /> : <p className="message-paragraph">{message.content}</p>}{message.role === "assistant" && <div className="message-actions"><button type="button" className="message-action" onClick={() => copyAssistantMessage(message.content)}><Copy size={13}/> Copy</button><button type="button" className="speak-message" onClick={() => speak(message.content.replace(/\[\[CHOICES:[\s\S]*?\]\]/g, ""))}><Volume2 size={14}/> Read aloud</button></div>}</div>
+                      <div className="message-bubble"><div className="message-label">{message.role === "user" ? "YOU" : (message.provider && message.provider !== "aurora" ? "AURORA · " + String(message.provider).toUpperCase() : "AURORA")}{message.role === "assistant" && message.model ? " · " + message.model : ""}</div>{message.role === "assistant" ? <FormattedMessage content={message.content} onChoice={(choice) => sendMessage(choice)} /> : <p className="message-paragraph">{message.content}</p>}{message.role === "assistant" && <div className="message-actions"><button type="button" className="message-action" onClick={() => copyAssistantMessage(message.content)}><Copy size={13}/> Copy</button><button type="button" className="speak-message" onClick={() => speak(message.content.replace(/\[\[CHOICES:[\s\S]*?\]\]/g, ""))}><Volume2 size={14}/> Read aloud</button></div>}</div>
                     </div>
                   ))}
                   {busy && <div className="message-row message-assistant"><span className="message-avatar"><Sparkles size={15} /></span><div className="message-bubble"><div className="message-label">AURORA</div><div className="typing-indicator"><i /><i /><i /></div></div></div>}
