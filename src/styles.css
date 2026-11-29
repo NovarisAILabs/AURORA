@@ -1483,3 +1483,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
  .aurora-plugin-directory>header strong{font-size:19px!important}
  .aurora-plugin-row{align-items:flex-start!important}
 }
+
+.aurora-explore-feature{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 15px;margin-bottom:18px;border:1px solid rgba(121,190,238,.18);border-radius:16px;background:linear-gradient(120deg,rgba(31,87,124,.22),rgba(72,60,136,.17))}
+.aurora-explore-feature>div{display:grid;gap:4px;min-width:0}
+.aurora-explore-feature strong{font-size:13px;color:#eef8ff}
+.aurora-explore-feature small{font-size:10px;line-height:1.5;color:#91a9c3}
+@media(max-width:600px){.aurora-explore-feature{align-items:flex-start;flex-direction:column}.aurora-explore-feature .outline-action{align-self:flex-start}}
