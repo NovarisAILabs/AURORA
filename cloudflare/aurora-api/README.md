@@ -32,6 +32,31 @@ Implemented route groups:
 - `POST /api/admin-code` and `POST /api/admin?handler=code`: administrator-only Worker code editor. It restricts edits to three allowlisted source files, checks exact unique patch targets against full file contents, creates an isolated `aurora-executor/*` branch, and opens a review PR. It never merges or deploys.
 - Routes with explicit credential-readiness fallback may still use `LEGACY_API_ORIGIN` until their required Worker secrets are configured. Unknown `/api/*` paths also use the fixed-origin HTTPS fallback.
 
+
+## Unified provider gateway and model registry
+
+The chat Worker now uses one server-side provider registry as the source of truth
+for provider identity, endpoint, default model, optional vision model, credentials,
+and supported task types. The initial registry includes Groq, OpenRouter, and
+Google Gemini. Provider secrets remain Cloudflare Worker secrets and are never
+returned to the client.
+
+The gateway filters providers by task compatibility before attempting a request:
+text, image, PDF/document, and audio/video. It honours an explicitly requested
+compatible provider, otherwise uses the shared preferred-provider setting when
+available, and falls back through the configured compatible providers. Model
+defaults can be overridden with the existing GROQ_MODEL, GROQ_VISION_MODEL,
+OPENROUTER_MODEL, and GEMINI_MODEL Worker variables. Gemini retains its
+bounded model-name fallback list for provider-side model availability changes.
+
+This is the backend foundation for the later user-facing model picker and
+dedicated provider workspaces. It does not claim that every provider/model is
+available on every account; provider credentials, upstream access, model
+entitlements, and task compatibility still determine actual availability.
+
+The provider registry contract is checked by npm run test:contracts through
+scripts/test-provider-registry.mjs.
+
 ## Private server-side Agent Factory
 
 The Adaptive Agent Factory is an administrator-only Cloudflare service. Its
