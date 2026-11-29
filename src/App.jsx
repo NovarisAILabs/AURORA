@@ -552,6 +552,17 @@ export default function App() {
     } catch { return []; }
   });
   const [busy, setBusy] = useState(false);
+  const [backgroundTaskUpdates, setBackgroundTaskUpdates] = useState(() => Object.fromEntries(auroraRuntime.backgroundTaskQueue().slice(0, 6).map(task => [task.taskId, task])));
+  useEffect(() => {
+    const updateTask = event => {
+      const payload = event?.payload || {};
+      if (!payload.taskId) return;
+      setBackgroundTaskUpdates(current => ({ ...current, [payload.taskId]: { ...(current[payload.taskId] || {}), ...payload, eventType: event.type, updatedAt: event.at } }));
+    };
+    const offBackground = auroraRuntime.events.subscribe("background_task.*", updateTask);
+    const offTask = auroraRuntime.events.subscribe("task.*", updateTask);
+    return () => { offBackground(); offTask(); };
+  }, []);
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
@@ -1831,15 +1842,9 @@ export default function App() {
       } catch (capabilityError) {
         capabilityDiscoveryContext = "AURORA capability discovery could not complete: " + String(capabilityError?.message || "unknown error").slice(0, 240);
       }
-      const mentionedAgent = text.match(/(?:^|\s)@([a-z][a-z0-9_.-]{2,48})(?=\s|$)/i);
       let agentExecutionContext = "";
-      if (mentionedAgent) {
-        const agent = auroraRuntime.agents.get(mentionedAgent[1].toLowerCase());
-        if (agent) {
-          const agentRequest = text.replace(mentionedAgent[0], " ").trim();
-          const agentResult = await auroraRuntime.agents.run(agent.id, agentRequest || text);
-          agentExecutionContext = "AGENT EXECUTION RESULT (actual local executor result; not proof of external changes):\n" + JSON.stringify(agentResult).slice(0, 7000);
-        }
+      if (liveToolResult?.tool === "aurora_agent_execution") {
+        agentExecutionContext = "AGENT EXECUTION RECEIPT (registered executor outcome; not proof of external changes):\n" + JSON.stringify({ agentId: liveToolResult.agentId, executionId: liveToolResult.executionId, status: liveToolResult.status, result: liveToolResult.agentResult }).slice(0, 7000);
       }
       if (liveToolResult?.error) {
         setMessages((current) => [...current, { role: "assistant", content: liveToolResult.error }]);
@@ -2498,6 +2503,17 @@ export default function App() {
                 <div className="messages-area">
                   {speaking && spokenCaption && <div className="aurora-pulse-live-caption chat-live-caption" role="status" aria-live="polite"><span>AURORA IS SPEAKING</span><p>{spokenCaption}</p></div>}
                   {messages.length === 0 && <div className="empty-chat"><Orb compact /><span className="empty-chat-kicker">YOUR INTELLIGENT WORKSPACE</span><h2>What shall we work on?</h2><p>Ask a question, explore an idea, share a picture or bring in a document. AURORA can help you work through it.</p><div className="chat-starter-grid"><button type="button" onClick={() => setDraft("Explain a difficult topic to me step by step.")}><GraduationCap size={17}/><span><strong>Help me learn</strong><small>Understand a topic</small></span></button><button type="button" onClick={() => setDraft("Research this topic and show me reliable sources: ")}><Search size={17}/><span><strong>Research something</strong><small>Find information online</small></span></button><button type="button" onClick={() => setAttachmentOpen(true)}><ImageIcon size={17}/><span><strong>Understand an image</strong><small>Share a visual or document</small></span></button></div></div>}
+                  {Object.values(backgroundTaskUpdates).sort((a, b) => String(b.updatedAt || b.queuedAt || "").localeCompare(String(a.updatedAt || a.queuedAt || ""))).slice(0, 3).map(task => (
+                    <div key={"background-task-" + task.taskId} className="message-row message-assistant">
+                      <span className="message-avatar"><Bot size={15} /></span>
+                      <div className="message-bubble" style={{ border: "1px solid rgba(120,170,255,.24)", background: "rgba(90,130,210,.08)" }}>
+                        <div className="message-label">BACKGROUND TASK · {String(task.status || task.eventType || "updated").replace(/_/g, " ").toUpperCase()}</div>
+                        <p className="message-paragraph">{task.title || "AURORA task"}{task.stepId ? " · Step " + task.stepId : ""}{task.queuePosition ? " · Queue position " + task.queuePosition : ""}</p>
+                        {["queued", "running"].includes(task.status) && <button type="button" className="message-action" onClick={() => auroraRuntime.cancelBackgroundTask(task.taskId)}>Stop task</button>}
+                        {task.verificationStatus && <small style={{ opacity: .7 }}>Verification: {task.verificationStatus.replace(/_/g, " ")}</small>}
+                      </div>
+                    </div>
+                  ))}
                   {messages.map((message, index) => (
                     <div key={index} className={`message-row ${message.role === "user" ? "message-user" : "message-assistant"}`}>
                       {message.role === "assistant" && <span className="message-avatar"><Sparkles size={15} /></span>}
