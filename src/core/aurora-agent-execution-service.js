@@ -17,9 +17,9 @@ function createAuroraAgentExecutionService({ agents, events = null, now = () => 
     active.set(record.executionId, record); emit("agent.execution_started", record);
     try {
       const outcome = await agents.run(id, input, { ...context, executionId: record.executionId });
-      record.status = typeof outcome?.status === "string" ? outcome.status : "completed";
+      record.status = typeof outcome?.result?.status === "string" && outcome.status === "completed" ? outcome.result.status : (typeof outcome?.status === "string" ? outcome.status : "completed");
       record.result = outcome?.result ?? outcome ?? null;
-      if (record.status !== "completed" && record.status !== "completed_with_warnings") record.reason = outcome?.reason || outcome?.note || "The agent did not report a completed execution.";
+      if (record.status !== "completed" && record.status !== "completed_with_warnings") record.reason = outcome?.reason || outcome?.result?.reason || outcome?.result?.note || outcome?.note || "The agent did not report a completed execution.";
       record.finishedAt = now(); emit("agent.execution_finished", record, { resultKind: outcome?.result?.kind || outcome?.kind || null });
       return publicRecord(record);
     } catch (error) {
