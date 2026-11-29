@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createAuroraWorkspaceStore } from "../src/core/aurora-workspace-store.js";
+import { createAuroraAgentRegistry } from "../src/core/aurora-agent-registry.js";
 
 class MemoryStorage {
   constructor() { this.values = new Map(); }
@@ -54,4 +55,17 @@ assert.match(appSource, /Shared workspace/);
 assert.match(developerSource, /AuroraWorkspace embedded initialPanel="editor"/);
 assert.match(workspaceSource, /aria-label="AURORA shared workspace"/);
 assert.match(workspaceSource, /sandbox=""/);
+const agentRegistry = createAuroraAgentRegistry({ storage: new MemoryStorage(), workspace: second, now });
+let agentWorkspace = null;
+agentRegistry.registerExecutor("developer", async (_request, context) => {
+  agentWorkspace = context.workspace;
+  return { activeProject: context.workspace.getActiveProject().name };
+});
+const agentResult = await agentRegistry.run("developer", "Inspect the active project.");
+assert.equal(agentResult.status, "completed");
+assert.equal(agentResult.result.activeProject, "Science Learning App");
+assert.equal(typeof agentWorkspace.listProjects, "function");
+assert.equal(typeof agentWorkspace.getProject, "function");
+assert.equal(agentWorkspace.createFile, undefined, "Agents receive read-only workspace access by default");
+
 console.log("AURORA shared workspace store contracts passed.");
