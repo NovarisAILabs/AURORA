@@ -51,7 +51,7 @@ assert.equal(generated.draft.publishedToProduction,false);
 assert.equal(generated.draft.steps.length,0);
 assert.match(generated.draft.missingIntegrations.join(" "),/developer workspace/i);
 
-const sensitive=await discovery.prepare("Transfer funds from my bank account to another account.");
+const sensitive=await discovery.prepare("Purchase a subscription with my card.");
 assert.equal(sensitive.status,"approval_required");
 assert.equal(sensitive.analysis.requiresHumanApproval,true);
 assert.equal(sensitive.draft,null);
