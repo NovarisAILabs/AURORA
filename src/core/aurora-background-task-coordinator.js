@@ -45,11 +45,11 @@ function createAuroraBackgroundTaskCoordinator({ tasks, journal = null, events =
   }
   function get(taskId) {
     const id = String(taskId || ""), live = jobs.get(id); if (live) return snapshot(live);
-    const saved = journal?.get?.(id); return saved ? Object.freeze({ taskId: id, status: saved.status || "needs_review", persisted: true, recovery: journal.inspectRecovery?.(id) || null }) : null;
+    const saved = journal?.get?.(id); return saved ? Object.freeze({ taskId: id, status: saved.status === "running" ? "interrupted" : (saved.status || "needs_review"), persisted: true, requiresFreshConfirmation: true, recovery: journal.inspectRecovery?.(id) || null }) : null;
   }
   function list() {
     const live = [...jobs.values()].map(snapshot);
-    const persisted = (journal?.list?.() || []).filter(item => !jobs.has(item.taskId)).map(item => ({ taskId: item.taskId, status: item.status || "needs_review", persisted: true, updatedAt: item.updatedAt || null }));
+    const persisted = (journal?.list?.() || []).filter(item => !jobs.has(item.taskId)).map(item => ({ taskId: item.taskId, status: item.status === "running" ? "interrupted" : (item.status || "needs_review"), persisted: true, requiresFreshConfirmation: true, updatedAt: item.updatedAt || null }));
     return [...live, ...persisted].slice(0, 100);
   }
   return Object.freeze({ start, cancel, get, list, active: () => [...active.keys()], queued: () => queue.map(job => job.taskId), maxConcurrent: concurrency });
