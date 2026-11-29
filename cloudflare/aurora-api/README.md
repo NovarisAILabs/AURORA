@@ -57,6 +57,17 @@ entitlements, and task compatibility still determine actual availability.
 The provider registry contract is checked by npm run test:contracts through
 scripts/test-provider-registry.mjs.
 
+
+## Intelligent model routing and provider catalogue
+
+The chat Worker now runs a task-aware router before calling an upstream model. It classifies the request intent (coding, research, analysis, learning, writing, or general), estimates low/medium/high complexity from explicit request signals, and combines that with the attachment task to choose an ordered list of configured, compatible providers. The first provider is attempted first; failures and timeouts fall through to the remaining compatible providers.
+
+Clients may pass `preferredProvider` and/or `preferredModel` in the chat request for an explicit override. Overrides are validated against configured providers, task compatibility, and the model IDs exposed by the registry. Unsupported or unavailable overrides return HTTP 400 rather than silently selecting another model. Without an override, routing remains automatic.
+
+`GET /api/providers` returns a credential-safe provider catalogue containing provider IDs, labels, configured/readiness state, supported task types, and registry model choices. It never returns API keys. A configured status means credentials exist; it is not an upstream uptime probe. Successful chat responses include routing mode, intent, complexity, task, attempted providers, and the provider's successful status. Failed requests include per-provider status diagnostics without credential material.
+
+This endpoint and request contract provide the backend foundation for the future in-app model picker and provider workspaces. The current change does not yet add those UI surfaces.
+
 ## Private server-side Agent Factory
 
 The Adaptive Agent Factory is an administrator-only Cloudflare service. Its
