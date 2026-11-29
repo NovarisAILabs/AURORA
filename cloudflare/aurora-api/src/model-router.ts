@@ -47,12 +47,12 @@ export function estimateAuroraComplexity(query: string, messageCount = 1): Auror
 
 export function taskPriority(intent: AuroraIntent, task: AuroraTask, complexity: AuroraComplexity): AuroraProvider[] {
   if (task === "media" || task === "document") return ["gemini", "openrouter", "groq"];
-  if (complexity === "high" && (intent === "coding" || intent === "analysis")) return ["openrouter", "gemini", "groq"];
-  if (complexity === "high") return ["gemini", "openrouter", "groq"];
-  if (intent === "coding" || intent === "analysis") return ["openrouter", "groq", "gemini"];
-  if (intent === "research") return ["gemini", "openrouter", "groq"];
-  if (complexity === "medium") return ["gemini", "groq", "openrouter"];
-  return ["groq", "gemini", "openrouter"];
+  if (complexity === "high" && (intent === "coding" || intent === "analysis")) return ["openai", "anthropic", "openrouter", "gemini", "xai", "groq"];
+  if (complexity === "high") return ["anthropic", "openai", "gemini", "openrouter", "xai", "groq"];
+  if (intent === "coding" || intent === "analysis") return ["openai", "anthropic", "xai", "openrouter", "groq", "gemini"];
+  if (intent === "research") return ["gemini", "xai", "openai", "openrouter", "anthropic", "groq"];
+  if (complexity === "medium") return ["openai", "gemini", "anthropic", "groq", "openrouter", "xai"];
+  return ["groq", "openai", "gemini", "anthropic", "xai", "openrouter"];
 }
 
 export function routeAuroraRequest(args: {
@@ -73,7 +73,7 @@ export function routeAuroraRequest(args: {
   let manualModel: string | undefined;
   if (args.preferredModel) {
     for (const provider of AURORA_PROVIDER_REGISTRY) {
-      const models = [provider.defaultModel, provider.visionModel].filter(Boolean);
+      const models = [...provider.models];
       if (models.includes(args.preferredModel)) {
         manualProvider = provider.id;
         manualModel = args.preferredModel;
@@ -87,9 +87,7 @@ export function routeAuroraRequest(args: {
     manualProvider = args.preferredProvider as AuroraProvider;
   }
   if (manualProvider && (!compatible.includes(manualProvider) ||
-      (manualModel && ![resolveProviderModel(args.env, manualProvider, args.task),
-        AURORA_PROVIDER_REGISTRY.find(p => p.id === manualProvider)?.defaultModel,
-        AURORA_PROVIDER_REGISTRY.find(p => p.id === manualProvider)?.visionModel].includes(manualModel)))) {
+      (manualModel && !AURORA_PROVIDER_REGISTRY.find(p => p.id === manualProvider)?.models.includes(manualModel)))) {
     return null;
   }
 
@@ -120,7 +118,7 @@ export function providerCatalog(env: ProviderEnvironment) {
       configured,
       status: configured ? "ready" : "not_configured",
       tasks: [...provider.tasks],
-      models: [...new Set([provider.defaultModel, provider.visionModel].filter(Boolean))],
+      models: [...provider.models],
       defaultModel: provider.defaultModel
     };
   });
