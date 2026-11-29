@@ -27,6 +27,18 @@ assert.equal(reused.status,"no_generation_needed");
 assert.equal(reused.analysis.strategy,"reuse_existing");
 assert.equal(reused.analysis.matches[0].id,"files.export_text_document");
 
+const reusableResources = createAuroraCapabilityDiscovery({
+  actionEngine,
+  sandbox,
+  agents: { list: () => [{ id: "project_coordinator", name: "Project Coordinator", description: "Coordinates project milestones and dependencies." }] },
+  workflows: { list: () => [{ id: "project_milestones", title: "Project milestones", summary: "Organises project milestones and dependencies." }] },
+  now: () => 1764374400000
+});
+const resourceAnalysis = await reusableResources.analyze("Coordinate project milestones.");
+assert.equal(resourceAnalysis.strategy, "compose_existing");
+assert.equal(resourceAnalysis.existingResources.agents.length, 1);
+assert.equal(resourceAnalysis.existingResources.workflows.length, 1);
+
 const generated=await discovery.prepare("Build a small website with a working live preview.");
 assert.equal(generated.status,"sandbox_draft_created");
 assert.equal(generated.analysis.risk,"low");
