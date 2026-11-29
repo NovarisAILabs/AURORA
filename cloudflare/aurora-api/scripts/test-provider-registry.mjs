@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises';
 
 const registry = await readFile(new URL('../src/provider-registry.ts', import.meta.url), 'utf8');
 const chat = await readFile(new URL('../src/chat.ts', import.meta.url), 'utf8');
+const router = await readFile(new URL('../src/model-router.ts', import.meta.url), 'utf8');
+const index = await readFile(new URL('../src/index.ts', import.meta.url), 'utf8');
 
 for (const provider of ['groq', 'openrouter', 'gemini']) {
   assert.match(registry, new RegExp('id: "' + provider + '"'), provider + ' must be registered');
