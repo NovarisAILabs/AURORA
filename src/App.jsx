@@ -451,6 +451,7 @@ export default function App() {
   const [authBusy, setAuthBusy] = useState(false);
   const [authMessage, setAuthMessage] = useState("");
   const [authSession, setAuthSession] = useState(() => { try { return JSON.parse(localStorage.getItem("aurora-auth-session") || "null"); } catch { return null; } });
+  useEffect(() => { try { auroraRuntime.workspace.setOwner(authSession?.user?.id || "guest"); } catch (error) { console.warn("AURORA workspace account scope unavailable", error); } }, [authSession?.user?.id]);
   const [authStorageReady, setAuthStorageReady] = useState(() => !AuroraNative.isAndroid());
   const [guestMode, setGuestMode] = useState(false);
   const [authVerified, setAuthVerified] = useState(false);
