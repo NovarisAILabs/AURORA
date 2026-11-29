@@ -71,7 +71,7 @@ function createAuroraCapabilityDiscovery({ actionEngine, sandbox, agents = null,
     const actionable = ACTION_INTENT.test(text);
     const risk = classifyRisk(text);
     const strategy = totalMatches > 1 ? "compose_existing" : totalMatches === 1 ? "reuse_existing" : (actionable ? "generate_missing_capability" : "answer_without_new_capability");
-    const coverage = matches.length === 0 ? "missing" : (matches.length > 2 ? "possible_partial" : "candidate_found");
+    const coverage = totalMatches === 0 ? "missing" : (totalMatches > 2 ? "possible_partial" : "candidate_found");
     const availability = [];
     for (const match of matches.slice(0, 5)) {
       try {
