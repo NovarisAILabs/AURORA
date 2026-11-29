@@ -1,7 +1,8 @@
 import { handleResearch } from './research';
 import { runAuroraMcpResearch } from './mcp';
 import { clearResearchMemory, readResearchMemory, saveResearchMemory } from './research-memory';
-import { AURORA_PROVIDER_REGISTRY, compatibleProviders, configuredProviders, orderProviders, providerEndpoint, resolveProviderModel } from './provider-registry';
+import { AURORA_PROVIDER_REGISTRY, configuredProviders, providerEndpoint, resolveProviderModel } from './provider-registry';
+import { routeAuroraRequest } from './model-router';
 interface ChatEnv {
   [key:string]: string | undefined;
   GROQ_API_KEY?:string; OPENROUTER_API_KEY?:string; GEMINI_API_KEY?:string;
@@ -175,19 +176,28 @@ export async function handleChat(request:Request,env:ChatEnv):Promise<Response>{
  const configured=configuredProviders(env);
  if(!configured.length)return reply({error:'AI service is not configured. Add GROQ_API_KEY, OPENROUTER_API_KEY, or GEMINI_API_KEY as Worker secrets.'},h,503);
  const task=hasMedia?'media':hasPdfs?'document':hasImages?'image':'text';
- const compatible=compatibleProviders(configured,task);
- if(!compatible.length)return reply({error:hasMedia?'Audio/video understanding requires GEMINI_API_KEY on the Cloudflare Worker.':hasPdfs?'PDF understanding requires OPENROUTER_API_KEY or GEMINI_API_KEY on the Cloudflare Worker.':'No configured AI provider can process this attachment.'},h,503);
- const preferred=AURORA_PROVIDER_REGISTRY.some(provider=>provider.id===body.preferredProvider)&&compatible.includes(body.preferredProvider)?body.preferredProvider:await getPreferred(env);
+ const route=routeAuroraRequest({
+  env,configured,task,query,messagesCount:body.messages.length,
+  preferredProvider:text(body.preferredProvider,40)||undefined,
+  preferredModel:text(body.preferredModel,120)||undefined
+ });
+ if(!route){
+  if(body.preferredProvider||body.preferredModel)return reply({error:'The selected provider or model is unavailable for this task. Choose a configured provider and a supported model.'},h,400);
+  return reply({error:hasMedia?'Audio/video understanding requires GEMINI_API_KEY on the Cloudflare Worker.':hasPdfs?'PDF understanding requires OPENROUTER_API_KEY or GEMINI_API_KEY on the Cloudflare Worker.':'No configured AI provider can process this attachment.'},h,503);
+ }
  const failures:any[]=[];
- for(const provider of orderProviders(compatible,preferred)){
+ const attemptedProviders:string[]=[];
+ const failures:any[]=[];
+ for(const provider of route.providerOrder){
+  attemptedProviders.push(provider);
   try{let response:Response=new Response(null,{status:502}),data:any={},model='';
-   if(provider==='groq'){model=resolveProviderModel(env,provider,'text');
-    if(hasImages)model=resolveProviderModel(env,provider,'image');const messages=[{role:'system',content:systemText},...body.messages.map((m:any)=>m.image?{role:m.role,content:[{type:'text',text:m.content},{type:'image_url',image_url:{url:'data:'+m.image.mimeType+';base64,'+m.image.data}}]}:{role:m.role,content:m.content})];response=await fetch(providerEndpoint(provider),{method:'POST',headers:{Authorization:'Bearer '+env.GROQ_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({model,messages,temperature:0.7,max_completion_tokens:1200}),signal:AbortSignal.timeout(18000)});data=await response.json().catch(()=>({}));const answer=data?.choices?.[0]?.message?.content;if(response.ok&&typeof answer==='string'&&answer.trim()){await setPreferred(env,provider);return reply({reply:answer.trim(),model:data.model||model,provider},h)}
-   }else if(provider==='openrouter'){model=resolveProviderModel(env,provider,'text');const messages=[{role:'system',content:systemText},...body.messages.map(openRouterMessage)];response=await fetch(providerEndpoint(provider),{method:'POST',headers:{Authorization:'Bearer '+env.OPENROUTER_API_KEY,'Content-Type':'application/json','X-Title':'AURORA'},body:JSON.stringify({model,messages,temperature:0.7,max_tokens:1200}),signal:AbortSignal.timeout(18000)});data=await response.json().catch(()=>({}));const answer=data?.choices?.[0]?.message?.content;if(response.ok&&typeof answer==='string'&&answer.trim()){await setPreferred(env,provider);return reply({reply:answer.trim(),model:data.model||model,provider},h)}
-   }else{const candidates=[...new Set([resolveProviderModel(env,provider,task), 'gemini-2.5-flash','gemini-2.5-flash-lite','gemini-flash-latest'])];for(const candidate of candidates){model=candidate;response=await fetch(providerEndpoint(provider)+'/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers:{'x-goog-api-key':env.GEMINI_API_KEY!,'Content-Type':'application/json'},body:JSON.stringify({systemInstruction:{parts:[{text:systemText}]},contents:geminiContents(body.messages),generationConfig:{temperature:0.7,maxOutputTokens:1200}}),signal:AbortSignal.timeout(18000)});data=await response.json().catch(()=>({}));if(response.ok)break;if(![400,404].includes(response.status))break;}const answer=data?.candidates?.[0]?.content?.parts?.map((p:any)=>typeof p.text==='string'?p.text:'').join('').trim();if(response.ok&&answer){await setPreferred(env,provider);return reply({reply:answer,model,provider},h)}}
+   if(provider==='groq'){model=provider===route.selectedProvider?route.selectedModel:resolveProviderModel(env,provider,'text');
+    if(hasImages&&provider!==route.selectedProvider)model=resolveProviderModel(env,provider,'image');const messages=[{role:'system',content:systemText},...body.messages.map((m:any)=>m.image?{role:m.role,content:[{type:'text',text:m.content},{type:'image_url',image_url:{url:'data:'+m.image.mimeType+';base64,'+m.image.data}}]}:{role:m.role,content:m.content})];response=await fetch(providerEndpoint(provider),{method:'POST',headers:{Authorization:'Bearer '+env.GROQ_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({model,messages,temperature:0.7,max_completion_tokens:1200}),signal:AbortSignal.timeout(18000)});data=await response.json().catch(()=>({}));const answer=data?.choices?.[0]?.message?.content;if(response.ok&&typeof answer==='string'&&answer.trim()){await setPreferred(env,provider);return reply({reply:answer.trim(),model:data.model||model,provider,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task:route.task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h)}
+   }else if(provider==='openrouter'){model=provider===route.selectedProvider?route.selectedModel:resolveProviderModel(env,provider,'text');const messages=[{role:'system',content:systemText},...body.messages.map(openRouterMessage)];response=await fetch(providerEndpoint(provider),{method:'POST',headers:{Authorization:'Bearer '+env.OPENROUTER_API_KEY,'Content-Type':'application/json','X-Title':'AURORA'},body:JSON.stringify({model,messages,temperature:0.7,max_tokens:1200}),signal:AbortSignal.timeout(18000)});data=await response.json().catch(()=>({}));const answer=data?.choices?.[0]?.message?.content;if(response.ok&&typeof answer==='string'&&answer.trim()){await setPreferred(env,provider);return reply({reply:answer.trim(),model:data.model||model,provider},h)}
+   }else{const candidates=[...new Set([provider===route.selectedProvider?route.selectedModel:resolveProviderModel(env,provider,task), 'gemini-2.5-flash','gemini-2.5-flash-lite','gemini-flash-latest'])];for(const candidate of candidates){model=candidate;response=await fetch(providerEndpoint(provider)+'/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers:{'x-goog-api-key':env.GEMINI_API_KEY!,'Content-Type':'application/json'},body:JSON.stringify({systemInstruction:{parts:[{text:systemText}]},contents:geminiContents(body.messages),generationConfig:{temperature:0.7,maxOutputTokens:1200}}),signal:AbortSignal.timeout(18000)});data=await response.json().catch(()=>({}));if(response.ok)break;if(![400,404].includes(response.status))break;}const answer=data?.candidates?.[0]?.content?.parts?.map((p:any)=>typeof p.text==='string'?p.text:'').join('').trim();if(response.ok&&answer){await setPreferred(env,provider);return reply({reply:answer,model,provider,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task:route.task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h)}}
    const status=response.status;const message=text(data?.error?.message,140)||'Provider returned no reply';failures.push({provider,status,message});
   }catch(e:any){failures.push({provider,status:0,message:text(e?.message,140)||'Provider request failed'})}
  }
  const limited=failures.some(x=>x.status===429),timedOut=failures.some(x=>x.status===0);
- return reply({error:'AURORA could not get a response from any configured AI provider. '+(failures[failures.length-1]?.message||''),diagnostic:{providersTried:failures.map(x=>x.provider),failures:failures.map(x=>({provider:x.provider,status:x.status}))}},h,limited?429:timedOut?504:502);
+ return reply({error:'AURORA could not get a response from any configured AI provider. '+(failures[failures.length-1]?.message||''),diagnostic:{providersTried:failures.map(x=>x.provider),failures:failures.map(x=>({provider:x.provider,status:x.status})),routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task:route.task,attemptedProviders}}},h,limited?429:timedOut?504:502);
 }
