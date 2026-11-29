@@ -532,7 +532,7 @@ export default function App() {
   const [draft, setDraft] = useState("");
   const chatComposerRef = useRef(null);
   const [agentMention, setAgentMention] = useState({ open: false, query: "", start: 0, end: 0 });
-  const agentMentionMatches = useMemo(() => auroraRuntime.agents.list().filter(agent => !agentMention.query || (agent.name + " " + agent.id + " " + agent.description).toLowerCase().includes(agentMention.query.toLowerCase())).slice(0, 7), [agentMention.query, catalogVersion]);
+  const agentMentionMatches = useMemo(() => auroraRuntime.agents.list().filter(agent => !agentMention.query || (agent.name + " " + agent.id + " " + agent.description).toLowerCase().includes(agentMention.query.toLowerCase())).slice(0, 7), [agentMention.query]);
   const [selectedProvider, setSelectedProvider] = useState(() => { try { return localStorage.getItem("aurora-selected-model-provider") || "auto"; } catch { return "auto"; } });
   const [selectedModel, setSelectedModel] = useState(() => { try { return localStorage.getItem("aurora-selected-model-id") || ""; } catch { return ""; } });
   const [providerWorkspaceOpen, setProviderWorkspaceOpen] = useState(false);
