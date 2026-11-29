@@ -12,6 +12,7 @@ import CreativeLearningWorkspace from "./components/CreativeLearningWorkspace";
 import PredictiveDashboard from "./components/PredictiveDashboard";
 import IntelligenceEcosystemWorkspace from "./components/IntelligenceEcosystemWorkspace";
 import ChatboxPluginDrawer from "./components/ChatboxPluginDrawer.jsx";
+import ProviderWorkspace from "./components/ProviderWorkspace.jsx";
 import AgentWorkspace from "./components/AgentWorkspace.jsx";
 import AgentWorkspaceBoundary from "./components/AgentWorkspaceBoundary.jsx";
 import AdminAgentFactoryPanel from "./components/AdminAgentFactoryPanel.jsx";
@@ -529,6 +530,9 @@ export default function App() {
   const [executorLog, setExecutorLog] = useState([{ role: "system", text: "Executor ready. Try â€œrun system diagnosticsâ€, â€œtest live AI providersâ€, â€œopen tools workspaceâ€, or â€œopen custom schedulesâ€." }]);
   const [providerTests, setProviderTests] = useState(null);
   const [draft, setDraft] = useState("");
+  const [selectedProvider, setSelectedProvider] = useState(() => { try { return localStorage.getItem("aurora-selected-model-provider") || "auto"; } catch { return "auto"; } });
+  const [selectedModel, setSelectedModel] = useState(() => { try { return localStorage.getItem("aurora-selected-model-id") || ""; } catch { return ""; } });
+  const [providerWorkspaceOpen, setProviderWorkspaceOpen] = useState(false);
   const [chatSessions, setChatSessions] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem("aurora-chat-sessions") || "[]");
@@ -1741,7 +1745,7 @@ export default function App() {
       const response = await fetch(auroraApiUrl("/api/chat"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: (() => { const items = nextMessages.slice(-20); if (attachmentOverride && items.length) items[items.length - 1] = { ...items[items.length - 1], ...(attachmentOverride.mimeType?.startsWith("image/") ? { image: attachmentOverride } : { document: attachmentOverride }) }; return items; })(), profile: { ...profile, activeScheduleInstructions }, preferredProvider, toolContext: liveToolResult?.context || "", voiceIntelligence: AURORA_VOICE_INTELLIGENCE })
+        body: JSON.stringify({ messages: (() => { const items = nextMessages.slice(-20); if (attachmentOverride && items.length) items[items.length - 1] = { ...items[items.length - 1], ...(attachmentOverride.mimeType?.startsWith("image/") ? { image: attachmentOverride } : { document: attachmentOverride }) }; return items; })(), profile: { ...profile, activeScheduleInstructions }, preferredProvider, preferredModel, toolContext: liveToolResult?.context || "", voiceIntelligence: AURORA_VOICE_INTELLIGENCE })
       });
       const rawResponse = await response.text();
       let data = {};
@@ -2342,12 +2346,12 @@ export default function App() {
                 <div className="chat-heading">
                   <div className="chat-title-wrap"><span className="mini-orb"><Orb compact speaking={speaking} /></span><div><h1>AURORA <span>CHAT</span></h1><p><span className="live-dot" /> Your assistant is here</p></div></div>
                   <div className="chat-heading-actions">
-                    <button className={"icon-button chat-tools-toggle " + (chatToolsOpen ? "is-active" : "")} onClick={() => { setChatToolsOpen((open) => !open); setHistoryOpen(false); }} aria-label="Chat workspace shortcuts" aria-expanded={chatToolsOpen} aria-controls="chat-workspace-shortcuts" title="Workspace shortcuts"><Command size={18} /></button>
+                    <button className={"icon-button" + (providerWorkspaceOpen ? " is-active" : "")} onClick={() => setProviderWorkspaceOpen(open => !open)} aria-label="Choose AI model" aria-expanded={providerWorkspaceOpen} title="Models and provider workspaces"><Cpu size={18} /></button>\n                    <button className={"icon-button chat-tools-toggle " + (chatToolsOpen ? "is-active" : "")} onClick={() => { setChatToolsOpen((open) => !open); setHistoryOpen(false); }} aria-label="Chat workspace shortcuts" aria-expanded={chatToolsOpen} aria-controls="chat-workspace-shortcuts" title="Workspace shortcuts"><Command size={18} /></button>
                     <button className="icon-button" onClick={() => { setHistoryOpen((open) => !open); setChatToolsOpen(false); }} aria-label="Chat history" title="Chat history"><History size={18} /></button>
                     <button className="icon-button" onClick={() => { const id = "chat-" + Date.now(); setActiveChatId(id); setMessages([]); setDraft(""); setHistoryOpen(false); setChatToolsOpen(false); setNotice(""); }} aria-label="New conversation" title="New conversation"><SquarePen size={18} /></button>
                   </div>
                 </div>
-                {chatToolsOpen && <section className="chat-workspace-shortcuts" id="chat-workspace-shortcuts" aria-label="AURORA workspace shortcuts">
+                {providerWorkspaceOpen && <ProviderWorkspace selectedProvider={selectedProvider} selectedModel={selectedModel} onSelect={(provider, model) => { setSelectedProvider(provider); setSelectedModel(model || ""); }} onClose={() => setProviderWorkspaceOpen(false)} />}\n                {chatToolsOpen && <section className="chat-workspace-shortcuts" id="chat-workspace-shortcuts" aria-label="AURORA workspace shortcuts">
                   <div className="chat-workspace-shortcuts-heading"><div><span className="panel-eyebrow">QUICK ACCESS</span><strong>Open a workspace</strong></div><button type="button" className="chat-shortcuts-close" onClick={() => setChatToolsOpen(false)} aria-label="Close workspace shortcuts"><X size={15}/></button></div>
                   <div className="chat-workspace-shortcuts-grid">
                     <button type="button" onClick={() => { setChatToolsOpen(false); navigate("tools"); }}><WandSparkles size={17}/><span><strong>All tools</strong><small>Utilities and creative tools</small></span><ChevronRight size={15}/></button>
