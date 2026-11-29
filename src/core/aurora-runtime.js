@@ -53,6 +53,7 @@ import { auroraNearby } from "../lib/aurora-nearby";
 import { createAuroraExperimentalIntelligence } from "./aurora-experimental-intelligence";
 import { createAuroraCertificationLedger } from "./aurora-certification-ledger";
 import { createAuroraCompanyOperatingSystem } from "./aurora-company-operating-system.js";
+import { createAuroraWorkspaceStore } from "./aurora-workspace-store.js";
 import { createAuroraUniversalEnvironmentEngine } from "./aurora-universal-environment-engine.js";
 
 const approvalBroker = createAuroraApprovalBroker();
@@ -71,6 +72,7 @@ const actionEngine = createAuroraCapabilityRuntime({
   }
 });
 const taskOrchestrator = createAuroraTaskOrchestrator(actionEngine);
+const workspaceStore = createAuroraWorkspaceStore();
 const memorySync = createAuroraMemorySync(auroraMemory, { isConsentGranted: () => auroraConsents.isGranted("memory.cloud_sync", "supabase") });
 const appEnv = import.meta.env || {};
 const supabaseMemoryAdapter = createAuroraSupabaseMemoryAdapter({
@@ -857,6 +859,7 @@ async function routeMessage(text, options = {}) {
 }
 
 const auroraRuntime = Object.freeze({
+  workspace: workspaceStore,
   layers: auroraLayerRegistry,
   actions: actionEngine,
   approvals: approvalBroker,
