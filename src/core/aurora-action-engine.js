@@ -131,6 +131,17 @@ function createAuroraActionEngine(options = {}) {
     return Object.freeze({ eligible: true, reason: "adapter_declares_idempotent_with_evidence", capabilityId: capability.id, evidence: capability.retryPolicy.evidence, automaticRetry: false, requiresFreshApproval: capability.approvalRequired });
   }
 
+  async function validateInput(id, input = {}) {
+    const capability = capabilities.get(String(id));
+    if (!capability) return Object.freeze({ valid: false, reason: "Capability is not registered." });
+    try {
+      const result = await Promise.resolve().then(() => capability.validate(input));
+      return Object.freeze({ valid: result === true, reason: result === true ? null : (typeof result === "string" ? result : "Input did not pass the capability contract.") });
+    } catch (error) {
+      return Object.freeze({ valid: false, reason: String(error?.message || "Capability input validation failed.").slice(0, 240) });
+    }
+  }
+
   async function getAvailability(id) {
     const capability = capabilities.get(id);
     if (!capability) throw makeError("CAPABILITY_NOT_FOUND", "AURORA does not know this capability.", { id });
@@ -283,7 +294,7 @@ function createAuroraActionEngine(options = {}) {
   }
 
   return Object.freeze({
-    registerCapability, listCapabilities, getRetryEligibility, getAvailability, execute, subscribe,
+    registerCapability, listCapabilities, getRetryEligibility, getAvailability, validateInput, execute, subscribe,
     cancel: (requestId) => {
       const controller = controllers.get(String(requestId));
       if (!controller || controller.signal.aborted) return false;
