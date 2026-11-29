@@ -72,5 +72,16 @@ assert.equal(agentResult.result.activeProject, "Science Learning App");
 assert.equal(typeof agentWorkspace.listProjects, "function");
 assert.equal(typeof agentWorkspace.getProject, "function");
 assert.equal(agentWorkspace.createFile, undefined, "Agents receive read-only workspace access by default");
+let specialistWorkspace = null;
+const specialistRegistry = createAuroraAgentRegistry({
+  storage: new MemoryStorage(),
+  workspace: second,
+  specialists: { coordinate: async (_request, context) => { specialistWorkspace = context.workspace; return { status: "completed" }; } },
+  now
+});
+await specialistRegistry.run("research", "Research the active project.");
+assert.equal(typeof specialistWorkspace.getActiveProject, "function");
+assert.equal(specialistWorkspace.updateFile, undefined, "Specialists also receive read-only workspace access by default");
+
 
 console.log("AURORA shared workspace store contracts passed.");
