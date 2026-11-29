@@ -13,6 +13,7 @@ import PredictiveDashboard from "./components/PredictiveDashboard";
 import IntelligenceEcosystemWorkspace from "./components/IntelligenceEcosystemWorkspace";
 import ChatboxPluginDrawer from "./components/ChatboxPluginDrawer.jsx";
 import ProviderWorkspace from "./components/ProviderWorkspace.jsx";
+import AuroraWorkspace from "./components/AuroraWorkspace.jsx";
 import AgentWorkspace from "./components/AgentWorkspace.jsx";
 import AgentWorkspaceBoundary from "./components/AgentWorkspaceBoundary.jsx";
 import AdminAgentFactoryPanel from "./components/AdminAgentFactoryPanel.jsx";
@@ -536,6 +537,7 @@ export default function App() {
   const [selectedProvider, setSelectedProvider] = useState(() => { try { return localStorage.getItem("aurora-selected-model-provider") || "auto"; } catch { return "auto"; } });
   const [selectedModel, setSelectedModel] = useState(() => { try { return localStorage.getItem("aurora-selected-model-id") || ""; } catch { return ""; } });
   const [providerWorkspaceOpen, setProviderWorkspaceOpen] = useState(false);
+  const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const [chatSessions, setChatSessions] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem("aurora-chat-sessions") || "[]");
@@ -2441,18 +2443,21 @@ export default function App() {
                 <div className="chat-heading">
                   <div className="chat-title-wrap"><span className="mini-orb"><Orb compact speaking={speaking} /></span><div><h1>AURORA <span>CHAT</span></h1><p><span className="live-dot" /> Your assistant is here</p></div></div>
                   <div className="chat-heading-actions">
+                    <button className={"icon-button" + (workspaceOpen ? " is-active" : "")} onClick={() => { setWorkspaceOpen(open => !open); setProviderWorkspaceOpen(false); setChatToolsOpen(false); }} aria-label="Open shared workspace" aria-expanded={workspaceOpen} title="Shared project workspace"><FileText size={18} /></button>
                     <button className={"icon-button" + (providerWorkspaceOpen ? " is-active" : "")} onClick={() => setProviderWorkspaceOpen(open => !open)} aria-label="Choose AI model" aria-expanded={providerWorkspaceOpen} title="Models and provider workspaces"><Cpu size={18} /></button>\n                    <button className={"icon-button chat-tools-toggle " + (chatToolsOpen ? "is-active" : "")} onClick={() => { setChatToolsOpen((open) => !open); setHistoryOpen(false); }} aria-label="Chat workspace shortcuts" aria-expanded={chatToolsOpen} aria-controls="chat-workspace-shortcuts" title="Workspace shortcuts"><Command size={18} /></button>
                     <button className="icon-button" onClick={() => { setHistoryOpen((open) => !open); setChatToolsOpen(false); }} aria-label="Chat history" title="Chat history"><History size={18} /></button>
                     <button className="icon-button" onClick={() => { const id = "chat-" + Date.now(); setActiveChatId(id); setMessages([]); setDraft(""); setHistoryOpen(false); setChatToolsOpen(false); setNotice(""); }} aria-label="New conversation" title="New conversation"><SquarePen size={18} /></button>
                   </div>
                 </div>
-                {providerWorkspaceOpen && <ProviderWorkspace selectedProvider={selectedProvider} selectedModel={selectedModel} onSelect={selectProviderWorkspace} onClose={() => setProviderWorkspaceOpen(false)} />}\n                {chatToolsOpen && <section className="chat-workspace-shortcuts" id="chat-workspace-shortcuts" aria-label="AURORA workspace shortcuts">
+                {providerWorkspaceOpen && <ProviderWorkspace selectedProvider={selectedProvider} selectedModel={selectedModel} onSelect={selectProviderWorkspace} onClose={() => setProviderWorkspaceOpen(false)} />}
+                {workspaceOpen && <AuroraWorkspace onClose={() => setWorkspaceOpen(false)} initialPanel="overview" />}\n                {chatToolsOpen && <section className="chat-workspace-shortcuts" id="chat-workspace-shortcuts" aria-label="AURORA workspace shortcuts">
                   <div className="chat-workspace-shortcuts-heading"><div><span className="panel-eyebrow">QUICK ACCESS</span><strong>Open a workspace</strong></div><button type="button" className="chat-shortcuts-close" onClick={() => setChatToolsOpen(false)} aria-label="Close workspace shortcuts"><X size={15}/></button></div>
                   <div className="chat-workspace-shortcuts-grid">
                     <button type="button" onClick={() => { setChatToolsOpen(false); navigate("tools"); }}><WandSparkles size={17}/><span><strong>All tools</strong><small>Utilities and creative tools</small></span><ChevronRight size={15}/></button>
                     <button type="button" onClick={() => { setChatToolsOpen(false); navigate("maps"); }}><MapPinned size={17}/><span><strong>Maps & places</strong><small>Explore locations and routes</small></span><ChevronRight size={15}/></button>
                     <button type="button" onClick={() => { setChatToolsOpen(false); navigate("library"); }}><BookOpen size={17}/><span><strong>Knowledge library</strong><small>Return to saved knowledge</small></span><ChevronRight size={15}/></button>
                     <button type="button" onClick={() => { setChatToolsOpen(false); navigate("activities"); }}><Activity size={17}/><span><strong>Daily insights</strong><small>Tasks, reminders and activity</small></span><ChevronRight size={15}/></button>
+                    <button type="button" onClick={() => { setChatToolsOpen(false); setWorkspaceOpen(true); }}><FileText size={17}/><span><strong>Shared workspace</strong><small>Projects, files, editor and canvas</small></span><ChevronRight size={15}/></button>
                     <button type="button" onClick={() => { setChatToolsOpen(false); navigate("agents"); }}><Bot size={17}/><span><strong>AI Agents</strong><small>Manage, create and coordinate agents</small></span><ChevronRight size={15}/></button>
                   </div>
                 </section>}
@@ -2948,6 +2953,7 @@ export default function App() {
                   {pulseToolsOpen && <div className="aurora-pulse-tools-grid">
                     <button type="button" className="aurora-pulse-tool-card" onClick={() => { setPulseToolsOpen(false); setPulsePluginDrawerOpen(true); }}><Command size={19}/> Plugins & agents</button>
                     <button type="button" className="aurora-pulse-tool-card" onClick={() => { setPulseToolsOpen(false); setPulseOpen(false); navigate("agents"); }}><Bot size={19}/> Agent workspace</button>
+                    <button type="button" className="aurora-pulse-tool-card" onClick={() => { setPulseToolsOpen(false); setPulseOpen(false); setPage("chat"); setWorkspaceOpen(true); }}><FileText size={19}/> Shared workspace</button>
                     <button type="button" className="aurora-pulse-tool-card" onClick={() => { setPulseToolsOpen(false); setPulseOpen(false); openTool("search"); }}><Sparkles size={19}/> Web search</button>
                     <button type="button" className="aurora-pulse-tool-card" onClick={() => { setPulseToolsOpen(false); setPulseOpen(false); openTool("calculator"); }}><Calculator size={19}/> Calculator</button>
                     <button type="button" className="aurora-pulse-tool-card" onClick={() => { setPulseToolsOpen(false); setPulseOpen(false); openTool("study"); }}><GraduationCap size={19}/> Study</button>
