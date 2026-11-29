@@ -1,3 +1,9 @@
+## Administrator access control
+
+AURORA Admin authorization is enforced by the Worker, not by hiding the Admin page in the client. Configure the Cloudflare Worker variable `ADMIN_USER_IDS` as a comma-separated allowlist of Supabase Auth user UUIDs for the administrator account(s). The Worker verifies the bearer session with Supabase Auth and compares the verified immutable user ID against this allowlist. Email addresses are not used as the authorization key.
+
+If `ADMIN_USER_IDS` is missing or contains no valid UUIDs, Admin endpoints fail closed with HTTP 503. Ordinary accounts receive HTTP 403. Do not put this variable in a `VITE_*` frontend variable or commit user IDs into public client code. Retrieve the administrator UUID from Supabase Dashboard → Authentication → Users, then add it to the Worker environment and redeploy.
+
 # AURORA Cloudflare API
 
 This directory contains the Cloudflare Workers full-stack host: it serves the

@@ -4,7 +4,7 @@ interface AdminEnv {
   [key: string]: any;
   SUPABASE_URL?: string; VITE_SUPABASE_URL?: string; VITE_SUPABASE_API?: string;
   SUPABASE_ANON_KEY?: string; VITE_SUPABASE_ANON_KEY?: string;
-  ADMIN_EMAIL_ALLOWLIST?: string; AURORA_ALLOWED_ORIGIN?: string;
+  ADMIN_USER_IDS?: string; AURORA_ALLOWED_ORIGIN?: string;
 }
 const PROVIDERS = {
   groq: { key: 'GROQ_API_KEY', url: 'https://api.groq.com/openai/v1/chat/completions', model: (env: AdminEnv) => env.GROQ_MODEL || 'openai/gpt-oss-20b' },
@@ -25,19 +25,20 @@ function headers(request: Request, env: AdminEnv, methods: string): Headers {
   return h;
 }
 function json(body: unknown, h: Headers, status = 200): Response { return new Response(JSON.stringify(body), { status, headers: h }); }
-async function verifyAdmin(request: Request, env: AdminEnv): Promise<{ email: string } | { error: string; status: number }> {
-  const token = (request.headers.get('Authorization') || '').match(/^Bearer\s+([^\s]+)$/i)?.[1];
+async function verifyAdmin(request: Request, env: AdminEnv): Promise<{ id: string; email: string } | { error: string; status: number }> {
+  const token = (request.headers.get('Authorization') || '').match(/^Bearer\\s+([^\\s]+)$/i)?.[1];
   if (!token) return { error: 'Sign in with the administrator account first.', status: 401 };
   const url = baseUrl(env), key = env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY || '';
   if (!url || !key) return { error: 'Authentication service is not configured on the server.', status: 503 };
+  const adminIds = String(env.ADMIN_USER_IDS || '').split(',').map(v => v.trim().toLowerCase()).filter(v => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v));
+  if (!adminIds.length) return { error: 'AURORA Admin is locked until ADMIN_USER_IDS is configured with the administrator Supabase user ID.', status: 503 };
   try {
     const response = await fetch(url + '/auth/v1/user', { headers: { apikey: key, Authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(9000) });
     const user: any = await response.json().catch(() => ({}));
-    if (!response.ok || typeof user.email !== 'string') return { error: 'Your sign-in session could not be verified. Please sign in again.', status: 401 };
-    const allowlist = String(env.ADMIN_EMAIL_ALLOWLIST || 'alwerioghenepeace563@gmail.com').split(',').map(v => v.trim().toLowerCase()).filter(Boolean);
-    const email = user.email.trim().toLowerCase();
-    if (!allowlist.includes(email)) return { error: 'This account is not authorised to access AURORA Admin.', status: 403 };
-    return { email };
+    if (!response.ok || typeof user.id !== 'string') return { error: 'Your sign-in session could not be verified. Please sign in again.', status: 401 };
+    const id = user.id.toLowerCase();
+    if (!adminIds.includes(id)) return { error: 'This account is not authorised to access AURORA Admin.', status: 403 };
+    return { id, email: typeof user.email === 'string' ? user.email.trim().toLowerCase() : '' };
   } catch { return { error: 'Could not verify administrator access right now.', status: 502 }; }
 }
 async function testProvider(name: keyof typeof PROVIDERS, env: AdminEnv): Promise<Record<string, unknown>> {
