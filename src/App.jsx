@@ -1872,6 +1872,14 @@ export default function App() {
   }
 
   function openTool(kind) {
+    if (kind === "creative") {
+      setToolKind("creative");
+      setToolScreen("detail");
+      setNotice("");
+      setAttachmentOpen(false);
+      setPage("tools");
+      return;
+    }
     const prompts = {
       search: "Search the web and show reliable sources for: ",
       weather: "Check the current weather and forecast for: ",
@@ -1883,8 +1891,7 @@ export default function App() {
       summarize: "Summarise this material into clear key points: ",
       quiz: "Create a practice quiz with answers about: ",
       brainstorm: "Help me brainstorm useful ideas for: ",
-      image: "I want to understand an image. I will attach it; please analyse it: ",
-      creative: "Help me with a creative or learning project: "
+      image: "I want to understand an image. I will attach an image; please analyse it: "
     };
     setDraft(prompts[kind] || "Help me with: ");
     setNotice("");
@@ -2550,13 +2557,22 @@ export default function App() {
 
 
           {page === "tools" && (
-            <motion.section key="explore-directory" className="utility-page aurora-explore-page" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: .22 }}>
-              <ChatboxPluginDrawer
-                variant="page"
-                onUse={prompt => { setDraft(prompt); setPage("chat"); setNotice("Ready in Chat. Add the details you want AURORA to work on."); }}
-                onClose={() => {}}
-                onNavigate={() => navigate("agents")}
-              />
+            <motion.section key={toolScreen === "detail" && toolKind === "creative" ? "creative-studio" : "explore-directory"} className="utility-page aurora-explore-page" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: .22 }}>
+              {toolScreen === "detail" && toolKind === "creative" ? <>
+                <div className="tool-detail-topline"><button type="button" className="tool-back-button" onClick={openToolsHome}><ArrowLeft size={16}/> Back to Explore</button><span className="tool-detail-breadcrumb">EXPLORE <ChevronRight size={12}/> CREATIVE STUDIO</span></div>
+                <CreativeLearningWorkspace authSession={authSession} autoStartOnFileSelect={pulseTranscriptionAutoStart} onAutoStartConsumed={() => setPulseTranscriptionAutoStart(false)}/>
+              </> : <>
+                <div className="aurora-explore-feature">
+                  <div><span className="panel-eyebrow">FEATURED WORKSPACE</span><strong>Creative Studio</strong><small>Transcription, creative projects, captions and learning decks.</small></div>
+                  <button type="button" className="outline-action" onClick={() => openTool("creative")}>Open Studio <ArrowUpRight size={15}/></button>
+                </div>
+                <ChatboxPluginDrawer
+                  variant="page"
+                  onUse={prompt => { setDraft(prompt); setPage("chat"); setNotice("Ready in Chat. Add the details you want AURORA to work on."); }}
+                  onClose={() => {}}
+                  onNavigate={() => navigate("agents")}
+                />
+              </>}
             </motion.section>
           )}
 
