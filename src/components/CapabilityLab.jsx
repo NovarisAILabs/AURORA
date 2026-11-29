@@ -44,7 +44,7 @@ export default function CapabilityLab() {
       <p style={muted}>Describe what you want AURORA to do. It checks registered tools and agents first, then identifies gaps. Low- and medium-risk gaps can produce a sandbox-only blueprint automatically; high-risk requests require review.</p>
       <form onSubmit={discover} style={{display:"grid",gap:9}}>
         <textarea value={request} onChange={e=>setRequest(e.target.value)} maxLength={8000} rows={3} placeholder="Example: Build a mobile app with a live code preview…" style={{width:"100%",boxSizing:"border-box",resize:"vertical",border:"1px solid rgba(255,255,255,.14)",borderRadius:12,padding:12,background:"rgba(0,0,0,.18)",color:"inherit"}}/>
-        <button type="submit" disabled={busy||!request.trim()} style={{...button,opacity:busy||!request.trim()?.45:1}}><Search size={15}/> {busy?"Checking…":"Analyse capability gap"}</button>
+        <button type="submit" disabled={busy||!request.trim()} style={{...button,opacity:(busy||!request.trim())?0.45:1}}><Search size={15}/> {busy?"Checking…":"Analyse capability gap"}</button>
       </form>
     </div>
     {error&&<div role="alert" style={{...panel,borderColor:"rgba(255,110,110,.45)"}}>{error}</div>}
