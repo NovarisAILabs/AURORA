@@ -89,6 +89,23 @@ function configuredProviderNames(env: Env): string[] {
     .filter((value): value is string => Boolean(value));
 }
 
+async function probeSupabase(env: Env): Promise<{ configured: boolean; status: "not_configured" | "reachable" | "unreachable" }> {
+  const base = String(env.SUPABASE_URL || env.VITE_SUPABASE_URL || env.VITE_SUPABASE_API || "")
+    .trim().replace(/\\/$/, "").replace(/\\/(?:rest\\/v1|auth\\/v1)$/i, "");
+  const key = String(env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY || "").trim();
+  if (!base || !key) return { configured: false, status: "not_configured" };
+  try {
+    const response = await fetch(base + "/auth/v1/settings", {
+      method: "GET",
+      headers: { apikey: key },
+      signal: AbortSignal.timeout(5000)
+    });
+    return { configured: true, status: response.ok ? "reachable" : "unreachable" };
+  } catch {
+    return { configured: true, status: "unreachable" };
+  }
+}
+
 async function handleMetadata(request: Request, env: Env, route: string): Promise<Response> {
   const headers = corsHeaders(request, env, "GET, OPTIONS");
   const origin = request.headers.get("Origin") || "";
@@ -107,6 +124,7 @@ async function handleMetadata(request: Request, env: Env, route: string): Promis
       env.ELEVENLABS_LAURA_VOICE_ID || env.ELEVENLABS_LUCIAN_VOICE_ID || env.ELEVENLAB_LUCIAN_VOICE_ID);
     const supabase = Boolean((env.SUPABASE_URL || env.VITE_SUPABASE_URL || env.VITE_SUPABASE_API) &&
       (env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY));
+    const supabaseProbe = await probeSupabase(env);
     const voiceText = Boolean(env.VOICETEXT_PLUGIN_TOKEN && supabase);
     const sharedState = Boolean((env.UPSTASH_REDIS_REST_URL || env.KV_REST_API_URL) &&
       (env.UPSTASH_REDIS_REST_TOKEN || env.KV_REST_API_TOKEN));
@@ -118,7 +136,11 @@ async function handleMetadata(request: Request, env: Env, route: string): Promis
       providerOrder: ["groq", "openrouter", "gemini"].filter(provider => providers.includes(provider)),
       providerState: sharedState ? "shared-kv-and-client-sticky" : "client-sticky-plus-instance-fallback",
       integrations: {
-        supabaseAuth: supabase, userScopedData: supabase, imageGeneration: Boolean(env.GEMINI_API_KEY),
+        supabaseConfigured: supabaseProbe.configured,
+        supabaseConnectivity: supabaseProbe.status,
+        supabaseAuth: supabaseProbe.status === "reachable",
+        userScopedData: supabase && supabaseProbe.status === "reachable",
+        imageGeneration: Boolean(env.GEMINI_API_KEY),
         voiceKey, voiceId, voice: voiceKey && voiceId, voiceTextBridge: voiceText,
         sharedProviderState: sharedState, adminCodeEditing: githubCodeEdit,
         remoteMcp: getMcpStatus(env),
