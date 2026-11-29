@@ -30,6 +30,7 @@ import { auroraTaskJournal } from "./aurora-task-journal";
 import { createAuroraMemorySync } from "./aurora-memory-sync";
 import { createAuroraCapabilityIntelligence } from "./aurora-capability-intelligence";
 import { createAuroraCapabilityOrchestrator } from "./aurora-capability-orchestrator.js";
+import { createAuroraCapabilityOrchestrator } from "./aurora-capability-orchestrator.js";
 import { auroraConsents } from "./aurora-consent-registry";
 import { createAuroraUniversalSearch } from "./aurora-universal-search";
 import { createAuroraExtensionRegistry } from "./aurora-extension-registry";
@@ -190,6 +191,7 @@ actionEngine.registerCapability({
   execute: input => agentOrchestrator.collaborate(input)
 });
 const pluginCatalog = createAuroraPluginCatalog({ getCapabilities: () => actionEngine.listCapabilities(), getAgents: () => agentRegistry.list(), extensions: extensionRegistry, mcpRegistry, actionEngine, events: auroraEvents });
+const capabilityOrchestrator = createAuroraCapabilityOrchestrator({ actionEngine, agents: agentRegistry, extensions: extensionRegistry, integrations: integrationEngine, mcp: mcpRegistry, workflows: auroraWorkflows });
 const capabilityOrchestrator = createAuroraCapabilityOrchestrator({ actionEngine, agents: agentRegistry, plugins: pluginCatalog, extensions: extensionRegistry, integrations: integrationEngine, mcp: mcpRegistry, workflows: auroraWorkflows, now: () => new Date().toISOString() });
 const capabilitySandbox = createAuroraCapabilitySandbox({ actionEngine, events: auroraEvents });
 const capabilityDiscovery = createAuroraCapabilityDiscovery({ actionEngine, sandbox: capabilitySandbox, agents: agentRegistry, workflows: auroraWorkflows, extensions: extensionRegistry, mcpRegistry, events: auroraEvents });
@@ -979,6 +981,11 @@ const auroraRuntime = Object.freeze({
   createTaskPlan: (plan) => taskOrchestrator.createPlan(plan),
   runTaskPlan: (planOrId, options) => taskOrchestrator.runPlan(planOrId, options),
   retryFailedTaskStep: (taskId, stepId, options) => taskOrchestrator.retryFailedStep(taskId, stepId, options),
+  capabilityOrchestrator,
+  discoverCapabilities: (query, limit) => capabilityOrchestrator.discover(query, limit),
+  recommendCapabilities: (query, limit) => capabilityOrchestrator.recommend(query, limit),
+  capabilityAvailability: id => capabilityOrchestrator.availability(id),
+  inspectCapabilityEcosystem: () => capabilityOrchestrator.inspect(),
   capabilities: () => actionEngine.listCapabilities(),
   availability: (capabilityId) => actionEngine.getAvailability(capabilityId),
   inspectCapabilities: () => capabilityIntelligence.inspect(),
