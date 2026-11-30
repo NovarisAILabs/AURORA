@@ -1,0 +1,39 @@
+import assert from "node:assert/strict";
+import {
+  inferArtifactRequest,
+  buildArtifactFromReply,
+  normaliseFiles,
+  safeArtifactPath,
+  artifactFileContext
+} from "../src/core/aurora-artifact-engine.js";
+
+assert.equal(inferArtifactRequest("Build me a website for a school").kind, "web_app");
+assert.equal(inferArtifactRequest("Create a report about water pollution").kind, "document");
+assert.equal(inferArtifactRequest("Make an Excel spreadsheet for expenses").kind, "spreadsheet");
+assert.equal(inferArtifactRequest("Create a PowerPoint presentation about cells").kind, "presentation");
+assert.equal(inferArtifactRequest("Write a Python script to sort names").kind, "code");
+
+assert.throws(() => safeArtifactPath("../secret.txt"), /unsafe file path/i);
+assert.throws(() => safeArtifactPath("src/../../secret.txt"), /unsafe file path/i);
+assert.throws(() => normaliseFiles([{ path:"index.html", content:"a" }, { path:"INDEX.HTML", content:"b" }]), /duplicate/i);
+assert.throws(() => normaliseFiles([{ path:"large.txt", content:"x".repeat(300001) }]), /too large/i);
+
+const generated = buildArtifactFromReply(
+  "Build a website for a school",
+  "Here is the project:\n<aurora-artifact>{\"kind\":\"web_app\",\"title\":\"School Portal\",\"files\":[{\"path\":\"index.html\",\"content\":\"<!doctype html><html><head></head><body><h1>School Portal</h1></body></html>\"},{\"path\":\"styles.css\",\"content\":\"body{font-family:system-ui}\"}]}</aurora-artifact>"
+);
+assert.equal(generated.title, "School Portal");
+assert.equal(generated.files.length, 2);
+assert.equal(generated.previewable, true);
+assert.match(artifactFileContext(generated.files), /FILE: index\.html/);
+
+const base = { kind:"code_project", title:"Imported", files:[{path:"index.html",content:"old"},{path:"app.js",content:"old"}] };
+const revised = buildArtifactFromReply(
+  "Change the project",
+  "<aurora-artifact>{\"kind\":\"code_project\",\"title\":\"Imported\",\"files\":[{\"path\":\"app.js\",\"content\":\"new\"}]}</aurora-artifact>",
+  base
+);
+assert.equal(revised.files.find(file => file.path === "index.html").content, "old");
+assert.equal(revised.files.find(file => file.path === "app.js").content, "new");
+
+console.log("AURORA artifact engine tests passed.");
