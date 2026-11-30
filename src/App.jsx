@@ -16,7 +16,7 @@ import AuroraNavigationDrawer from "./components/AuroraNavigationDrawer.jsx";
 import ProviderWorkspace from "./components/ProviderWorkspace.jsx";
 import AuroraWorkspace from "./components/AuroraWorkspace.jsx";
 import AuroraArtifactWorkspace, { readArtifactProjectFile } from "./components/AuroraArtifactWorkspace.jsx";
-import { inferArtifactRequest, buildArtifactFromReply, artifactFileContext } from "./core/aurora-artifact-engine.js";
+import { inferArtifactRequest, buildArtifactFromReply, artifactFileContext, inspectArtifactHosting } from "./core/aurora-artifact-engine.js";
 import AuroraArtifactWorkspace from "./components/AuroraArtifactWorkspace.jsx";
 import { inferArtifactRequest, buildArtifactFromReply, artifactFileContext } from "./core/aurora-artifact-engine.js";
 import { readArtifactProjectFile } from "./components/AuroraArtifactWorkspace.jsx";
@@ -1723,7 +1723,7 @@ export default function App() {
     const activeArtifact = activeArtifactMessage?.artifact || null;
     const artifactRequest = inferArtifactRequest(text);
     const isArtifactRevision = Boolean(activeArtifact && /\b(edit|modify|fix|change|update|improve|add|remove|refactor|redesign|continue working on)\b/i.test(text));
-    const artifactPreflightContext = artifactRequest ? "HOSTING PREFLIGHT: AURORA may only publish when a verified hosting adapter, project binding and required credentials are available through its own connected integrations. The current integration catalogue does not list a connected user-owned hosting provider. Continue with the local sandbox preview and source export; do not claim a deployment or request secrets in chat." : "";
+    const artifactPreflightContext = artifactRequest ? "HOSTING PREFLIGHT (verified AURORA integration catalogue): " + JSON.stringify(inspectArtifactHosting(auroraRuntime)) + ". Publish only if canPublish is true and a project-specific deployment approval is recorded. Otherwise use the local sandbox preview and source export; do not claim a deployment or request secrets in chat." : "";
     setMessages(nextMessages);
     setDraft("");
     setPage("chat");
