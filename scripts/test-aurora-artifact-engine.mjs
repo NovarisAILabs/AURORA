@@ -4,7 +4,8 @@ import {
   buildArtifactFromReply,
   normaliseFiles,
   safeArtifactPath,
-  artifactFileContext
+  artifactFileContext,
+  inspectArtifactHosting
 } from "../src/core/aurora-artifact-engine.js";
 
 assert.equal(inferArtifactRequest("Build me a website for a school").kind, "web_app");
@@ -12,6 +13,9 @@ assert.equal(inferArtifactRequest("Create a report about water pollution").kind,
 assert.equal(inferArtifactRequest("Make an Excel spreadsheet for expenses").kind, "spreadsheet");
 assert.equal(inferArtifactRequest("Create a PowerPoint presentation about cells").kind, "presentation");
 assert.equal(inferArtifactRequest("Write a Python script to sort names").kind, "code");
+const readiness = inspectArtifactHosting({ integrationCatalog: () => [{ id:"cloudflare", status:"adapter_needed" }, { id:"github", status:"adapter_needed" }] });
+assert.equal(readiness.canPublish, false);
+assert.equal(readiness.cloudflare.status, "adapter_needed");
 
 assert.throws(() => safeArtifactPath("../secret.txt"), /unsafe file path/i);
 assert.throws(() => safeArtifactPath("src/../../secret.txt"), /unsafe file path/i);
