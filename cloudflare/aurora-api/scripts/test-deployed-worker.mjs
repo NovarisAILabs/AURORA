@@ -93,6 +93,15 @@ const shellIsNotFreshCached = /no-store|no-cache/i.test(shellCacheControl) ||
   (/max-age=0/i.test(shellCacheControl) && /must-revalidate/i.test(shellCacheControl));
 assert.ok(shellIsNotFreshCached,
   `SPA shell must not remain fresh-cached across asset deployments; received Cache-Control: "${shellCacheControl}"`);
+const cssAsset = appHtml.match(/<link\b[^>]*href=["']([^"']+\.css(?:\?[^"']*)?)["'][^>]*>/i)?.[1];
+assert.ok(cssAsset, 'Root HTML must reference a built CSS stylesheet');
+const cssAssetUrl = new URL(cssAsset, origin);
+cssAssetUrl.searchParams.set('__aurora_asset_probe', String(Date.now()));
+const { response: cssResponse, body: cssBody } = await getTextEventually(cssAssetUrl.toString());
+const cssContentType = cssResponse.headers.get('content-type') || '';
+assert.match(cssContentType, /text\/css/i,
+  \`Built app stylesheet \${cssAssetUrl.pathname} must be served as CSS; received HTTP \${cssResponse.status}, content-type "\${cssContentType}", body prefix: \${cssBody.slice(0, 120)}\`);
+assert.ok(cssBody.includes('.aurora-artifact-card'), 'Built CSS must contain the AURORA Canvas styles');
 const jsAsset = appHtml.match(/<script[^>]+src=["']([^"']+)["']/i)?.[1];
 assert.ok(jsAsset && jsAsset.split('?')[0].endsWith('.js'), 'Root HTML must reference a built JavaScript asset');
 const jsAssetUrl = new URL(jsAsset, origin);
@@ -141,7 +150,7 @@ if (smokeOrigin) {
     'Configured smoke origin must be allowed by CORS');
 }
 
-console.log('AURORA deployed Worker smoke checks passed: SPA shell, static JS asset, SPA fallback, API aliases, admin/VoiceText route preflight, health, and metadata.');
+console.log('AURORA deployed Worker smoke checks passed: SPA shell, static JS and CSS assets, SPA fallback, API aliases, admin/VoiceText route preflight, health, and metadata.');
 console.log(`Platform: ${health.platform}`);
 console.log(`Stage: ${health.stage || 'unknown'}`);
 console.log(`Configured chat providers: ${metadata.configuredProviders.join(', ') || 'none'}`);
