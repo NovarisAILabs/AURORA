@@ -8,7 +8,12 @@ import {
   inspectArtifactHosting
 } from "../src/core/aurora-artifact-engine.js";
 
-assert.equal(inferArtifactRequest("Build me a website for a school").kind, "web_app");\nassert.equal(inferArtifactRequest("Create a broker web app").kind, "web_app");\nassert.equal(inferArtifactRequest("Design a responsive dashboard for my project").kind, "web_app");\nassert.equal(inferArtifactRequest("Prepare detailed study notes on cell biology").kind, "document");\nassert.equal(inferArtifactRequest("Create a budget tracker spreadsheet").kind, "spreadsheet");\nassert.equal(inferArtifactRequest("Explain what photosynthesis means"), null);
+assert.equal(inferArtifactRequest("Build me a website for a school").kind, "web_app");
+assert.equal(inferArtifactRequest("Create a broker web app").kind, "web_app");
+assert.equal(inferArtifactRequest("Design a responsive dashboard for my project").kind, "web_app");
+assert.equal(inferArtifactRequest("Prepare detailed study notes on cell biology").kind, "document");
+assert.equal(inferArtifactRequest("Create a budget tracker spreadsheet").kind, "spreadsheet");
+assert.equal(inferArtifactRequest("Explain what photosynthesis means"), null);
 assert.equal(inferArtifactRequest("Create a report about water pollution").kind, "document");
 assert.equal(inferArtifactRequest("Make an Excel spreadsheet for expenses").kind, "spreadsheet");
 assert.equal(inferArtifactRequest("Create a PowerPoint presentation about cells").kind, "presentation");
