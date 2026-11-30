@@ -202,7 +202,7 @@ export default function AuroraArtifactWorkspace({ artifact, onChange, onImportPr
     download(selected.content, selected.path.split("/").pop(), type);
   };
   const printDocument = () => {
-    const win = window.open("", "_blank", "noopener,noreferrer,width=900,height=700");
+    const win = window.open("", "_blank", "width=900,height=700");
     if (!win) { setNotice("Allow pop-ups to open the print/PDF view."); return; }
     win.document.open(); win.document.write(preview); win.document.close(); win.focus(); win.print();
   };
@@ -234,17 +234,18 @@ export default function AuroraArtifactWorkspace({ artifact, onChange, onImportPr
         <div className="aurora-artifact-tabs">
           <button type="button" className={view === "preview" ? "active" : ""} onClick={() => setView("preview")}><Eye size={14}/> Preview</button>
           <button type="button" className={view === "code" ? "active" : ""} onClick={() => setView("code")}><Code2 size={14}/> Code</button>
+          <button type="button" className={view === "split" ? "active" : ""} onClick={() => setView("split")}><Eye size={14}/> Both</button>
           <button type="button" className={view === "files" ? "active" : ""} onClick={() => setView("files")}><FileText size={14}/> Files</button>
         </div>
         <div className="aurora-artifact-actions">
           {artifact.kind === "document" && <button type="button" onClick={exportWord}>Word</button>}
-          {artifact.kind === "document" && <button type="button" onClick={printDocument}><Printer size={13}/> PDF</button>}
+          {["document","presentation"].includes(artifact.kind) && <button type="button" onClick={printDocument}><Printer size={13}/> PDF</button>}
           <button type="button" onClick={exportCurrent}><Download size={13}/> Export file</button>
         </div>
       </div>
       <div className="aurora-artifact-body">
         {view === "preview" && <div className="aurora-artifact-preview"><div className="aurora-artifact-preview-label">SANDBOXED LIVE PREVIEW · NETWORK ACCESS BLOCKED</div><iframe title={(artifact.title || "Artifact") + " preview"} sandbox="allow-scripts allow-forms" srcDoc={preview}/></div>}
-        {view === "code" && <div className="aurora-artifact-editor"><div className="aurora-artifact-filebar"><span>{selected?.path || "No file selected"}</span><button type="button" onClick={() => selected && download(selected.content, selected.path.split("/").pop())}><Download size={13}/> Download</button></div><textarea spellCheck="false" aria-label={"Edit " + (selected?.path || "artifact file")} value={selected?.content || ""} onChange={event => updateSelected(event.target.value)}/><div className="aurora-artifact-editor-foot"><span>Edits are saved to this chat artifact as you type.</span><Save size={13}/></div></div>}
+        {(view === "code" || view === "split") && <div className={"aurora-artifact-editor" + (view === "split" ? " aurora-artifact-split-editor" : "")}>{view === "split" && <div className="aurora-artifact-split-preview"><div className="aurora-artifact-preview-label">LIVE PREVIEW</div><iframe title={(artifact.title || "Artifact") + " live preview"} sandbox="allow-scripts" srcDoc={preview}/></div>}<div className="aurora-artifact-filebar"><span>{selected?.path || "No file selected"}</span><button type="button" onClick={() => selected && download(selected.content, selected.path.split("/").pop())}><Download size={13}/> Download</button></div><textarea spellCheck="false" aria-label={"Edit " + (selected?.path || "artifact file")} value={selected?.content || ""} onChange={event => updateSelected(event.target.value)}/><div className="aurora-artifact-editor-foot"><span>Edits are saved to this chat artifact as you type.</span><Save size={13}/></div></div>}
         {view === "files" && <div className="aurora-artifact-files">{files.map(file => <button type="button" key={file.path} className={selectedPath === file.path ? "selected" : ""} onClick={() => { setSelectedPath(file.path); setView("code"); }}><FileCode2 size={15}/><span>{file.path}</span><small>{file.content.length.toLocaleString()} chars</small></button>)}</div>}
       </div>
       {notice && <div className="aurora-artifact-notice" role="status">{notice}<button type="button" onClick={() => setNotice("")}><X size={13}/></button></div>}
