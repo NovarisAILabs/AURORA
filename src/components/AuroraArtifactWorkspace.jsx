@@ -168,13 +168,13 @@ function xmlEscape(value) {
   return String(value || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 }
 function createDocxBlob(title, markdown) {
-  const paragraphs = String(markdown || "").split(/\\r?\\n/).map(line => {
+  const paragraphs = String(markdown || "").split(/\r?\n/).map(line => {
     const trimmed = line.trim();
     if (!trimmed) return "<w:p/>";
-    const heading = trimmed.match(/^(#{1,3})\\s+(.*)$/);
-    const bullet = trimmed.match(/^[-*]\\s+(.*)$/);
-    const numbered = trimmed.match(/^\\d+[.)]\\s+(.*)$/);
-    const value = (heading?.[2] || bullet?.[1] || numbered?.[1] || trimmed.replace(/^\\|/,"").replace(/\\|$/,"").replace(/\\|/g,"  |  ")).replace(/\\*\\*(.*?)\\*\\*/g,"$1").replace(/\\*(.*?)\\*/g,"$1");
+    const heading = trimmed.match(/^(#{1,3})\s+(.*)$/);
+    const bullet = trimmed.match(/^[-*]\s+(.*)$/);
+    const numbered = trimmed.match(/^\d+[.)]\s+(.*)$/);
+    const value = (heading?.[2] || bullet?.[1] || numbered?.[1] || trimmed.replace(/^\|/,"").replace(/\|$/,"").replace(/\|/g,"  |  ")).replace(/\*\*(.*?)\*\*/g,"$1").replace(/\*(.*?)\*/g,"$1");
     const style = heading ? "Heading" + heading[1].length : bullet ? "ListParagraph" : "Normal";
     const text = bullet ? "•  " + value : numbered ? "•  " + value : value;
     return "<w:p><w:pPr><w:pStyle w:val=\"" + style + "\"/></w:pPr><w:r><w:t xml:space=\"preserve\">" + xmlEscape(text) + "</w:t></w:r></w:p>";
