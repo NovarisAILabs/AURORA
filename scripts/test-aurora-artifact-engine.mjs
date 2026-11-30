@@ -32,6 +32,13 @@ const generated = buildArtifactFromReply(
   "Build a website for a school",
   "Here is the project:\n<aurora-artifact>{\"kind\":\"web_app\",\"title\":\"School Portal\",\"files\":[{\"path\":\"index.html\",\"content\":\"<!doctype html><html><head></head><body><h1>School Portal</h1></body></html>\"},{\"path\":\"styles.css\",\"content\":\"body{font-family:system-ui}\"}]}</aurora-artifact>"
 );
+const legacyEnvelope = buildArtifactFromReply(
+  "Create a pet shop app with multiple pages",
+  "<aurora-artifact><kind>web-app</kind><title>Pet Shop</title><files><file><path>index.html</path><content><![CDATA[<!doctype html><html><head></head><body><h1>Pet shop</h1></body></html>]]></content></file><file><path>app.js</path><content><![CDATA[const pets = [];]]></content></file></files></aurora-artifact>"
+);
+assert.equal(legacyEnvelope.title, "Pet Shop");
+assert.equal(legacyEnvelope.files.length, 2);
+assert.match(legacyEnvelope.files[0].content, /<h1>Pet shop<\/h1>/);
 assert.equal(generated.title, "School Portal");
 assert.equal(generated.files.length, 2);
 assert.equal(generated.previewable, true);
