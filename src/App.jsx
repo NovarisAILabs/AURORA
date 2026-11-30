@@ -2310,6 +2310,26 @@ export default function App() {
     }
   }
 
+  async function onArtifactProjectSelected(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    setAttachmentOpen(false);
+    if (!file) return;
+    try {
+      const files = await readArtifactProjectFile(file);
+      const artifact = { id: "artifact-import-" + Date.now().toString(36), kind: "code_project", title: file.name.replace(/\\.zip$/i, ""), files, source: "uploaded_project", previewable: files.some(item => /\\.html?$/i.test(item.path)), revisions: [] };
+      setMessages(current => [...current, { role: "assistant", content: "I've imported **" + file.name + "** into this chat workspace. Ask me to inspect, explain, fix, redesign or extend it. The original upload remains unchanged.", artifact }]);
+      setPage("chat");
+      setNotice("Project imported. Your original file was not modified.");
+    } catch (error) {
+      setNotice(error?.message || "That project could not be imported.");
+    }
+  }
+
+  function updateChatArtifact(artifactId, updatedArtifact) {
+    setMessages(current => current.map(message => message?.artifact?.id === artifactId ? { ...message, artifact: updatedArtifact } : message));
+  }
+
   async function openCameraScreen() {
     setAttachmentOpen(false); setCameraError(""); setCapturedPhoto(""); setCameraOpen(true);
     try {
