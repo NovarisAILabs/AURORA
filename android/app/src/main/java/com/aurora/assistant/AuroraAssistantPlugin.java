@@ -484,6 +484,31 @@ public class AuroraAssistantPlugin extends Plugin {
     }
     @PluginMethod public void consumeWakeWord(PluginCall call) { android.content.SharedPreferences p=getContext().getSharedPreferences("aurora_assistant",0);boolean d=p.getBoolean("wake_detected",false);if(d)p.edit().putBoolean("wake_detected",false).apply();JSObject r=new JSObject();r.put("detected",d);call.resolve(r); }
     @PluginMethod public void consumePulseOpenRequest(PluginCall call) { android.content.SharedPreferences p=getContext().getSharedPreferences("aurora_assistant",0);boolean requested=p.getBoolean("pulse_open_requested",false);if(requested)p.edit().putBoolean("pulse_open_requested",false).apply();JSObject r=new JSObject();r.put("requested",requested);call.resolve(r); }
+    @PluginMethod public void consumePulseRouteRequest(PluginCall call) {
+        android.content.SharedPreferences p = getContext().getSharedPreferences("aurora_assistant", 0);
+        String id = p.getString("pulse_shared_request_id", "");
+        String message = p.getString("pulse_shared_request_text", "");
+        boolean valid = id != null && id.matches("[A-Za-z0-9_.:-]{1,100}") && message != null && !message.trim().isEmpty() && message.length() <= 12000;
+        JSObject result = new JSObject();
+        result.put("requestId", valid ? id : "");
+        result.put("message", valid ? message : "");
+        if (valid) p.edit().remove("pulse_shared_request_id").remove("pulse_shared_request_text").putString("pulse_shared_active_request_id", id).putBoolean("pulse_route_requested", false).apply();
+        call.resolve(result);
+    }
+    @PluginMethod public void completePulseRouteRequest(PluginCall call) {
+        String id = call.getString("requestId", "");
+        String reply = call.getString("reply", "");
+        android.content.SharedPreferences p = getContext().getSharedPreferences("aurora_assistant", 0);
+        String active = p.getString("pulse_shared_active_request_id", "");
+        if (id == null || !id.matches("[A-Za-z0-9_.:-]{1,100}") || !id.equals(active) || reply == null || reply.length() > 12000) {
+            call.reject("The shared Pulse request is no longer active or the response is invalid.");
+            return;
+        }
+        JSObject result = new JSObject();
+        result.put("ready", true); result.put("reply", reply); result.put("completedAt", System.currentTimeMillis());
+        p.edit().putString("pulse_shared_result_" + id, result.toString()).remove("pulse_shared_active_request_id").apply();
+        call.resolve(new JSObject().put("completed", true));
+    }
     @PluginMethod
     public void startAssistantService(PluginCall call) {
         if (ContextCompat.checkSelfPermission(getContext(), Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
