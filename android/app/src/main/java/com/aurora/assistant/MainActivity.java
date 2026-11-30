@@ -7,6 +7,7 @@ import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
     private static final String ACTION_OPEN_PULSE = "com.aurora.assistant.OPEN_PULSE";
+    public static final String ACTION_ROUTE_PULSE_MESSAGE = "com.aurora.assistant.ROUTE_PULSE_MESSAGE";
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -36,6 +37,8 @@ public class MainActivity extends BridgeActivity {
         if (Intent.ACTION_ASSIST.equals(action) || ACTION_OPEN_PULSE.equals(action)) {
             SharedPreferences preferences = getSharedPreferences("aurora_assistant", MODE_PRIVATE);
             preferences.edit().putBoolean("pulse_open_requested", true).commit();
+        } else if (ACTION_ROUTE_PULSE_MESSAGE.equals(action)) {
+            preferences.edit().putBoolean("pulse_route_requested", true).commit();
         }
     }
 }
