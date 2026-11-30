@@ -348,7 +348,16 @@ export default function AuroraArtifactWorkspace({ artifact, onChange, onImportPr
     if (!win) { setNotice("Allow pop-ups to open the print/PDF view."); return; }
     win.document.open(); win.document.write(preview); win.document.close(); win.focus(); win.print();
   };
-  const exportSpreadsheet = () => {\n    try { const source = files.find(file => file.path.endsWith(".csv"))?.content || selected?.content || ""; const blob = createXlsxBlob(artifact.title || "AURORA Spreadsheet", source); const url = URL.createObjectURL(blob); const anchor = document.createElement("a"); anchor.href = url; anchor.download = (artifact.title || "spreadsheet").replace(/[^a-z0-9]+/gi, "-") + ".xlsx"; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); } catch (error) { setNotice(error.message || "Spreadsheet export failed."); }\n  };\n  const exportPresentation = () => {\n    try { const source = files.find(file => /\\.(md|txt)$/i.test(file.path))?.content || selected?.content || ""; const blob = createPptxBlob(artifact.title || "AURORA Presentation", source); const url = URL.createObjectURL(blob); const anchor = document.createElement("a"); anchor.href = url; anchor.download = (artifact.title || "presentation").replace(/[^a-z0-9]+/gi, "-") + ".pptx"; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); } catch (error) { setNotice(error.message || "Presentation export failed."); }\n  };\n  const exportChart = () => {\n    try { const source = files.find(file => file.path.endsWith(".csv"))?.content || selected?.content || ""; download(chartSvg(source, artifact.title || "Chart"), (artifact.title || "chart").replace(/[^a-z0-9]+/gi, "-") + ".svg", "image/svg+xml;charset=utf-8"); } catch (error) { setNotice(error.message || "Chart export failed."); }\n  };\n  const exportWord = () => {
+  const exportSpreadsheet = () => {
+    try { const source = files.find(file => file.path.endsWith(".csv"))?.content || selected?.content || ""; const blob = createXlsxBlob(artifact.title || "AURORA Spreadsheet", source); const url = URL.createObjectURL(blob); const anchor = document.createElement("a"); anchor.href = url; anchor.download = (artifact.title || "spreadsheet").replace(/[^a-z0-9]+/gi, "-") + ".xlsx"; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); } catch (error) { setNotice(error.message || "Spreadsheet export failed."); }
+  };
+  const exportPresentation = () => {
+    try { const source = files.find(file => /\.(md|txt)$/i.test(file.path))?.content || selected?.content || ""; const blob = createPptxBlob(artifact.title || "AURORA Presentation", source); const url = URL.createObjectURL(blob); const anchor = document.createElement("a"); anchor.href = url; anchor.download = (artifact.title || "presentation").replace(/[^a-z0-9]+/gi, "-") + ".pptx"; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); } catch (error) { setNotice(error.message || "Presentation export failed."); }
+  };
+  const exportChart = () => {
+    try { const source = files.find(file => file.path.endsWith(".csv"))?.content || selected?.content || ""; download(chartSvg(source, artifact.title || "Chart"), (artifact.title || "chart").replace(/[^a-z0-9]+/gi, "-") + ".svg", "image/svg+xml;charset=utf-8"); } catch (error) { setNotice(error.message || "Chart export failed."); }
+  };
+  const exportWord = () => {
     const source = selected?.content || "";
     const blob = createDocxBlob(artifact.title || "AURORA document", source);
     const url = URL.createObjectURL(blob);
@@ -385,7 +394,10 @@ export default function AuroraArtifactWorkspace({ artifact, onChange, onImportPr
           <button type="button" className={view === "history" ? "active" : ""} onClick={() => setView("history")}><History size={14}/> History</button>
         </div>
         <div className="aurora-artifact-actions">
-          {artifact.kind === "document" && <button type="button" onClick={exportWord}>DOCX</button>}\n          {artifact.kind === "spreadsheet" && <button type="button" onClick={exportSpreadsheet}>XLSX</button>}\n          {artifact.kind === "presentation" && <button type="button" onClick={exportPresentation}>PPTX</button>}\n          {artifact.kind === "chart" && <button type="button" onClick={exportChart}>SVG</button>}
+          {artifact.kind === "document" && <button type="button" onClick={exportWord}>DOCX</button>}
+          {artifact.kind === "spreadsheet" && <button type="button" onClick={exportSpreadsheet}>XLSX</button>}
+          {artifact.kind === "presentation" && <button type="button" onClick={exportPresentation}>PPTX</button>}
+          {artifact.kind === "chart" && <button type="button" onClick={exportChart}>SVG</button>}
           {["document","presentation"].includes(artifact.kind) && <button type="button" onClick={printDocument}><Printer size={13}/> PDF</button>}
           <button type="button" onClick={exportCurrent}><Download size={13}/> Export file</button>
         </div>
