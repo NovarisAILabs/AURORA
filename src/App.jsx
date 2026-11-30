@@ -12,6 +12,7 @@ import CreativeLearningWorkspace from "./components/CreativeLearningWorkspace";
 import PredictiveDashboard from "./components/PredictiveDashboard";
 import IntelligenceEcosystemWorkspace from "./components/IntelligenceEcosystemWorkspace";
 import ChatboxPluginDrawer from "./components/ChatboxPluginDrawer.jsx";
+import AuroraNavigationDrawer from "./components/AuroraNavigationDrawer.jsx";
 import ProviderWorkspace from "./components/ProviderWorkspace.jsx";
 import AuroraWorkspace from "./components/AuroraWorkspace.jsx";
 import AgentWorkspace from "./components/AgentWorkspace.jsx";
@@ -26,7 +27,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   Activity, ArrowDown, ArrowLeft, ArrowLeftRight, ArrowUp, AudioLines, BookOpen, CalendarDays, Calculator, Copy, Bot,
   Bell, CalendarClock, Camera, Check, ChevronRight, CircleHelp, Clock3, Command, FileText, House,
-  Image as ImageIcon, Mic, MoreHorizontal, NotebookPen, Paperclip, Pause, Play, Plus, Send, Settings2, ShieldCheck, RotateCcw,
+  Image as ImageIcon, Mic, MoreHorizontal, Menu, NotebookPen, Paperclip, Pause, Play, Plus, Send, Settings2, ShieldCheck, RotateCcw,
   SlidersHorizontal, Sparkles, MessageCircle, Search, SquarePen, Timer, Trash2, UserRound, Volume2, VolumeX, WandSparkles, X, GraduationCap, ArrowUpRight, Languages, History, Mail, LockKeyhole, Eye, EyeOff, MapPinned, Maximize2, Minimize2, Cpu
 } from "lucide-react";
 
@@ -379,22 +380,7 @@ function Orb({ compact = false, speaking = false, duration = 5 }) {
   );
 }
 
-function WorkspaceContextNav({ active, onNavigate }) {
-  const links = [
-    { id: "home", label: "Home", Icon: House },
-    { id: "tools", label: "Explore", Icon: Sparkles },
-    { id: "agents", label: "Agents", Icon: Bot },
-    { id: "profile", label: "Profile", Icon: UserRound }
-  ];
-  return <nav className="workspace-context-nav" aria-label="Workspace shortcuts">
-    <span className="workspace-context-brand"><Orb compact/><span>AURORA</span></span>
-    <div className="workspace-context-links">
-      {links.map(({ id, label, Icon }) => <button key={id} type="button" className={active === id ? "workspace-context-link is-current" : "workspace-context-link"} onClick={() => onNavigate(id)} aria-current={active === id ? "page" : undefined}>
-        <Icon size={14}/><span>{label}</span>
-      </button>)}
-    </div>
-  </nav>;
-}
+function WorkspaceContextNav() { return null; }
 
 function BottomNav({ active, onNavigate }) {
   const [exploreOpen, setExploreOpen] = useState(false);
@@ -524,6 +510,7 @@ export default function App() {
     return () => { cancelled = true; };
   }, []);
   const [page, setPage] = useState("home");
+  const [navigationOpen, setNavigationOpen] = useState(false);
   const [adminData, setAdminData] = useState(null);
   const [adminLoading, setAdminLoading] = useState(false);
   const [adminError, setAdminError] = useState("");
@@ -565,6 +552,17 @@ export default function App() {
     } catch { return []; }
   });
   const [busy, setBusy] = useState(false);
+  const [backgroundTaskUpdates, setBackgroundTaskUpdates] = useState(() => Object.fromEntries(auroraRuntime.backgroundTaskQueue().slice(0, 6).map(task => [task.taskId, task])));
+  useEffect(() => {
+    const updateTask = event => {
+      const payload = event?.payload || {};
+      if (!payload.taskId) return;
+      setBackgroundTaskUpdates(current => ({ ...current, [payload.taskId]: { ...(current[payload.taskId] || {}), ...payload, eventType: event.type, updatedAt: event.at } }));
+    };
+    const offBackground = auroraRuntime.events.subscribe("background_task.*", updateTask);
+    const offTask = auroraRuntime.events.subscribe("task.*", updateTask);
+    return () => { offBackground(); offTask(); };
+  }, []);
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
@@ -1286,6 +1284,7 @@ export default function App() {
   }
 
   function navigate(next) {
+    setNavigationOpen(false);
     if (next === "explore") next = "tools";
     if (next === "pulse") setPulseOpen(true);
     if (next === "tools") setToolScreen("home");
@@ -1843,15 +1842,9 @@ export default function App() {
       } catch (capabilityError) {
         capabilityDiscoveryContext = "AURORA capability discovery could not complete: " + String(capabilityError?.message || "unknown error").slice(0, 240);
       }
-      const mentionedAgent = text.match(/(?:^|\s)@([a-z][a-z0-9_.-]{2,48})(?=\s|$)/i);
       let agentExecutionContext = "";
-      if (mentionedAgent) {
-        const agent = auroraRuntime.agents.get(mentionedAgent[1].toLowerCase());
-        if (agent) {
-          const agentRequest = text.replace(mentionedAgent[0], " ").trim();
-          const agentResult = await auroraRuntime.agents.run(agent.id, agentRequest || text);
-          agentExecutionContext = "AGENT EXECUTION RESULT (actual local executor result; not proof of external changes):\n" + JSON.stringify(agentResult).slice(0, 7000);
-        }
+      if (liveToolResult?.tool === "aurora_agent_execution") {
+        agentExecutionContext = "AGENT EXECUTION RECEIPT (registered executor outcome; not proof of external changes):\n" + JSON.stringify({ agentId: liveToolResult.agentId, executionId: liveToolResult.executionId, status: liveToolResult.status, result: liveToolResult.agentResult }).slice(0, 7000);
       }
       if (liveToolResult?.error) {
         setMessages((current) => [...current, { role: "assistant", content: liveToolResult.error }]);
@@ -1884,19 +1877,31 @@ export default function App() {
   }
 
   function openTool(kind) {
-    setToolKind(kind);
-    setToolScreen("detail");
-    setToolQuery("");
-    setToolText("");
-    setToolImage(null);
-    setToolImagePreview("");
-    setToolResult(null);
-    setQuizIndex(0);
-    setQuizAnswers([]);
-    setQuizFinished(false);
+    if (kind === "creative") {
+      setToolKind("creative");
+      setToolScreen("detail");
+      setNotice("");
+      setAttachmentOpen(false);
+      setPage("tools");
+      return;
+    }
+    const prompts = {
+      search: "Search the web and show reliable sources for: ",
+      weather: "Check the current weather and forecast for: ",
+      calculator: "Calculate this expression and explain the result: ",
+      convert: "Convert this measurement and show the working: ",
+      translate: "Translate this text naturally. Text: ",
+      writing: "Help me draft, improve or polish this writing: ",
+      study: "Teach me this topic step by step, with examples: ",
+      summarize: "Summarise this material into clear key points: ",
+      quiz: "Create a practice quiz with answers about: ",
+      brainstorm: "Help me brainstorm useful ideas for: ",
+      image: "I want to understand an image. I will attach an image; please analyse it: "
+    };
+    setDraft(prompts[kind] || "Help me with: ");
     setNotice("");
     setAttachmentOpen(false);
-    setPage("tools");
+    setPage("chat");
   }
 
   function openToolsHome() {
@@ -2399,19 +2404,32 @@ export default function App() {
       <div className="ambient ambient-left" />
       <div className="ambient ambient-right" />
       <header className="topbar">
-        <button className="brand-lockup" onClick={() => navigate("home")} aria-label="AURORA home">
-          <span className="brand-mark"><span /></span>
-          <span className="brand-name">AURORA<span className="brand-dot">.</span><small>PERSONAL INTELLIGENCE</small></span>
-        </button>
+        <div className="topbar-brand-group">
+          <button type="button" className="topbar-menu-toggle" onClick={() => setNavigationOpen(true)} aria-label="Open navigation" aria-expanded={navigationOpen}><Menu size={20}/></button>
+          <button className="brand-lockup" onClick={() => navigate("home")} aria-label="AURORA home">
+            <span className="brand-mark"><span /></span>
+            <span className="brand-name">AURORA<span className="brand-dot">.</span><small>PERSONAL INTELLIGENCE</small></span>
+          </button>
+        </div>
         <div className="topbar-right">
           <div className="connection-pill"><span className="live-dot" /> YOUR AI COMPANION</div>
-          <button type="button" onClick={() => navigate("agents")} aria-label="Open Agents workspace" title="Open Agents workspace" className="agents-launch-button" style={{display:"inline-flex",alignItems:"center",gap:7,border:"1px solid rgba(128,196,255,.25)",borderRadius:12,padding:"9px 11px",background:"rgba(90,160,220,.12)",color:"inherit",fontSize:12,fontWeight:700,cursor:"pointer"}}><Bot size={16}/><span>Agents</span></button>
           <button className="icon-button top-settings" onClick={() => { if (page !== "chat") navigate("chat"); setShowSettings((v) => !v); }} aria-label="Open settings"><Settings2 size={19} /></button>
           {authVerified && String(authSession?.user?.email || "").toLowerCase() === "alwerioghenepeace563@gmail.com" && <button className="auth-signout-button" onClick={() => navigate("admin")} aria-label="Open Admin"><ShieldCheck size={15}/><span>Admin</span></button>}
           {authVerified && <button className="auth-signout-button" onClick={handleSignOut} title={"Signed in as " + (authSession?.user?.email || "your account")} aria-label="Sign out"><UserRound size={15}/><span>Sign out</span></button>}
         </div>
       </header>
-
+      <AuroraNavigationDrawer
+        open={navigationOpen}
+        active={page}
+        onClose={() => setNavigationOpen(false)}
+        onNavigate={navigate}
+        sessions={chatSessions}
+        activeChatId={activeChatId}
+        onSelectChat={session => { setActiveChatId(session.id); setMessages(Array.isArray(session.messages) ? session.messages : []); setDraft(""); setPage("chat"); setNotice(""); setHistoryOpen(false); setPluginDrawerOpen(false); setProviderWorkspaceOpen(false); setWorkspaceOpen(false); setNavigationOpen(false); }}
+        onNewChat={() => { const id = "chat-" + Date.now(); setActiveChatId(id); setMessages([]); setDraft(""); setPage("chat"); setNotice(""); setHistoryOpen(false); setPluginDrawerOpen(false); setProviderWorkspaceOpen(false); setWorkspaceOpen(false); setNavigationOpen(false); }}
+        userLabel={profile.nickname || profile.name || "Your AURORA space"}
+        onSignOut={authVerified ? () => { setNavigationOpen(false); handleSignOut(); } : undefined}
+      />
       <main className={`main-layout page-${page}`}>
         <AnimatePresence mode="wait">
           {page === "home" && (
@@ -2436,10 +2454,10 @@ export default function App() {
                 <div className="home-section-heading"><div><span className="panel-eyebrow">YOUR WORKSPACE</span><h2>Pick up where you left off</h2></div><button type="button" className="text-action" onClick={() => navigate("chat")}>Open chat <ArrowUpRight size={15}/></button></div>
                 <div className="home-quick-grid">
                   <button type="button" className="home-quick-card" onClick={() => navigate("chat")}><span className="home-quick-icon violet"><AudioLines size={19}/></span><strong>Chat & think</strong><small>Ask questions, learn and create</small></button>
-                  <button type="button" className="home-quick-card" onClick={() => navigate("tools")}><span className="home-quick-icon cyan"><Sparkles size={19}/></span><strong>Tools</strong><small>Research, writing, learning and more</small></button>
+                  <button type="button" className="home-quick-card" onClick={() => navigate("tools")}><span className="home-quick-icon cyan"><Sparkles size={19}/></span><strong>Explore AURORA</strong><small>Discover apps, tools, agents and connections</small></button>
                   <button type="button" className="home-quick-card" onClick={() => navigate("activities")}><span className="home-quick-icon blue"><Activity size={19}/></span><strong>Daily insights</strong><small>Predictive intelligence and your day</small></button>
                   <button type="button" className="home-quick-card" onClick={() => navigate("library")}><span className="home-quick-icon blue"><BookOpen size={19}/></span><strong>Knowledge library</strong><small>Saved notes, sources and knowledge</small></button>
-                  <button type="button" className="home-quick-card" onClick={() => navigate("agents")}><span className="home-quick-icon violet"><Bot size={19}/></span><strong>AI Agents</strong><small>Create and coordinate your agent team</small></button>
+                  <button type="button" className="home-quick-card" onClick={() => navigate("tools")}><span className="home-quick-icon violet"><Bot size={19}/></span><strong>Agents & apps</strong><small>Find the right capability for your task</small></button>
                 </div>
                 <div className="home-today-panel">
                   <div className="home-today-heading"><div><span className="panel-eyebrow">TODAY AT A GLANCE</span><h2>Your day, in focus</h2></div><button type="button" className="text-action" onClick={() => navigate("activities")}>Open insights <ArrowUpRight size={14}/></button></div>
@@ -2462,9 +2480,7 @@ export default function App() {
                 <div className="chat-heading">
                   <div className="chat-title-wrap"><span className="mini-orb"><Orb compact speaking={speaking} /></span><div><h1>AURORA <span>CHAT</span></h1><p><span className="live-dot" /> Your assistant is here</p></div></div>
                   <div className="chat-heading-actions">
-                    <button className={"icon-button" + (workspaceOpen ? " is-active" : "")} onClick={() => { setWorkspaceOpen(open => !open); setProviderWorkspaceOpen(false); setChatToolsOpen(false); }} aria-label="Open shared workspace" aria-expanded={workspaceOpen} title="Shared project workspace"><FileText size={18} /></button>
                     <button className={"icon-button" + (providerWorkspaceOpen ? " is-active" : "")} onClick={() => setProviderWorkspaceOpen(open => !open)} aria-label="Choose AI model" aria-expanded={providerWorkspaceOpen} title="Models and provider workspaces"><Cpu size={18} /></button>
-                    <button className={"icon-button chat-tools-toggle " + (chatToolsOpen ? "is-active" : "")} onClick={() => { setChatToolsOpen((open) => !open); setHistoryOpen(false); }} aria-label="Chat workspace shortcuts" aria-expanded={chatToolsOpen} aria-controls="chat-workspace-shortcuts" title="Workspace shortcuts"><Command size={18} /></button>
                     <button className="icon-button" onClick={() => { setHistoryOpen((open) => !open); setChatToolsOpen(false); }} aria-label="Chat history" title="Chat history"><History size={18} /></button>
                     <button className="icon-button" onClick={() => { const id = "chat-" + Date.now(); setActiveChatId(id); setMessages([]); setDraft(""); setHistoryOpen(false); setChatToolsOpen(false); setNotice(""); }} aria-label="New conversation" title="New conversation"><SquarePen size={18} /></button>
                   </div>
@@ -2487,6 +2503,17 @@ export default function App() {
                 <div className="messages-area">
                   {speaking && spokenCaption && <div className="aurora-pulse-live-caption chat-live-caption" role="status" aria-live="polite"><span>AURORA IS SPEAKING</span><p>{spokenCaption}</p></div>}
                   {messages.length === 0 && <div className="empty-chat"><Orb compact /><span className="empty-chat-kicker">YOUR INTELLIGENT WORKSPACE</span><h2>What shall we work on?</h2><p>Ask a question, explore an idea, share a picture or bring in a document. AURORA can help you work through it.</p><div className="chat-starter-grid"><button type="button" onClick={() => setDraft("Explain a difficult topic to me step by step.")}><GraduationCap size={17}/><span><strong>Help me learn</strong><small>Understand a topic</small></span></button><button type="button" onClick={() => setDraft("Research this topic and show me reliable sources: ")}><Search size={17}/><span><strong>Research something</strong><small>Find information online</small></span></button><button type="button" onClick={() => setAttachmentOpen(true)}><ImageIcon size={17}/><span><strong>Understand an image</strong><small>Share a visual or document</small></span></button></div></div>}
+                  {Object.values(backgroundTaskUpdates).sort((a, b) => String(b.updatedAt || b.queuedAt || "").localeCompare(String(a.updatedAt || a.queuedAt || ""))).slice(0, 3).map(task => (
+                    <div key={"background-task-" + task.taskId} className="message-row message-assistant">
+                      <span className="message-avatar"><Bot size={15} /></span>
+                      <div className="message-bubble" style={{ border: "1px solid rgba(120,170,255,.24)", background: "rgba(90,130,210,.08)" }}>
+                        <div className="message-label">BACKGROUND TASK · {String(task.status || task.eventType || "updated").replace(/_/g, " ").toUpperCase()}</div>
+                        <p className="message-paragraph">{task.title || "AURORA task"}{task.persisted ? " · Interrupted history; review required" : task.stepId ? " · Step " + task.stepId : ""}{task.queuePosition ? " · Queue position " + task.queuePosition : ""}</p>
+                        {!task.persisted && ["queued", "running"].includes(task.status) && <button type="button" className="message-action" onClick={() => auroraRuntime.cancelBackgroundTask(task.taskId)}>Stop task</button>}
+                        {task.verificationStatus && <small style={{ opacity: .7 }}>Verification: {task.verificationStatus.replace(/_/g, " ")}</small>}
+                      </div>
+                    </div>
+                  ))}
                   {messages.map((message, index) => (
                     <div key={index} className={`message-row ${message.role === "user" ? "message-user" : "message-assistant"}`}>
                       {message.role === "assistant" && <span className="message-avatar"><Sparkles size={15} /></span>}
@@ -2498,7 +2525,7 @@ export default function App() {
                 </div>
                 {notice && <div className="notice chat-notice" role="status">{notice}<button onClick={() => setNotice("")} aria-label="Dismiss message"><X size={14} /></button></div>}
                 <form className="chat-composer glass-panel" onSubmit={(e) => { e.preventDefault(); sendMessage(); }}>
-                  <button type="button" className={"composer-tool" + (pluginDrawerOpen ? " is-active" : "")} aria-label="Open AURORA plugins" title="Plugins, agents and tools" aria-expanded={pluginDrawerOpen} onClick={() => setPluginDrawerOpen(value => !value)}><Command size={18} /></button>
+                  <button type="button" className={"composer-tool" + (pluginDrawerOpen ? " is-active" : "")} aria-label="Explore AURORA capabilities" title="Apps, tools, agents and connections" aria-expanded={pluginDrawerOpen} onClick={() => setPluginDrawerOpen(value => !value)}><Command size={18} /></button>
                   <button type="button" className="composer-tool" aria-label="Attach a file" onClick={() => setAttachmentOpen((v) => !v)} aria-expanded={attachmentOpen}><Paperclip size={18} /></button>
                   <div className="aurora-composer-input-wrap" style={{position:"relative",flex:1,minWidth:0}}>
                     {agentMention.open && agentMentionMatches.length > 0 && <div role="listbox" aria-label="Agent suggestions" style={{position:"absolute",bottom:"calc(100% + 12px)",left:0,right:0,zIndex:30,maxHeight:240,overflowY:"auto",padding:8,borderRadius:14,border:"1px solid rgba(140,180,255,.28)",background:"rgba(13,20,36,.98)",boxShadow:"0 16px 45px rgba(0,0,0,.35)"}}>
@@ -2546,129 +2573,21 @@ export default function App() {
 
 
           {page === "tools" && (
-            <motion.section key={toolScreen === "home" ? "tools-home" : "tool-detail-" + toolKind} className={"utility-page aurora-tools-page " + (toolScreen === "detail" ? "aurora-tool-detail-page" : "aurora-tool-home-page")} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: .22 }}>
-              <WorkspaceContextNav active="tools" onNavigate={navigate}/>
-              {toolScreen === "home" ? <>
-                <div className="tools-page-heading">
-                  <p className="panel-eyebrow"><Sparkles size={13}/> DISCOVER AURORA</p>
-                  <h1>Explore<span>.</span></h1>
-                  <p className="utility-intro">Choose the right workspace for what you want to learn, find, create or get done.</p>
-                </div>
-                <div className="tools-category-heading"><span>01</span><div><h2>Explore AURORA</h2><p>Choose a workspace for what you want to accomplish.</p></div></div>
-                <div className="explore-shortcuts">
-                  <button type="button" onClick={() => navigate("activities")}><CalendarDays size={18}/><span><strong>Activities</strong><small>Tasks, reminders and calendar</small></span><ChevronRight size={16}/></button>
-                  <button type="button" onClick={() => navigate("maps")}><MapPinned size={18}/><span><strong>Maps & places</strong><small>Explore locations and plan journeys</small></span><ChevronRight size={16}/></button>
-                  <button type="button" onClick={() => navigate("library")}><BookOpen size={18}/><span><strong>Knowledge library</strong><small>Your saved information and notes</small></span><ChevronRight size={16}/></button>
-                </div>
-                <div className="tool-launch-grid">
-                  {[
-                    { id: "search", icon: <Sparkles size={21}/>, title: "Web Search", desc: "Explore the web with source links", tint: "cyan" },
-                    { id: "writing", icon: <NotebookPen size={21}/>, title: "Writing Assistant", desc: "Draft, polish and organise writing", tint: "violet" },
-                    { id: "translate", icon: <WandSparkles size={21}/>, title: "Translation", desc: "Translate into your chosen language", tint: "blue" },
-                    { id: "study", icon: <GraduationCap size={21}/>, title: "Study Assistant", desc: "Learn step by step and practise", tint: "purple" },
-                    { id: "calculator", icon: <Calculator size={21}/>, title: "Calculator", desc: "Calculate expressions safely", tint: "cyan" },
-                    { id: "convert", icon: <ArrowLeftRight size={21}/>, title: "Unit Converter", desc: "Convert common measurements", tint: "blue" },
-                    { id: "weather", icon: <Activity size={21}/>, title: "Weather", desc: "Current conditions and a 3-day forecast", tint: "cyan" },
-                    { id: "creative", icon: <BookOpen size={21}/>, title: "Creative + Learning Studio", desc: "Manage projects, captions, study plans and flashcards", tint: "purple" }
-                  ].map((item) => <button type="button" key={item.id} className={"tool-launch-card tool-tint-" + item.tint} onClick={() => openTool(item.id)}>
-                    <span className="tool-launch-icon">{item.icon}</span><span className="tool-launch-copy"><strong>{item.title}</strong><small>{item.desc}</small></span><span className="tool-card-arrow"><ArrowUpRight size={17}/></span>
-                  </button>)}
-                </div>
-                <div className="tools-category-heading"><span>02</span><div><h2>Read & understand</h2><p>Bring your documents and images into AURORA.</p></div></div>
-                <div className="tool-launch-grid">
-                  <button type="button" className="tool-launch-card tool-tint-blue" onClick={() => openAttachment("files")}><span className="tool-launch-icon"><FileText size={21}/></span><span className="tool-launch-copy"><strong>Document Reader</strong><small>Summarise and ask questions about files</small></span><span className="tool-card-arrow"><ArrowUpRight size={17}/></span></button>
-                  <button type="button" className="tool-launch-card tool-tint-pink" onClick={() => openTool("image")}><span className="tool-launch-icon"><ImageIcon size={21}/></span><span className="tool-launch-copy"><strong>Image Understanding</strong><small>Choose an image and ask AURORA about it</small></span><span className="tool-card-arrow"><ArrowUpRight size={17}/></span></button>
-                  <button type="button" className="tool-launch-card tool-tint-cyan" onClick={readCurrentAndroidScreen} disabled={screenReadBusy}><span className="tool-launch-icon"><Eye size={21}/></span><span className="tool-launch-copy"><strong>{screenReadBusy ? "Reading screenâ€¦" : "Read Screen"}</strong><small>Read visible Android app text with your permission</small></span><span className="tool-card-arrow"><ArrowUpRight size={17}/></span></button>
-                  {screenReadMessage && <div className="tools-note glass-panel" role="status"><span className="tools-note-icon"><Eye size={17}/></span><div><strong>Android Screen Reader</strong><p>{screenReadMessage}</p>{screenReadText && <><textarea aria-label="Captured screen text" readOnly value={screenReadText} rows={6} style={{width:"100%",marginTop:8,resize:"vertical"}}/><button type="button" className="primary-action" style={{marginTop:10}} onClick={() => { setPage("chat"); sendMessage("Please read and explain the text captured from my current Android screen. Clearly summarise what it says and help me with it.\n\nSCREEN TEXT:\n" + screenReadText); }}>Ask AURORA about this screen <ArrowUpRight size={16}/></button></>}</div></div>}
-                </div>
-                <div className="tools-category-heading"><span>03</span><div><h2>Create & practise</h2><p>Turn a topic into a useful result in one step.</p></div></div>
-                <div className="tool-launch-grid">
-                  <button type="button" className="tool-launch-card tool-tint-violet" onClick={() => openTool("summarize")}><span className="tool-launch-icon"><FileText size={21}/></span><span className="tool-launch-copy"><strong>Summarizer</strong><small>Condense long text into key points</small></span><span className="tool-card-arrow"><ArrowUpRight size={17}/></span></button>
-                  <button type="button" className="tool-launch-card tool-tint-purple" onClick={() => openTool("quiz")}><span className="tool-launch-icon"><GraduationCap size={21}/></span><span className="tool-launch-copy"><strong>Quiz Maker</strong><small>Generate questions from any topic</small></span><span className="tool-card-arrow"><ArrowUpRight size={17}/></span></button>
-                  <button type="button" className="tool-launch-card tool-tint-blue" onClick={() => openTool("brainstorm")}><span className="tool-launch-icon"><Sparkles size={21}/></span><span className="tool-launch-copy"><strong>Idea Studio</strong><small>Explore ideas, names and solutions</small></span><span className="tool-card-arrow"><ArrowUpRight size={17}/></span></button>
-                </div>
-                <div className="tools-note glass-panel"><span className="tools-note-icon"><Sparkles size={17}/></span><div><strong>One toolkit. Many possibilities.</strong><p>Every tool has its own workspace, controls and results. Your main AURORA chat stays separate.</p></div></div>
+            <motion.section key={toolScreen === "detail" && toolKind === "creative" ? "creative-studio" : "explore-directory"} className="utility-page aurora-explore-page" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: .22 }}>
+              {toolScreen === "detail" && toolKind === "creative" ? <>
+                <div className="tool-detail-topline"><button type="button" className="tool-back-button" onClick={openToolsHome}><ArrowLeft size={16}/> Back to Explore</button><span className="tool-detail-breadcrumb">EXPLORE <ChevronRight size={12}/> CREATIVE STUDIO</span></div>
+                <CreativeLearningWorkspace authSession={authSession} autoStartOnFileSelect={pulseTranscriptionAutoStart} onAutoStartConsumed={() => setPulseTranscriptionAutoStart(false)}/>
               </> : <>
-                <div className="tool-detail-topline"><button type="button" className="tool-back-button" onClick={openToolsHome}><ArrowLeft size={16}/> All tools</button><span className="tool-detail-breadcrumb">TOOLS <ChevronRight size={12}/> {toolKind.toUpperCase()}</span></div>
-                <div className="tool-detail-hero">
-                  <div className={"tool-detail-orb tool-tint-" + (toolKind === "search" ? "cyan" : toolKind === "translate" ? "blue" : toolKind === "writing" ? "violet" : "purple")}>
-                    {toolKind === "search" ? <Sparkles size={26}/> : toolKind === "translate" ? <Languages size={26}/> : toolKind === "writing" ? <NotebookPen size={26}/> : <GraduationCap size={26}/>}
-                  </div>
-                  <div><p className="panel-eyebrow">AURORA TOOL / WORKSPACE</p><h1>{({search:"Web Search",weather:"Weather",calculator:"Calculator",convert:"Unit Converter",translate:"Translation",writing:"Writing Assistant",study:"Study Assistant",summarize:"Summarizer",quiz:"Quiz Maker",brainstorm:"Idea Studio",image:"Image Understanding"})[toolKind] || "AURORA Tool"}<span>.</span></h1><p>{({search:"Discover information and follow it back to its sources.",weather:"Current conditions and a short forecast for a city or town.",calculator:"Calculate arithmetic expressions without sending them to an AI provider.",convert:"Convert length, mass, volume, time, speed and temperature.",translate:"Carry your meaning across languages, naturally.",writing:"Shape a rough idea into clear, confident writing.",study:"Understand the idea first. Build confidence one step at a time.",summarize:"Turn long material into a clear, useful summary.",quiz:"Build a practice quiz from a topic or source text.",brainstorm:"Explore creative options and turn ideas into next steps.",image:"Upload an image here and ask AURORA to inspect it directly."})[toolKind] || "A dedicated AURORA workspace."}</p></div>
+                <div className="aurora-explore-feature">
+                  <div><span className="panel-eyebrow">FEATURED WORKSPACE</span><strong>Creative Studio</strong><small>Transcription, creative projects, captions and learning decks.</small></div>
+                  <button type="button" className="outline-action" onClick={() => openTool("creative")}>Open Studio <ArrowUpRight size={15}/></button>
                 </div>
-                {toolKind === "creative" && <CreativeLearningWorkspace authSession={authSession} autoStartOnFileSelect={pulseTranscriptionAutoStart} onAutoStartConsumed={() => setPulseTranscriptionAutoStart(false)}/>}
-                <div className={"tool-workspace glass-panel" + (toolKind === "creative" ? " clw-hidden" : "")}>
-                  <div className="tool-workspace-header"><span className="tool-workspace-symbol">{toolKind === "search" ? <Sparkles size={19}/> : toolKind === "translate" ? <Languages size={19}/> : toolKind === "writing" ? <NotebookPen size={19}/> : <GraduationCap size={19}/>}</span><div><h2>{({search:"What are we looking for?",weather:"Weather near you or anywhere",calculator:"Enter a calculation",convert:"Enter a measurement to convert",translate:"Your translation",writing:"Letâ€™s work on your writing",study:"What would you like to learn?",summarize:"What should we summarize?",quiz:"What should your quiz cover?",brainstorm:"What are we creating today?",image:"What do you want to understand?"})[toolKind] || "What would you like to do?"}</h2><p>{({search:"Try a question, topic, or something you want to verify.",weather:"Enter a city or town, for example Benin City or Lagos.",calculator:"Use +, âˆ’, Ã—, Ã·, %, powers and parentheses.",convert:"Use a format such as 12 km to miles or 25 C to F.",translate:"Choose the language, then enter the text below.",writing:"Pick a writing task and add your draft or brief.",study:"Choose a subject and enter a topic or question.",summarize:"Paste an article, notes, or long text to condense.",quiz:"Enter a topic or paste notes to turn into questions.",brainstorm:"Describe your goal, project, or problem.",image:"Attach an image above, then ask what you want AURORA to inspect."})[toolKind] || "Enter your request below."}</p></div></div>
-                  <form className="tool-run-form" onSubmit={runTool}>
-                    {["search", "weather"].includes(toolKind) ? <label className="tool-field"><span>{toolKind === "weather" ? "City or town" : "Search the web"}</span><input value={toolQuery} onChange={(e) => setToolQuery(e.target.value)} placeholder={toolKind === "weather" ? "e.g. Benin City" : "e.g. Latest UNIBEN admission updatesâ€¦"} required/></label> : <>
-                      {toolKind === "translate" && <div className="tool-language-row"><label className="tool-field"><span>From</span><select value={toolSourceLanguage} onChange={(e) => setToolSourceLanguage(e.target.value)}>{["Auto-detect","English","Nigerian Pidgin","Yoruba","Igbo","Hausa","French","Spanish","Portuguese","Arabic","Chinese (Simplified)","Japanese","German"].map((language) => <option key={language}>{language}</option>)}</select></label><button type="button" className="tool-swap-languages" aria-label="Swap source and target languages" onClick={() => { if (toolSourceLanguage === "Auto-detect") { setNotice("Choose a source language first to swap languages."); return; } setToolSourceLanguage(toolLanguage); setToolLanguage(toolSourceLanguage); setToolResult(null); setNotice("Languages swapped. Translate again to refresh the result."); }}><ArrowLeftRight size={17}/></button><label className="tool-field"><span>To</span><select value={toolLanguage} onChange={(e) => setToolLanguage(e.target.value)}>{["English","Nigerian Pidgin","Yoruba","Igbo","Hausa","French","Spanish","Portuguese","Arabic","Chinese (Simplified)","Japanese","German"].map((language) => <option key={language}>{language}</option>)}</select></label></div>}
-                      {toolKind === "writing" && <label className="tool-field"><span>What should I do?</span><select value={toolMode} onChange={(e) => setToolMode(e.target.value)}>{["Improve and polish","Draft from my brief","Proofread grammar","Summarise","Make it formal","Make it simpler","Create an outline"].map((mode) => <option key={mode}>{mode}</option>)}</select></label>}
-                      {toolKind === "study" && <label className="tool-field"><span>Choose a subject</span><select value={toolSubject} onChange={(e) => setToolSubject(e.target.value)}>{["General","Mathematics","English","Biology","Chemistry","Physics","Agricultural Science","Geography","Civic Education","Computer Science"].map((subject) => <option key={subject}>{subject}</option>)}</select></label>}
-                      {toolKind === "image" && <div className="tool-image-upload"><label className="tool-image-pick"><ImageIcon size={18}/><span>{toolImage ? "Choose a different image" : "Upload an image"}</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={onToolImageSelected}/></label>{toolImagePreview && <div className="tool-image-preview"><img src={toolImagePreview} alt="Selected image preview"/><button type="button" onClick={() => {setToolImage(null);setToolImagePreview("");}}>Remove image</button></div>}</div>}
-                      <label className="tool-field"><span>{({study:"Topic or question",writing:"Your text or brief",summarize:"Text to summarize",quiz:"Topic or source text",brainstorm:"Idea or challenge",image:"What should I look for? (optional if an image is attached)",calculator:"Expression",convert:"Measurement (e.g. 12 km to miles)"})[toolKind] || "Text to translate"}</span><textarea value={toolText} onChange={(e) => setToolText(e.target.value)} rows={6} placeholder={({study:"Tell me what you want to understandâ€¦",writing:"Paste a draft or describe what you needâ€¦",summarize:"Paste the text you want summarizedâ€¦",quiz:"e.g. Cell biology, photosynthesis, or paste your notesâ€¦",brainstorm:"e.g. Help me plan a school project or name a brandâ€¦",image:"Ask about objects, text, details, or what is happening in the imageâ€¦",calculator:"e.g. (24 + 16) / 4",convert:"e.g. 12 km to miles"})[toolKind] || "Paste the text you want translatedâ€¦"} required={toolKind !== "image"}/></label>
-                    </>}
-                    <button className="primary-action tool-run-button" type="submit" disabled={toolBusy}>{toolBusy ? <><span className="mini-loader"/> Workingâ€¦</> : <><Sparkles size={16}/> {({search:"Search the web",weather:"Check weather",calculator:"Calculate",convert:"Convert units",translate:"Translate text",writing:"Improve my writing",study:"Start learning",summarize:"Summarize text",quiz:"Create my quiz",brainstorm:"Generate ideas",image:"Analyse image"})[toolKind] || "Run tool"}</>}</button>
-                  </form>
-                  {!toolResult && !toolBusy && <div className="tool-quick-prompts"><span>QUICK START</span><div>{(toolKind === "search" ? ["Latest news in Nigeria","UNIBEN admission updates","Explain how AI works"] : toolKind === "weather" ? ["Benin City","Lagos","Abuja"] : toolKind === "calculator" ? ["125 * 8 + 45","(24 + 16) / 4","2^10"] : toolKind === "convert" ? ["12 km to miles","25 C to F","500 g to kg"] : toolKind === "translate" ? ["Good morning, how are you?","Thank you for your help.","I will be there soon."] : toolKind === "writing" ? ["Write a professional email","Improve my introduction","Create a clear outline"] : ["Explain this topic step by step","Give me a worked example","Help me revise for an exam"]).map((prompt) => <button type="button" key={prompt} onClick={() => { if (toolKind === "search" || toolKind === "weather") setToolQuery(prompt); else setToolText(prompt); setNotice(""); }}>{prompt}<span>â†—</span></button>)}</div></div>}
-                  {notice && <div className="tool-notice" role="status">{notice}</div>}
-                  {toolBusy && <div className="tool-loading"><span className="mini-loader"/><span>AURORA is working on your requestâ€¦</span></div>}
-                  {toolResult && <div className="tool-result-panel"><div className="tool-result-heading"><div><span className="panel-eyebrow">YOUR RESULT</span><h3>{({search:"Search results",weather:"Current weather and forecast",translate:"Translation",writing:"Your writing",study:"Study session",summarize:"Your summary",quiz:"Your quiz",brainstorm:"Your ideas",image:"Image guidance"})[toolResult.kind] || "Tool result"}</h3></div><div className="tool-result-actions"><button type="button" className="outline-action" onClick={async () => { const text = toolResult.reply || (toolResult.results || []).map((item) => [item.title, item.snippet, item.url].filter(Boolean).join("\n")).join("\n\n"); try { if (!text || !navigator.clipboard?.writeText) throw new Error("Clipboard unavailable"); await navigator.clipboard.writeText(text); setNotice("Result copied."); } catch { setNotice("Copy is unavailable in this browser."); } }}>Copy result</button>{toolResult.reply && <button type="button" className="outline-action" onClick={() => speak(toolResult.reply)}><Volume2 size={14}/> Read aloud</button>}</div></div>
-                    {toolResult.kind === "search" ? <div className={/\b(news|headlines|latest|breaking|updates)\b/i.test(toolResult.query || "") ? "tool-search-results tool-news-feed" : "tool-search-results"}><div className="tool-search-summary"><span>{toolResult.results?.length || 0} stories for â€œ{toolResult.query}â€</span><small>Live search Â· {toolResult.source || "Web search"}</small></div>{(toolResult.results || []).map((item, index) => { const newsMode = /\b(news|headlines|latest|breaking|updates)\b/i.test(toolResult.query || ""); const host = (() => { try { return new URL(item.url).hostname.replace(/^www\./,""); } catch { return "Source"; } })(); const headline = (item.title || "").replace(/\s+-\s+[^-]+$/, ""); const category = /fuel|petrol|naira|econom|business|refinery|price/i.test(headline) ? "Economy & business" : /army|kidnap|security|attack|police|crash|military/i.test(headline) ? "Security" : /football|super eagles|goal|league|sports/i.test(headline) ? "Sports" : /election|president|government|minister|senate|politic/i.test(headline) ? "Politics" : "Top story"; return <article className={newsMode ? "tool-search-result tool-news-story" : "tool-search-result"} key={item.url || index}>{newsMode && <a className="tool-news-image" href={item.url} target="_blank" rel="noreferrer" aria-label={"Read "+headline}><span className="tool-news-image-placeholder"><Sparkles size={22}/><small>AURORA NEWS</small></span>{item.image && <img src={item.image} alt="" loading="lazy" referrerPolicy="no-referrer" onLoad={(e)=>{const fallback=e.currentTarget.parentElement?.querySelector(".tool-news-image-placeholder");if(fallback)fallback.style.display="none";}} onError={(e)=>{e.currentTarget.style.display="none";}}/>}</a>}<div className="tool-news-copy"><h4><a href={item.url} target="_blank" rel="noreferrer">{headline || item.url}</a></h4>{newsMode && <span className="tool-news-category">{category}</span>}{item.snippet && <p>{item.snippet}</p>}<a className="tool-search-url" href={item.url} target="_blank" rel="noreferrer">{host} â†—</a></div></article>;})}{!toolResult.results?.length && <p>No readable results came back. Try a more specific search.</p>}<div className="tool-news-more"><strong>More stories worth knowing</strong><p>Open any headline to read the full report from its publisher.</p><div>{["Politics & government","Fuel prices & cost of living","Security updates","Education & admissions","Football & entertainment"].map(topic=><button type="button" key={topic} onClick={()=>{setToolQuery(topic+" in Nigeria");setToolResult(null);setNotice("Topic added to the search field. Tap Search the web to load these results.");}}>{topic} <span>â†—</span></button>)}</div></div></div> : toolResult.kind === "quiz" && toolResult.quizData ? <div className="cbt-practice" style={{ display: "grid", gap: 16 }}>
-                    {!quizFinished ? (() => {
-                      const quiz = toolResult.quizData;
-                      const question = quiz.questions[quizIndex];
-                      const progress = ((quizIndex + 1) / quiz.questions.length) * 100;
-                      return <div style={{ display: "grid", gap: 16 }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-                          <div><span className="panel-eyebrow">CBT PRACTICE</span><h3 style={{ margin: "6px 0 0" }}>{quiz.title}</h3></div>
-                          <span style={{ color: "#9bdcff", fontSize: 13, fontWeight: 700 }}>Question {quizIndex + 1} of {quiz.questions.length}</span>
-                        </div>
-                        <div style={{ height: 6, borderRadius: 999, background: "rgba(148,163,184,.18)", overflow: "hidden" }}><div style={{ width: progress + "%", height: "100%", borderRadius: 999, background: "linear-gradient(90deg,#36d7ff,#8b7cff)", transition: "width .2s ease" }} /></div>
-                        <div style={{ border: "1px solid rgba(125,190,255,.2)", borderRadius: 18, padding: 18, background: "rgba(7,18,36,.5)" }}>
-                          <p style={{ color: "#8ccfff", fontSize: 12, fontWeight: 700, letterSpacing: ".12em", margin: "0 0 10px" }}>QUESTION {quizIndex + 1}</p>
-                          <h3 style={{ fontSize: 18, lineHeight: 1.55, margin: 0 }}>{question.question}</h3>
-                        </div>
-                        <div style={{ display: "grid", gap: 10 }}>
-                          {question.options.map((option, optionIndex) => <button key={optionIndex} type="button" onClick={() => {
-                            if (quizAnswers[quizIndex] !== undefined) return;
-                            const updated = [...quizAnswers];
-                            updated[quizIndex] = optionIndex;
-                            setQuizAnswers(updated);
-                            if (quizIndex + 1 >= quiz.questions.length) setQuizFinished(true);
-                            else setQuizIndex(quizIndex + 1);
-                          }} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left", padding: "14px 15px", borderRadius: 14, border: "1px solid rgba(125,190,255,.22)", background: "rgba(12,27,49,.72)", color: "#e9f4ff", cursor: "pointer", fontSize: 14, lineHeight: 1.5 }}>
-                            <span style={{ flex: "0 0 30px", width: 30, height: 30, display: "grid", placeItems: "center", borderRadius: 9, background: "rgba(66,190,255,.12)", color: "#9bdcff", fontWeight: 800 }}>{String.fromCharCode(65 + optionIndex)}</span><span>{option}</span>
-                          </button>)}
-                        </div>
-                        <p style={{ margin: 0, color: "#8ea6c1", fontSize: 12 }}>Choose one option to save your answer and move automatically to the next question.</p>
-                      </div>;
-                    })() : (() => {
-                      const quiz = toolResult.quizData;
-                      const score = quiz.questions.reduce((total, question, index) => total + (quizAnswers[index] === question.answerIndex ? 1 : 0), 0);
-                      return <div style={{ display: "grid", gap: 14 }}>
-                        <div style={{ padding: 20, borderRadius: 18, border: "1px solid rgba(91,211,255,.24)", background: "linear-gradient(145deg,rgba(17,45,73,.78),rgba(21,24,52,.78))" }}>
-                          <span className="panel-eyebrow">PRACTICE COMPLETE</span><h3 style={{ margin: "8px 0", fontSize: 25 }}>{score} / {quiz.questions.length}</h3><p style={{ margin: 0, color: "#b7c9dd" }}>You scored {Math.round((score / quiz.questions.length) * 100)}%. Review each answer and explanation below.</p>
-                        </div>
-                        {quiz.questions.map((question, index) => {
-                          const chosen = quizAnswers[index];
-                          const correct = chosen === question.answerIndex;
-                          return <div key={index} style={{ padding: 15, borderRadius: 14, border: "1px solid " + (correct ? "rgba(74,222,128,.25)" : "rgba(251,113,133,.25)"), background: "rgba(7,18,36,.45)", display: "grid", gap: 8 }}>
-                            <strong style={{ fontSize: 14 }}>Q{index + 1}. {question.question}</strong>
-                            <p style={{ margin: 0, color: correct ? "#86efac" : "#fda4af", fontSize: 13 }}>Your answer: {question.options[chosen] || "Not answered"} {correct ? "â€” Correct" : "â€” Incorrect"}</p>
-                            {!correct && <p style={{ margin: 0, color: "#9bdcff", fontSize: 13 }}>Correct answer: {question.options[question.answerIndex]}</p>}
-                            {question.explanation && <p style={{ margin: 0, color: "#b7c9dd", fontSize: 13, lineHeight: 1.55 }}>{question.explanation}</p>}
-                          </div>;
-                        })}
-                        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                          <button type="button" className="primary-action" onClick={() => { setQuizIndex(0); setQuizAnswers([]); setQuizFinished(false); }}>Retry this quiz</button>
-                          <button type="button" className="outline-action" onClick={() => { setToolResult(null); setQuizIndex(0); setQuizAnswers([]); setQuizFinished(false); }}>Create another quiz</button>
-                        </div>
-                      </div>;
-                    })()}
-                  </div> : toolResult.kind === "translate" ? <div className="tool-ai-result"><div className="tool-translation-result-label"><Languages size={15}/> {toolLanguage} translation</div><FormattedMessage content={toolResult.reply}/><div className="tool-result-actions"><button type="button" className="outline-action" onClick={async () => { try { if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable"); await navigator.clipboard.writeText(toolResult.reply); setNotice("Result copied."); } catch { setNotice("Copy is unavailable in this browser."); } }}><Copy size={15}/> Copy text</button><button type="button" className="outline-action" onClick={() => speak(toolResult.reply)}><Volume2 size={15}/> Read aloud</button></div></div> : <div className="tool-ai-result"><FormattedMessage content={toolResult.reply}/><button type="button" className="outline-action" onClick={() => speak(toolResult.reply)}><Volume2 size={15}/> Read aloud</button></div>}
-                  </div>}
-                </div>
-                <div className="tool-workspace-foot"><ShieldCheck size={15}/><span>Powered by AURORA's configured AI services. Results may vary with provider availability.</span></div>
+                <ChatboxPluginDrawer
+                  variant="page"
+                  onUse={prompt => { setDraft(prompt); setPage("chat"); setNotice("Ready in Chat. Add the details you want AURORA to work on."); }}
+                  onClose={() => {}}
+                  onNavigate={() => navigate("agents")}
+                />
               </>}
             </motion.section>
           )}
@@ -3061,7 +2980,6 @@ export default function App() {
       </AnimatePresence>,
       document.body
       )}
-      <BottomNav active={page} onNavigate={navigate} />
       <div className="desktop-footer"><span>DESIGNED FOR CLARITY</span><span className="footer-divider" /><span>POWERED BY POSSIBILITY</span></div>
     </div>
   );
