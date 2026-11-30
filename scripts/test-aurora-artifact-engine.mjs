@@ -35,5 +35,7 @@ const revised = buildArtifactFromReply(
 );
 assert.equal(revised.files.find(file => file.path === "index.html").content, "old");
 assert.equal(revised.files.find(file => file.path === "app.js").content, "new");
+assert.equal(revised.revisions.length, 1);
+assert.equal(revised.revisions[0].files.find(file => file.path === "app.js").content, "old");
 
 console.log("AURORA artifact engine tests passed.");
