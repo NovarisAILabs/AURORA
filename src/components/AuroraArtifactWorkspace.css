@@ -66,3 +66,23 @@
 .aurora-artifact-expanded .aurora-artifact-preview iframe{height:min(76vh,820px);min-height:520px}
 .aurora-artifact-expanded .aurora-artifact-editor textarea{min-height:64vh;height:auto}
 @media(max-width:760px){.message-row.message-has-artifact{width:100%;max-width:100%}.message-row.message-has-artifact .message-bubble{width:100%;padding:10px}.aurora-artifact-expanded .aurora-artifact-preview iframe{height:68vh;min-height:420px}.aurora-artifact-expanded .aurora-artifact-editor textarea{min-height:55vh}}
+
+
+/* Canvas is a first-class chat deliverable, not a narrow embedded code card. */
+.message-row.message-has-artifact .message-bubble{box-sizing:border-box;overflow:visible}
+.message-row.message-has-artifact .aurora-artifact-card{width:100%;max-width:100%;margin-top:14px}
+.aurora-artifact-preview{min-width:0}
+.aurora-artifact-preview iframe{width:100%;display:block;background:#fff}
+@media(max-width:760px){
+  .message-row.message-has-artifact .message-bubble{padding:7px!important}
+  .aurora-artifact-card{border-radius:16px}
+  .aurora-artifact-head{padding:10px}
+  .aurora-artifact-toolbar{gap:6px;padding:7px;flex-wrap:wrap}
+  .aurora-artifact-tabs{max-width:100%;overflow-x:auto;scrollbar-width:none}
+  .aurora-artifact-tabs button{padding:8px 9px;font-size:11px;white-space:nowrap}
+  .aurora-artifact-actions{max-width:100%;overflow-x:auto}
+  .aurora-artifact-preview{padding:8px}
+  .aurora-artifact-preview iframe{height:62vh;min-height:420px;border-radius:11px}
+  .aurora-artifact-expanded .aurora-artifact-preview iframe{height:62vh;min-height:420px}
+  .aurora-artifact-output-picker{font-size:11px}
+}
