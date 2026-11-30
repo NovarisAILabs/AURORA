@@ -86,6 +86,16 @@ for (const required of ['npm run typecheck', 'npm run build', 'npm run android:c
   assert.ok(validationWorkflow.includes(required), 'Cloudflare validation workflow is missing required check: ' + required);
 }
 assert.equal(await exists(frontendDist), true, 'Run the root Vite build before deployment preflight');
+const builtHtml = await readFile(frontendDist, 'utf8');
+const builtJs = builtHtml.match(/<script\\b[^>]*src=["']([^"']+\\.js(?:\\?[^"']*)?)["'][^>]*>/i)?.[1];
+const builtCss = builtHtml.match(/<link\\b[^>]*href=["']([^"']+\\.css(?:\\?[^"']*)?)["'][^>]*>/i)?.[1];
+assert.ok(builtJs, 'Built SPA shell must reference its JavaScript entry asset');
+assert.ok(builtCss, 'Built SPA shell must reference its CSS stylesheet asset');
+for (const asset of [builtJs, builtCss]) {
+  const assetPath = asset.split('?')[0].replace(/^\\/+/, '');
+  assert.equal(await exists(resolve(root, '../../dist', assetPath)), true, 'Built SPA asset is missing from dist: ' + assetPath);
+}
+
 assert.equal(config.vars?.AURORA_BACKEND_STAGE, 'stage-7-release-validation',
   'Worker stage marker is missing or unexpected');
 
