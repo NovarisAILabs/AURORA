@@ -1489,3 +1489,26 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .aurora-explore-feature strong{font-size:13px;color:#eef8ff}
 .aurora-explore-feature small{font-size:10px;line-height:1.5;color:#91a9c3}
 @media(max-width:600px){.aurora-explore-feature{align-items:flex-start;flex-direction:column}.aurora-explore-feature .outline-action{align-self:flex-start}}
+
+
+/* Mobile chat + Canvas refinement: keep the composer compact and the work visible. */
+@media(max-width:700px){
+  .chat-screen{height:calc(100dvh - 150px)!important;min-height:0!important;padding:4px 5px calc(7px + env(safe-area-inset-bottom))!important}
+  .chat-column{min-height:0!important;height:100%!important;padding:0 5px 5px!important;gap:0!important}
+  .messages-area{min-height:0!important;flex:1 1 auto!important;overflow-y:auto!important;padding:12px 2px 18px!important;scroll-padding-bottom:18px}
+  .chat-composer{display:grid!important;grid-template-columns:36px 36px minmax(0,1fr) 36px 38px!important;grid-template-rows:auto!important;align-items:center!important;gap:6px!important;min-height:58px!important;height:auto!important;padding:7px!important;overflow:visible!important}
+  .chat-composer .aurora-composer-input-wrap{min-width:0!important;width:100%!important;grid-column:3!important;grid-row:1!important}
+  .chat-composer textarea{display:block!important;width:100%!important;height:42px!important;min-height:42px!important;max-height:112px!important;overflow-y:auto!important;padding:10px 2px!important;font-size:14px!important;line-height:1.45!important}
+  .chat-composer .composer-tool,.chat-composer .send-button{width:36px!important;height:38px!important;min-width:0!important;flex:0 0 36px!important;border-radius:13px!important}
+  .chat-composer .send-button{width:38px!important;flex-basis:38px!important}
+  .aurora-artifact-output-picker{justify-content:space-between!important;padding:7px 3px 2px!important}
+  .aurora-artifact-output-picker select{max-width:160px!important}
+  .composer-footnote{padding:5px 2px calc(2px + env(safe-area-inset-bottom))!important}
+  .message-row.message-has-artifact{gap:6px!important}
+  .message-row.message-has-artifact .message-bubble{width:calc(100% - 34px)!important;max-width:calc(100% - 34px)!important;padding:7px!important}
+}
+@media(max-width:420px){
+  .chat-composer{grid-template-columns:32px 32px minmax(0,1fr) 32px 36px!important;gap:5px!important;padding:6px!important}
+  .chat-composer .composer-tool{width:32px!important;height:34px!important;flex-basis:32px!important}
+  .chat-composer .send-button{width:36px!important;height:36px!important;flex-basis:36px!important}
+}
