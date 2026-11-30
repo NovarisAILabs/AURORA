@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Code2, Download, Eye, FileArchive, FileCode2, FileText, Maximize2, Minimize2, Pencil, Printer, Save, Upload, X } from "lucide-react";
+import { Code2, Download, Eye, FileArchive, FileCode2, FileText, History, Maximize2, Minimize2, Printer, Save, Upload, X } from "lucide-react";
 import { isSupportedArtifactTextPath, normaliseFiles, safeArtifactPath } from "../core/aurora-artifact-engine.js";
 import "./AuroraArtifactWorkspace.css";
 
@@ -174,6 +174,7 @@ export default function AuroraArtifactWorkspace({ artifact, onChange, onImportPr
   const [expanded, setExpanded] = useState(false);
   const [notice, setNotice] = useState("");
   const fileRef = useRef(null);
+  const editSnapshotRef = useRef(null);
   const files = useMemo(() => {
     try { return normaliseFiles(artifact?.files || []); } catch { return []; }
   }, [artifact?.files]);
@@ -185,6 +186,18 @@ export default function AuroraArtifactWorkspace({ artifact, onChange, onImportPr
   const updateSelected = content => {
     if (!selected || !onChange) return;
     onChange({ ...artifact, files: files.map(file => file.path === selected.path ? { ...file, content } : file) });
+  };
+  const saveEditRevision = () => {
+    if (!editSnapshotRef.current || !onChange) return;
+    const snapshot = editSnapshotRef.current;
+    editSnapshotRef.current = null;
+    const changed = snapshot.some((file, index) => file.content !== files[index]?.content || file.path !== files[index]?.path);
+    if (changed) onChange({ ...artifact, revisions: [...(artifact.revisions || []), { id: "revision-" + Date.now().toString(36), createdAt: new Date().toISOString(), files: snapshot }].slice(-8) });
+  };
+  const restoreRevision = revision => {
+    if (!onChange || !revision?.files?.length) return;
+    onChange({ ...artifact, files: revision.files, revisions: [...(artifact.revisions || []), { id: "revision-" + Date.now().toString(36), createdAt: new Date().toISOString(), files }].slice(-8) });
+    setView("code");
   };
   const exportProject = () => {
     try {
@@ -236,6 +249,7 @@ export default function AuroraArtifactWorkspace({ artifact, onChange, onImportPr
           <button type="button" className={view === "code" ? "active" : ""} onClick={() => setView("code")}><Code2 size={14}/> Code</button>
           <button type="button" className={view === "split" ? "active" : ""} onClick={() => setView("split")}><Eye size={14}/> Both</button>
           <button type="button" className={view === "files" ? "active" : ""} onClick={() => setView("files")}><FileText size={14}/> Files</button>
+          <button type="button" className={view === "history" ? "active" : ""} onClick={() => setView("history")}><History size={14}/> History</button>
         </div>
         <div className="aurora-artifact-actions">
           {artifact.kind === "document" && <button type="button" onClick={exportWord}>Word</button>}
@@ -245,8 +259,9 @@ export default function AuroraArtifactWorkspace({ artifact, onChange, onImportPr
       </div>
       <div className="aurora-artifact-body">
         {view === "preview" && <div className="aurora-artifact-preview"><div className="aurora-artifact-preview-label">SANDBOXED LIVE PREVIEW · NETWORK ACCESS BLOCKED</div><iframe title={(artifact.title || "Artifact") + " preview"} sandbox="allow-scripts" srcDoc={preview}/></div>}
-        {(view === "code" || view === "split") && <div className={"aurora-artifact-editor" + (view === "split" ? " aurora-artifact-split-editor" : "")}>{view === "split" && <div className="aurora-artifact-split-preview"><div className="aurora-artifact-preview-label">LIVE PREVIEW</div><iframe title={(artifact.title || "Artifact") + " live preview"} sandbox="allow-scripts" srcDoc={preview}/></div>}<div className="aurora-artifact-filebar"><span>{selected?.path || "No file selected"}</span><button type="button" onClick={() => selected && download(selected.content, selected.path.split("/").pop())}><Download size={13}/> Download</button></div><textarea spellCheck="false" aria-label={"Edit " + (selected?.path || "artifact file")} value={selected?.content || ""} onChange={event => updateSelected(event.target.value)}/><div className="aurora-artifact-editor-foot"><span>Edits are saved to this chat artifact as you type.</span><Save size={13}/></div></div>}
+        {(view === "code" || view === "split") && <div className={"aurora-artifact-editor" + (view === "split" ? " aurora-artifact-split-editor" : "")}>{view === "split" && <div className="aurora-artifact-split-preview"><div className="aurora-artifact-preview-label">LIVE PREVIEW</div><iframe title={(artifact.title || "Artifact") + " live preview"} sandbox="allow-scripts" srcDoc={preview}/></div>}<div className="aurora-artifact-filebar"><span>{selected?.path || "No file selected"}</span><button type="button" onClick={() => selected && download(selected.content, selected.path.split("/").pop())}><Download size={13}/> Download</button></div><textarea spellCheck="false" aria-label={"Edit " + (selected?.path || "artifact file")} value={selected?.content || ""} onFocus={() => { if (!editSnapshotRef.current) editSnapshotRef.current = files.map(file => ({ ...file })); }} onBlur={saveEditRevision} onChange={event => updateSelected(event.target.value)}/><div className="aurora-artifact-editor-foot"><span>Edits are saved to this chat artifact as you type.</span><Save size={13}/></div></div>}
         {view === "files" && <div className="aurora-artifact-files">{files.map(file => <button type="button" key={file.path} className={selectedPath === file.path ? "selected" : ""} onClick={() => { setSelectedPath(file.path); setView("code"); }}><FileCode2 size={15}/><span>{file.path}</span><small>{file.content.length.toLocaleString()} chars</small></button>)}</div>}
+        {view === "history" && <div className="aurora-artifact-history">{(artifact.revisions || []).length ? [...artifact.revisions].reverse().map((revision, index) => <div className="aurora-artifact-history-row" key={revision.id || index}><div><strong>Revision {artifact.revisions.length - index}</strong><small>{new Date(revision.createdAt).toLocaleString()} · {revision.files?.length || 0} files</small></div><button type="button" onClick={() => restoreRevision(revision)}>Restore</button></div>) : <p>No saved revisions yet. AURORA records a version when you finish editing or request an AI change.</p>}</div>}
       </div>
       {notice && <div className="aurora-artifact-notice" role="status">{notice}<button type="button" onClick={() => setNotice("")}><X size={13}/></button></div>}
       <input ref={fileRef} type="file" accept=".zip,.html,.htm,.css,.js,.jsx,.ts,.tsx,.json,.md,.txt,.py,.java,.kt,.csv,.sql,.xml,.svg,.yml,.yaml,.toml" hidden onChange={importProject}/>
