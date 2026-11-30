@@ -84,14 +84,19 @@ function buildArtifactFromReply(prompt, reply, baseArtifact = null) {
   if (!files.length) return null;
   const safeFiles = normaliseFiles(files);
   const htmlFile = safeFiles.find(file => /(^|\/)index\.html?$/i.test(file.path)) || safeFiles.find(file => extensionOf(file.path) === "html");
+  const createdAt = new Date().toISOString();
+  const revisions = baseArtifact
+    ? [...(Array.isArray(baseArtifact.revisions) ? baseArtifact.revisions : []), { id: "revision-" + Date.now().toString(36), createdAt, files: baseArtifact.files }].slice(-8)
+    : [];
   return {
     id: "artifact-" + Date.now().toString(36),
     kind,
     title,
     files: safeFiles,
+    revisions,
     previewable: Boolean(htmlFile || ["document","presentation","spreadsheet"].includes(kind)),
-    createdAt: new Date().toISOString(),
-    source: baseArtifact ? "uploaded_project" : "generated"
+    createdAt,
+    source: baseArtifact ? baseArtifact.source || "uploaded_project" : "generated"
   };
 }
 function artifactFileContext(files, maxChars = 56000) {
