@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Code2, Download, Eye, FileArchive, FileCode2, FileText, History, Maximize2, Minimize2, Printer, Save, Upload, X } from "lucide-react";
 import { isSupportedArtifactTextPath, normaliseFiles, safeArtifactPath } from "../core/aurora-artifact-engine.js";
 import "./AuroraArtifactWorkspace.css";
@@ -326,6 +327,17 @@ export default function AuroraArtifactWorkspace({ artifact, onChange, onImportPr
   useEffect(() => {
     if (!files.some(file => file.path === selectedPath)) setSelectedPath(files[0]?.path || "");
   }, [files, selectedPath]);
+  useEffect(() => {
+    if (!expanded) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleKeyDown = event => { if (event.key === "Escape") setExpanded(false); };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [expanded]);
   const selected = files.find(file => file.path === selectedPath) || files[0];
   const preview = useMemo(() => previewHtml(artifact || { title:"AURORA artifact" }, files), [artifact, files]);
   const updateSelected = content => {
@@ -391,7 +403,7 @@ export default function AuroraArtifactWorkspace({ artifact, onChange, onImportPr
     } catch (error) { setNotice(error.message || "Project import failed."); }
   };
   if (!files.length) return null;
-  return (
+  const canvas = (
     <section className={"aurora-artifact-card" + (expanded ? " aurora-artifact-expanded" : "") + (compact ? " aurora-artifact-compact" : "")} aria-label={artifact.title || "Generated artifact"}>
       <div className="aurora-artifact-head">
         <div className="aurora-artifact-title"><span className="aurora-artifact-mark"><FileCode2 size={17}/></span><span><strong>{artifact.title || "AURORA artifact"}</strong><small>{files.length} file{files.length === 1 ? "" : "s"} · {artifact.source === "uploaded_project" ? "Imported project" : "Generated in chat"}</small></span></div>
@@ -429,4 +441,5 @@ export default function AuroraArtifactWorkspace({ artifact, onChange, onImportPr
       {artifact.source === "uploaded_project" && onImportProject && <button type="button" className="aurora-artifact-import-more" onClick={() => fileRef.current?.click()}><Upload size={14}/> Add or replace project files</button>}
     </section>
   );
+  return expanded ? createPortal(canvas, document.body) : canvas;
 }
