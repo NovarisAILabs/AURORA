@@ -23,7 +23,7 @@ function inferArtifactRequest(prompt) {
   const spreadsheet = /\b(create|make|generate|build)\b.{0,80}\b(spreadsheet|workbook|excel|csv|table of data)\b/i.test(text);
   const presentation = /\b(create|make|generate|build)\b.{0,80}\b(presentation|slides|powerpoint|deck)\b/i.test(text);
   if (app) return { kind:"web_app", title:"App project", mode:"preview", instruction:"Create a real project artifact, not only an explanation. Return a single <aurora-artifact> JSON block with {kind,title,files:[{path,content}]}. Include a complete runnable index.html for a browser preview when building a web app. Keep code in separate files where practical. Do not claim hosting or deployment is available unless the connected integration confirms it. Do not include external network dependencies in preview code." };
-  if (spreadsheet) return { kind:"spreadsheet", title:"Spreadsheet", mode:"preview", instruction:"Return a useful editable spreadsheet artifact in an <aurora-artifact> JSON block with {kind,title,files:[{path,content}]}; use CSV as the portable data source and include clear column headers." };
+  if (chart) return { kind:"chart", title:"Chart", mode:"preview", instruction:"Create a chart artifact using a CSV data file with a header row and at least one numeric series. Return an <aurora-artifact> JSON block with {kind,title,files:[{path,content}]}; use kind chart and include chart-data.csv. Do not invent data; use the figures supplied by the user or clearly labelled illustrative data when requested." };\n  if (spreadsheet) return { kind:"spreadsheet", title:"Spreadsheet", mode:"preview", instruction:"Return a useful editable spreadsheet artifact in an <aurora-artifact> JSON block with {kind,title,files:[{path,content}]}; use CSV as the portable data source and include clear column headers." };
   if (presentation) return { kind:"presentation", title:"Presentation", mode:"preview", instruction:"Return a presentation artifact in an <aurora-artifact> JSON block with {kind,title,files:[{path,content}]}; provide slide-by-slide content in Markdown and a self-contained HTML slide preview if possible." };
   if (document) return { kind:"document", title:"Document", mode:"preview", instruction:"Return a complete, polished document artifact in an <aurora-artifact> JSON block with {kind,title,files:[{path,content}]}. Use Markdown as the editable source and preserve headings, lists and tables." };
   if (code) return { kind:"code", title:"Code", mode:"code", instruction:"Return code as an <aurora-artifact> JSON block with {kind,title,files:[{path,content}]}. Include complete files and their project-relative paths, not isolated snippets when a complete file is requested." };
@@ -94,7 +94,7 @@ function buildArtifactFromReply(prompt, reply, baseArtifact = null) {
     title,
     files: safeFiles,
     revisions,
-    previewable: Boolean(htmlFile || ["document","presentation","spreadsheet"].includes(kind)),
+    previewable: Boolean(htmlFile || ["document","presentation","spreadsheet","chart"].includes(kind)),
     createdAt,
     source: baseArtifact ? baseArtifact.source || "uploaded_project" : "generated"
   };
