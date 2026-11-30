@@ -63,7 +63,8 @@
     "test:aurora-stage1-2": "npm run test:aurora-workspace-store && npm run test:aurora-api-routing && node scripts/test-aurora-task-orchestrator.cjs && node scripts/test-aurora-task-planner.cjs && node scripts/test-aurora-agent-executors.cjs && node scripts/test-aurora-agent-factory.cjs && npm run build",
     "test:aurora-capability-stages-3-4": "node scripts/test-aurora-capability-stages-3-4.mjs",
     "test:aurora-background-tasks": "node scripts/test-aurora-background-task-coordinator.cjs",
-    "test:aurora-agent-execution": "node scripts/test-aurora-agent-execution-service.cjs"
+    "test:aurora-agent-execution": "node scripts/test-aurora-agent-execution-service.cjs",
+    "test:aurora-artifacts": "node scripts/test-aurora-artifact-engine.mjs"
   },
   "dependencies": {
     "framer-motion": "^12.23.12",
