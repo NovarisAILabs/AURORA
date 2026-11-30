@@ -63,6 +63,17 @@ async function getText(path) {
   return { response, body };
 }
 
+async function getTextEventually(path, attempts = 8) {
+  let lastError;
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    try { return await getText(path); }
+    catch (error) {
+      lastError = error;
+      if (attempt + 1 < attempts) await new Promise(resolve => setTimeout(resolve, 750));
+    }
+  }
+  throw lastError || new Error('Could not retrieve the asset after retries.');
+}
 async function options(path) {
   const response = await fetch(new URL(path, origin), {
     method: 'OPTIONS',
@@ -86,7 +97,8 @@ const jsAsset = appHtml.match(/<script[^>]+src=["']([^"']+)["']/i)?.[1];
 assert.ok(jsAsset && jsAsset.split('?')[0].endsWith('.js'), 'Root HTML must reference a built JavaScript asset');
 const jsAssetUrl = new URL(jsAsset, origin);
 jsAssetUrl.searchParams.set('__aurora_asset_probe', String(Date.now()));
-const { response: jsResponse, body: jsBody } = await getText(jsAssetUrl.toString());
+// Retry briefly while the new hashed static asset propagates to Cloudflare edges.
+const { response: jsResponse, body: jsBody } = await getTextEventually(jsAssetUrl.toString());
 const jsContentType = jsResponse.headers.get('content-type') || '';
 assert.match(jsContentType, /javascript|ecmascript/i,
   `Built app JavaScript ${jsAssetUrl.pathname} must be served as JavaScript; received HTTP ${jsResponse.status}, content-type "${jsContentType}", body prefix: ${jsBody.slice(0, 120)}`);
