@@ -183,7 +183,6 @@ export async function handleChat(request:Request,env:ChatEnv):Promise<Response>{
  }
  const wantsRichArtifact=/\b(create|build|make|generate|design|develop|implement|modify|edit|update|produce)\b[\s\S]{0,220}\b(app|application|website|web app|project|dashboard|document|report|spreadsheet|workbook|presentation|slides|chart|artifact|codebase)\b|<aurora-artifact>/i.test(text(latest?.content,6000))||/Return a complete project artifact|complete, polished document artifact|editable spreadsheet artifact|presentation artifact|real project artifact|<aurora-artifact>/i.test(text(body.toolContext,9000));
  const responseTokenLimit=wantsRichArtifact?12288:hasMedia?8192:1200;
- const responseTokenLimit=wantsRichArtifact?12288:hasMedia?8192:1200;
  const failures:any[]=[];
  const attemptedProviders:string[]=[];
  for(const provider of route.providerOrder){
