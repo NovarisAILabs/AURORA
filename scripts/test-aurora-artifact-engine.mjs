@@ -11,7 +11,7 @@ import {
 assert.equal(inferArtifactRequest("Build me a website for a school").kind, "web_app");
 assert.equal(inferArtifactRequest("Create a report about water pollution").kind, "document");
 assert.equal(inferArtifactRequest("Make an Excel spreadsheet for expenses").kind, "spreadsheet");
-assert.equal(inferArtifactRequest("Create a PowerPoint presentation about cells").kind, "presentation");
+assert.equal(inferArtifactRequest("Create a PowerPoint presentation about cells").kind, "presentation");\nassert.equal(inferArtifactRequest("Create a bar chart of monthly sales").kind, "chart");
 assert.equal(inferArtifactRequest("Write a Python script to sort names").kind, "code");
 const readiness = inspectArtifactHosting({ integrationCatalog: () => [{ id:"cloudflare", status:"adapter_needed" }, { id:"github", status:"adapter_needed" }] });
 assert.equal(readiness.canPublish, false);
