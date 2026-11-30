@@ -137,8 +137,24 @@ function csvHtml(source) {
   if (!rows.length) return "<p>No spreadsheet rows.</p>";
   return "<table><thead><tr>" + rows[0].map(cell => "<th>" + escapeHtml(cell) + "</th>").join("") + "</tr></thead><tbody>" + rows.slice(1).map(row => "<tr>" + rows[0].map((_, i) => "<td>" + escapeHtml(row[i] || "") + "</td>").join("") + "</tr>").join("") + "</tbody></table>";
 }
+function projectPreviewStatus(files) {
+  const htmlFile = files.find(file => /(^|\\/)index\\.html?$/i.test(file.path)) || files.find(file => /\\.html?$/i.test(file.path));
+  const packageFile = files.find(file => /(^|\\/)package\\.json$/i.test(file.path));
+  let manifest = {};
+  try { manifest = packageFile ? JSON.parse(packageFile.content) : {}; } catch {}
+  const dependencies = { ...(manifest.dependencies || {}), ...(manifest.devDependencies || {}) };
+  const framework = Object.keys(dependencies).find(name => /^(react|react-dom|vue|@angular\\/core|svelte|next|nuxt|vite|astro)$/i.test(name));
+  const moduleEntry = htmlFile && /<script\\b[^>]*type\\s*=\\s*["']module["']/i.test(htmlFile.content);
+  if (framework || moduleEntry) return { ready:false, reason:"This project uses " + (framework || "JavaScript modules") + ". Its source files are imported safely, but this Canvas needs a built static version with an index.html and bundled assets to run it. The original upload is preserved." };
+  if (!htmlFile) return { ready:false, reason:"The project files are imported. A live browser preview needs an index.html entry point; this upload currently contains source files only. You can still inspect and edit the code here." };
+  return { ready:true, reason:"Preview generated from the uploaded HTML, CSS and JavaScript files." };
+}
 function previewHtml(artifact, files) {
-  const htmlFile = files.find(file => /(^|\/)index\.html?$/i.test(file.path)) || files.find(file => /\.html?$/i.test(file.path));
+  const status = projectPreviewStatus(files);
+  if (!status.ready && artifact?.source === "uploaded_project") {
+    return "<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{margin:0;background:#0b1220;color:#e8f1ff;font:15px/1.6 system-ui,sans-serif;display:grid;min-height:100vh;place-items:center;padding:24px;box-sizing:border-box}.panel{max-width:560px;padding:28px;border:1px solid #31445f;border-radius:18px;background:#111e31}h2{margin:0 0 12px;font-size:20px}p{color:#b6c7dc;margin:0}</style></head><body><main class='panel'><h2>Project imported successfully</h2><p>" + escapeHtml(status.reason) + "</p></main></body></html>";
+  }
+  const htmlFile = files.find(file => /(^|\\/)index\\.html?$/i.test(file.path)) || files.find(file => /\\.html?$/i.test(file.path));
   let html;
   if (htmlFile) {
     html = htmlFile.content;
@@ -403,7 +419,7 @@ export default function AuroraArtifactWorkspace({ artifact, onChange, onImportPr
         </div>
       </div>
       <div className="aurora-artifact-body">
-        {view === "preview" && <div className="aurora-artifact-preview"><div className="aurora-artifact-preview-label"><span>LIVE CANVAS PREVIEW</span><span>Sandboxed · Network blocked</span></div><iframe title={(artifact.title || "Artifact") + " preview"} sandbox="allow-scripts" srcDoc={preview}/></div>}
+        {view === "preview" && <div className="aurora-artifact-preview"><div className="aurora-artifact-preview-label"><span>LIVE CANVAS PREVIEW</span><span>{artifact.source === "uploaded_project" ? (projectPreviewStatus(files).ready ? "Imported project · Sandboxed" : "Source inspection · Build required") : "Sandboxed · Network blocked"}</span></div><iframe title={(artifact.title || "Artifact") + " preview"} sandbox="allow-scripts" srcDoc={preview}/></div>}
         {(view === "code" || view === "split") && <div className={"aurora-artifact-editor" + (view === "split" ? " aurora-artifact-split-editor" : "")}>{view === "split" && <div className="aurora-artifact-split-preview"><div className="aurora-artifact-preview-label"><span>LIVE CANVAS PREVIEW</span><span>Sandboxed</span></div><iframe title={(artifact.title || "Artifact") + " live preview"} sandbox="allow-scripts" srcDoc={preview}/></div>}<div className="aurora-artifact-filebar"><span>{selected?.path || "No file selected"}</span><button type="button" onClick={() => selected && download(selected.content, selected.path.split("/").pop())}><Download size={13}/> Download</button></div><textarea spellCheck="false" aria-label={"Edit " + (selected?.path || "artifact file")} value={selected?.content || ""} onFocus={() => { if (!editSnapshotRef.current) editSnapshotRef.current = files.map(file => ({ ...file })); }} onBlur={saveEditRevision} onChange={event => updateSelected(event.target.value)}/><div className="aurora-artifact-editor-foot"><span>Edits are saved to this chat artifact as you type.</span><Save size={13}/></div></div>}
         {view === "files" && <div className="aurora-artifact-files">{files.map(file => <button type="button" key={file.path} className={selectedPath === file.path ? "selected" : ""} onClick={() => { setSelectedPath(file.path); setView("code"); }}><FileCode2 size={15}/><span>{file.path}</span><small>{file.content.length.toLocaleString()} chars</small></button>)}</div>}
         {view === "history" && <div className="aurora-artifact-history">{(artifact.revisions || []).length ? [...artifact.revisions].reverse().map((revision, index) => <div className="aurora-artifact-history-row" key={revision.id || index}><div><strong>Revision {artifact.revisions.length - index}</strong><small>{new Date(revision.createdAt).toLocaleString()} · {revision.files?.length || 0} files</small></div><button type="button" onClick={() => restoreRevision(revision)}>Restore</button></div>) : <p>No saved revisions yet. AURORA records a version when you finish editing or request an AI change.</p>}</div>}
