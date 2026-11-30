@@ -122,8 +122,6 @@ function artifactFileContext(files, maxChars = 56000) {
   }
   return chunks.join("\n\n");
 }
-  return chunks.join("\n\n");
-}
 
 function inspectArtifactHosting(runtime) {
   let integrations = [];
