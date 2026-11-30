@@ -380,12 +380,12 @@ export default function AuroraArtifactWorkspace({ artifact, onChange, onImportPr
       <div className="aurora-artifact-head">
         <div className="aurora-artifact-title"><span className="aurora-artifact-mark"><FileCode2 size={17}/></span><span><strong>{artifact.title || "AURORA artifact"}</strong><small>{files.length} file{files.length === 1 ? "" : "s"} · {artifact.source === "uploaded_project" ? "Imported project" : "Generated in chat"}</small></span></div>
         <div className="aurora-artifact-head-actions">
-          <button type="button" className="aurora-artifact-canvas-toggle" onClick={() => setExpanded(value => !value)} title={expanded ? "Close Canvas workspace" : "Open Canvas workspace"} aria-label={expanded ? "Close Canvas workspace" : "Open Canvas workspace"}>{expanded ? <Minimize2 size={16}/> : <Maximize2 size={16}/>}<span>{expanded ? "Close Canvas" : "Open Canvas"}</span></button>
+          <button type="button" className="aurora-artifact-canvas-toggle" onClick={() => setExpanded(value => !value)} title={expanded ? "Collapse Canvas in chat" : "Expand Canvas in chat"} aria-label={expanded ? "Collapse Canvas in chat" : "Expand Canvas in chat"}>{expanded ? <Minimize2 size={16}/> : <Maximize2 size={16}/>}<span>{expanded ? "Collapse" : "Expand Canvas"}</span></button>
           <button type="button" onClick={exportProject} title="Export complete project ZIP" aria-label="Export project"><FileArchive size={16}/></button>
           <button type="button" onClick={() => fileRef.current?.click()} title="Import another project" aria-label="Import project"><Upload size={16}/></button>
         </div>
       </div>
-      <div className="aurora-artifact-toolbar"><span className="aurora-artifact-toolbar-context">WORKSPACE</span>
+      <div className="aurora-artifact-toolbar"><span className="aurora-artifact-toolbar-context">CANVAS</span>
         <div className="aurora-artifact-tabs">
           <button type="button" className={view === "preview" ? "active" : ""} onClick={() => setView("preview")}><Eye size={14}/> Preview</button>
           <button type="button" className={view === "code" ? "active" : ""} onClick={() => setView("code")}><Code2 size={14}/> Code</button>
