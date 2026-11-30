@@ -100,7 +100,7 @@ cssAssetUrl.searchParams.set('__aurora_asset_probe', String(Date.now()));
 const { response: cssResponse, body: cssBody } = await getTextEventually(cssAssetUrl.toString());
 const cssContentType = cssResponse.headers.get('content-type') || '';
 assert.match(cssContentType, /text\/css/i,
-  \`Built app stylesheet \${cssAssetUrl.pathname} must be served as CSS; received HTTP \${cssResponse.status}, content-type "\${cssContentType}", body prefix: \${cssBody.slice(0, 120)}\`);
+  'Built app stylesheet ' + cssAssetUrl.pathname + ' must be served as CSS; received HTTP ' + cssResponse.status + ', content-type "' + cssContentType + '", body prefix: ' + cssBody.slice(0, 120));
 assert.ok(cssBody.includes('.aurora-artifact-card'), 'Built CSS must contain the AURORA Canvas styles');
 const jsAsset = appHtml.match(/<script[^>]+src=["']([^"']+)["']/i)?.[1];
 assert.ok(jsAsset && jsAsset.split('?')[0].endsWith('.js'), 'Root HTML must reference a built JavaScript asset');
