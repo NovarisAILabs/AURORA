@@ -152,7 +152,7 @@ function previewHtml(artifact, files) {
     html = html.replace(/<\/body>/i, scripts + "</body>");
   } else {
     const file = files.find(item => /\.csv$/i.test(item.path)) || files.find(item => /\.(md|txt)$/i.test(item.path)) || files[0];
-    const body = file.path.endsWith(".csv") ? csvHtml(file.content) : markdownHtml(file.content);
+    const body = file.path.endsWith(".csv") ? (artifact.kind === "chart" ? chartSvg(file.content, artifact.title) : csvHtml(file.content)) : markdownHtml(file.content);
     html = "<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>" + escapeHtml(artifact.title) + "</title><style>body{font:16px/1.65 system-ui,sans-serif;color:#172033;max-width:900px;margin:40px auto;padding:0 24px}h1,h2,h3{line-height:1.25}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccd4e0;padding:8px;text-align:left}th{background:#eef2f8}blockquote{border-left:3px solid #789;padding-left:14px;color:#566}</style></head><body>" + body + "</body></html>";
   }
   const csp = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'\">";
@@ -187,6 +187,113 @@ function createDocxBlob(title, markdown) {
     { path:"word/document.xml", content:documentXml },
     { path:"word/styles.xml", content:stylesXml },
     { path:"word/_rels/document.xml.rels", content:"<?xml version=\"1.0\" encoding=\"UTF-8\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>" }
+  ]);
+}
+
+
+function parseCsvRows(source) {
+  const rows = [];
+  let row = [], cell = "", quoted = false;
+  const input = String(source || "").replace(/^\uFEFF/, "");
+  for (let i = 0; i < input.length; i++) {
+    const char = input[i];
+    if (char === '"') {
+      if (quoted && input[i + 1] === '"') { cell += '"'; i++; }
+      else quoted = !quoted;
+    } else if (char === "," && !quoted) { row.push(cell); cell = ""; }
+    else if ((char === "\n" || char === "\r") && !quoted) {
+      if (char === "\r" && input[i + 1] === "\n") i++;
+      row.push(cell); cell = "";
+      if (row.some(value => value.trim())) rows.push(row);
+      row = [];
+    } else cell += char;
+  }
+  row.push(cell);
+  if (row.some(value => value.trim())) rows.push(row);
+  return rows;
+}
+function chartSvg(source, title = "Chart") {
+  const rows = parseCsvRows(source);
+  const points = rows.slice(1).map(row => ({ label: String(row[0] || "").slice(0, 24), value: Number(String(row[1] || "").replace(/,/g, "")) })).filter(item => Number.isFinite(item.value));
+  if (!points.length) return "<p>To preview a chart, add a CSV file with a label column and a numeric value column.</p>";
+  const width = 900, height = 440, left = 76, right = 28, top = 62, bottom = 82;
+  const max = Math.max(1, ...points.map(item => item.value));
+  const min = Math.min(0, ...points.map(item => item.value));
+  const range = Math.max(1, max - min);
+  const plotHeight = height - top - bottom;
+  const slot = (width - left - right) / points.length;
+  const barWidth = Math.max(8, Math.min(56, slot * .62));
+  const bars = points.map((item, index) => {
+    const barHeight = Math.max(2, ((item.value - min) / range) * plotHeight);
+    const x = left + index * slot + (slot - barWidth) / 2;
+    const y = top + plotHeight - barHeight;
+    return "<rect x='" + x.toFixed(1) + "' y='" + y.toFixed(1) + "' width='" + barWidth.toFixed(1) + "' height='" + barHeight.toFixed(1) + "' rx='7' fill='#60a5fa'/><text x='" + (x + barWidth / 2).toFixed(1) + "' y='" + (y - 9).toFixed(1) + "' text-anchor='middle' font-size='12' fill='#dbeafe'>" + item.value + "</text><text x='" + (left + index * slot + slot / 2).toFixed(1) + "' y='" + (height - 38) + "' text-anchor='middle' font-size='11' fill='#64748b'>" + escapeHtml(item.label) + "</text>";
+  }).join("");
+  const grid = Array.from({length:5}, (_, i) => {
+    const y = top + (plotHeight * i / 4);
+    const value = max - (range * i / 4);
+    return "<line x1='" + left + "' y1='" + y.toFixed(1) + "' x2='" + (width-right) + "' y2='" + y.toFixed(1) + "' stroke='#dbe4ef' stroke-dasharray='4 5'/><text x='" + (left-12) + "' y='" + (y+4).toFixed(1) + "' text-anchor='end' font-size='11' fill='#64748b'>" + value.toFixed(1) + "</text>";
+  }).join("");
+  return "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 " + width + " " + height + "' role='img' aria-label='" + escapeHtml(title) + "'><rect width='100%' height='100%' rx='16' fill='#fff'/><text x='" + left + "' y='34' font-size='20' font-weight='700' fill='#172033'>" + escapeHtml(title) + "</text>" + grid + bars + "</svg>";
+}
+function xlsxColumn(index) {
+  let value = index + 1, name = "";
+  while (value) { const remainder = (value - 1) % 26; name = String.fromCharCode(65 + remainder) + name; value = Math.floor((value - 1) / 26); }
+  return name;
+}
+function createXlsxBlob(title, csv) {
+  const rows = parseCsvRows(csv);
+  if (!rows.length) throw new Error("Add some CSV rows before exporting a spreadsheet.");
+  const sheetRows = rows.slice(0, 5000).map((row, rowIndex) => "<row r='" + (rowIndex + 1) + "'>" + row.slice(0, 80).map((value, colIndex) => {
+    const ref = xlsxColumn(colIndex) + (rowIndex + 1);
+    const numeric = rowIndex > 0 && String(value).trim() !== "" && Number.isFinite(Number(String(value).replace(/,/g, "")));
+    return numeric ? "<c r='" + ref + "'><v>" + Number(String(value).replace(/,/g, "")) + "</v></c>" : "<c r='" + ref + "' t='inlineStr'><is><t xml:space='preserve'>" + xmlEscape(value) + "</t></is></c>";
+  }).join("") + "</row>").join("");
+  const safeTitle = xmlEscape(String(title || "AURORA Spreadsheet").slice(0, 31));
+  return makeZip([
+    {path:"[Content_Types].xml",content:"<?xml version='1.0' encoding='UTF-8'?><Types xmlns='http://schemas.openxmlformats.org/package/2006/content-types'><Default Extension='rels' ContentType='application/vnd.openxmlformats-package.relationships+xml'/><Default Extension='xml' ContentType='application/xml'/><Override PartName='/xl/workbook.xml' ContentType='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml'/><Override PartName='/xl/worksheets/sheet1.xml' ContentType='application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml'/><Override PartName='/xl/styles.xml' ContentType='application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml'/></Types>"},
+    {path:"_rels/.rels",content:"<?xml version='1.0' encoding='UTF-8'?><Relationships xmlns='http://schemas.openxmlformats.org/package/2006/relationships'><Relationship Id='rId1' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument' Target='xl/workbook.xml'/></Relationships>"},
+    {path:"xl/workbook.xml",content:"<?xml version='1.0' encoding='UTF-8'?><workbook xmlns='http://schemas.openxmlformats.org/spreadsheetml/2006/main' xmlns:r='http://schemas.openxmlformats.org/officeDocument/2006/relationships'><sheets><sheet name='" + safeTitle + "' sheetId='1' r:id='rId1'/></sheets></workbook>"},
+    {path:"xl/_rels/workbook.xml.rels",content:"<?xml version='1.0' encoding='UTF-8'?><Relationships xmlns='http://schemas.openxmlformats.org/package/2006/relationships'><Relationship Id='rId1' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet' Target='worksheets/sheet1.xml'/><Relationship Id='rId2' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles' Target='styles.xml'/></Relationships>"},
+    {path:"xl/worksheets/sheet1.xml",content:"<?xml version='1.0' encoding='UTF-8'?><worksheet xmlns='http://schemas.openxmlformats.org/spreadsheetml/2006/main'><sheetData>" + sheetRows + "</sheetData><autoFilter ref='A1:" + xlsxColumn(Math.max(0,(rows[0]||[]).length-1)) + Math.max(1,Math.min(5000,rows.length)) + "'/></worksheet>"},
+    {path:"xl/styles.xml",content:"<?xml version='1.0' encoding='UTF-8'?><styleSheet xmlns='http://schemas.openxmlformats.org/spreadsheetml/2006/main'><fonts count='1'><font><sz val='11'/><name val='Aptos'/></font></fonts><fills count='2'><fill><patternFill patternType='none'/></fill><fill><patternFill patternType='gray125'/></fill></fills><borders count='1'><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count='1'><xf numFmtId='0' fontId='0' fillId='0' borderId='0'/></cellStyleXfs><cellXfs count='1'><xf numFmtId='0' fontId='0' fillId='0' borderId='0' xfId='0'/></cellXfs><cellStyles count='1'><cellStyle name='Normal' xfId='0' builtinId='0'/></cellStyles></styleSheet>"}
+  ]);
+}
+function createPptxBlob(title, markdown) {
+  const source = String(markdown || "");
+  const blocks = source.split(/^\s*---+\s*$/m).map(block => block.trim()).filter(Boolean);
+  const slideBlocks = (blocks.length ? blocks : [source]).slice(0, 24);
+  const slides = slideBlocks.map((block, index) => {
+    const lines = block.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    const headingIndex = lines.findIndex(line => /^#{1,2}\s+/.test(line));
+    const heading = (headingIndex >= 0 ? lines.splice(headingIndex, 1)[0].replace(/^#{1,2}\s+/, "") : (index === 0 ? title : "Slide " + (index + 1))).slice(0, 120);
+    const body = lines.map(line => line.replace(/^#{1,6}\s+/, "").replace(/^[-*]\s+/, "• ").replace(/^\d+[.)]\s+/, "• ").replace(/\*\*(.*?)\*\*/g, "$1")).slice(0, 10);
+    const paragraph = (value, size, bold = false) => "<a:p><a:pPr marL='0' indent='0'/><a:r><a:rPr lang='en-US' sz='" + size + "' b='" + (bold ? "1" : "0") + "' dirty='0'><a:solidFill><a:srgbClr val='172033'/></a:solidFill></a:rPr><a:t>" + xmlEscape(value) + "</a:t></a:r><a:endParaRPr lang='en-US' sz='" + size + "'/></a:p>";
+    const shape = (id, name, x, y, cx, cy, textBody) => "<p:sp><p:nvSpPr><p:cNvPr id='" + id + "' name='" + name + "'/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x='" + x + "' y='" + y + "'/><a:ext cx='" + cx + "' cy='" + cy + "'/></a:xfrm><a:prstGeom prst='rect'><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr wrap='square' lIns='0' rIns='0' tIns='0' bIns='0'/><a:lstStyle/>" + textBody + "</p:txBody></p:sp>";
+    const tree = "<p:nvGrpSpPr><p:cNvPr id='1' name=''/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='0' cy='0'/><a:chOff x='0' y='0'/><a:chExt cx='0' cy='0'/></a:xfrm></p:grpSpPr>";
+    const titleShape = shape(2,"Title",700000,500000,10800000,1100000,paragraph(heading,3400,true));
+    const bodyShape = shape(3,"Content",850000,1900000,10500000,4400000,body.map(line => paragraph(line,2100,false)).join("") || paragraph(" ",2100));
+    return {path:"ppt/slides/slide" + (index+1) + ".xml",content:"<?xml version='1.0' encoding='UTF-8' standalone='yes'?><p:sld xmlns:a='http://schemas.openxmlformats.org/drawingml/2006/main' xmlns:r='http://schemas.openxmlformats.org/officeDocument/2006/relationships' xmlns:p='http://schemas.openxmlformats.org/presentationml/2006/main'><p:cSld><p:spTree>" + tree + titleShape + bodyShape + "</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>"};
+  });
+  const slideIds = slides.map((_, index) => "<p:sldId id='" + (256+index) + "' r:id='rId" + (index+2) + "'/>").join("");
+  const slideRels = slides.map((_, index) => "<Relationship Id='rId" + (index+2) + "' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide' Target='slides/slide" + (index+1) + ".xml'/>").join("");
+  const overrides = slides.map((_, index) => "<Override PartName='/ppt/slides/slide" + (index+1) + ".xml' ContentType='application/vnd.openxmlformats-officedocument.presentationml.slide+xml'/>").join("");
+  const theme = "<?xml version='1.0' encoding='UTF-8' standalone='yes'?><a:theme xmlns:a='http://schemas.openxmlformats.org/drawingml/2006/main' name='AURORA'><a:themeElements><a:clrScheme name='AURORA'><a:dk1><a:srgbClr val='172033'/></a:dk1><a:lt1><a:srgbClr val='FFFFFF'/></a:lt1><a:dk2><a:srgbClr val='334155'/></a:dk2><a:lt2><a:srgbClr val='F8FAFC'/></a:lt2><a:accent1><a:srgbClr val='3B82F6'/></a:accent1><a:accent2><a:srgbClr val='06B6D4'/></a:accent2><a:accent3><a:srgbClr val='8B5CF6'/></a:accent3><a:accent4><a:srgbClr val='10B981'/></a:accent4><a:accent5><a:srgbClr val='F59E0B'/></a:accent5><a:accent6><a:srgbClr val='EF4444'/></a:accent6><a:hlink><a:srgbClr val='2563EB'/></a:hlink><a:folHlink><a:srgbClr val='7C3AED'/></a:folHlink></a:clrScheme><a:fontScheme name='AURORA'><a:majorFont><a:latin typeface='Aptos Display'/></a:majorFont><a:minorFont><a:latin typeface='Aptos'/></a:minorFont></a:fontScheme><a:fmtScheme name='AURORA'><a:fillStyleLst><a:solidFill><a:schemeClr val='phClr'/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w='9525'><a:solidFill><a:schemeClr val='phClr'/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val='lt1'/></a:solidFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>";
+  const master = "<?xml version='1.0' encoding='UTF-8' standalone='yes'?><p:sldMaster xmlns:a='http://schemas.openxmlformats.org/drawingml/2006/main' xmlns:r='http://schemas.openxmlformats.org/officeDocument/2006/relationships' xmlns:p='http://schemas.openxmlformats.org/presentationml/2006/main'><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id='1' name=''/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='0' cy='0'/><a:chOff x='0' y='0'/><a:chExt cx='0' cy='0'/></a:xfrm></p:grpSpPr></p:spTree></p:cSld><p:clrMap bg1='lt1' tx1='dk1' bg2='lt2' tx2='dk2' accent1='accent1' accent2='accent2' accent3='accent3' accent4='accent4' accent5='accent5' accent6='accent6' hlink='hlink' folHlink='folHlink'/><p:sldLayoutIdLst><p:sldLayoutId id='1' r:id='rId1'/></p:sldLayoutIdLst><p:txStyles><p:titleStyle/><p:bodyStyle/><p:otherStyle/></p:txStyles></p:sldMaster>";
+  const layout = "<?xml version='1.0' encoding='UTF-8' standalone='yes'?><p:sldLayout xmlns:a='http://schemas.openxmlformats.org/drawingml/2006/main' xmlns:r='http://schemas.openxmlformats.org/officeDocument/2006/relationships' xmlns:p='http://schemas.openxmlformats.org/presentationml/2006/main' type='blank' preserve='1'><p:cSld name='Blank'><p:spTree><p:nvGrpSpPr><p:cNvPr id='1' name=''/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='0' cy='0'/><a:chOff x='0' y='0'/><a:chExt cx='0' cy='0'/></a:xfrm></p:grpSpPr></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>";
+  const types = "<?xml version='1.0' encoding='UTF-8'?><Types xmlns='http://schemas.openxmlformats.org/package/2006/content-types'><Default Extension='rels' ContentType='application/vnd.openxmlformats-package.relationships+xml'/><Default Extension='xml' ContentType='application/xml'/><Override PartName='/ppt/presentation.xml' ContentType='application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml'/><Override PartName='/ppt/slideMasters/slideMaster1.xml' ContentType='application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml'/><Override PartName='/ppt/slideLayouts/slideLayout1.xml' ContentType='application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml'/><Override PartName='/ppt/theme/theme1.xml' ContentType='application/vnd.openxmlformats-officedocument.theme+xml'/>" + overrides + "</Types>";
+  return makeZip([
+    {path:"[Content_Types].xml",content:types},
+    {path:"_rels/.rels",content:"<?xml version='1.0' encoding='UTF-8'?><Relationships xmlns='http://schemas.openxmlformats.org/package/2006/relationships'><Relationship Id='rId1' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument' Target='ppt/presentation.xml'/></Relationships>"},
+    {path:"ppt/presentation.xml",content:"<?xml version='1.0' encoding='UTF-8' standalone='yes'?><p:presentation xmlns:a='http://schemas.openxmlformats.org/drawingml/2006/main' xmlns:r='http://schemas.openxmlformats.org/officeDocument/2006/relationships' xmlns:p='http://schemas.openxmlformats.org/presentationml/2006/main'><p:sldMasterIdLst><p:sldMasterId id='2147483648' r:id='rId1'/></p:sldMasterIdLst><p:sldIdLst>" + slideIds + "</p:sldIdLst><p:sldSz cx='12192000' cy='6858000' type='wide'/><p:notesSz cx='6858000' cy='9144000'/><p:defaultTextStyle/></p:presentation>"},
+    {path:"ppt/_rels/presentation.xml.rels",content:"<?xml version='1.0' encoding='UTF-8'?><Relationships xmlns='http://schemas.openxmlformats.org/package/2006/relationships'><Relationship Id='rId1' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster' Target='slideMasters/slideMaster1.xml'/>" + slideRels + "</Relationships>"},
+    {path:"ppt/slideMasters/slideMaster1.xml",content:master},
+    {path:"ppt/slideMasters/_rels/slideMaster1.xml.rels",content:"<?xml version='1.0' encoding='UTF-8'?><Relationships xmlns='http://schemas.openxmlformats.org/package/2006/relationships'><Relationship Id='rId1' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout' Target='../slideLayouts/slideLayout1.xml'/><Relationship Id='rId2' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme' Target='../theme/theme1.xml'/></Relationships>"},
+    {path:"ppt/slideLayouts/slideLayout1.xml",content:layout},
+    {path:"ppt/slideLayouts/_rels/slideLayout1.xml.rels",content:"<?xml version='1.0' encoding='UTF-8'?><Relationships xmlns='http://schemas.openxmlformats.org/package/2006/relationships'><Relationship Id='rId1' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster' Target='../slideMasters/slideMaster1.xml'/></Relationships>"},
+    {path:"ppt/theme/theme1.xml",content:theme},
+    ...slides,
+    ...slides.map((_,index)=>({path:"ppt/slides/_rels/slide" + (index+1) + ".xml.rels",content:"<?xml version='1.0' encoding='UTF-8'?><Relationships xmlns='http://schemas.openxmlformats.org/package/2006/relationships'><Relationship Id='rId1' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout' Target='../slideLayouts/slideLayout1.xml'/></Relationships>"}))
   ]);
 }
 
@@ -241,6 +348,15 @@ export default function AuroraArtifactWorkspace({ artifact, onChange, onImportPr
     if (!win) { setNotice("Allow pop-ups to open the print/PDF view."); return; }
     win.document.open(); win.document.write(preview); win.document.close(); win.focus(); win.print();
   };
+  const exportSpreadsheet = () => {
+    try { const source = files.find(file => file.path.endsWith(".csv"))?.content || selected?.content || ""; const blob = createXlsxBlob(artifact.title || "AURORA Spreadsheet", source); const url = URL.createObjectURL(blob); const anchor = document.createElement("a"); anchor.href = url; anchor.download = (artifact.title || "spreadsheet").replace(/[^a-z0-9]+/gi, "-") + ".xlsx"; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); } catch (error) { setNotice(error.message || "Spreadsheet export failed."); }
+  };
+  const exportPresentation = () => {
+    try { const source = files.find(file => /\.(md|txt)$/i.test(file.path))?.content || selected?.content || ""; const blob = createPptxBlob(artifact.title || "AURORA Presentation", source); const url = URL.createObjectURL(blob); const anchor = document.createElement("a"); anchor.href = url; anchor.download = (artifact.title || "presentation").replace(/[^a-z0-9]+/gi, "-") + ".pptx"; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); } catch (error) { setNotice(error.message || "Presentation export failed."); }
+  };
+  const exportChart = () => {
+    try { const source = files.find(file => file.path.endsWith(".csv"))?.content || selected?.content || ""; download(chartSvg(source, artifact.title || "Chart"), (artifact.title || "chart").replace(/[^a-z0-9]+/gi, "-") + ".svg", "image/svg+xml;charset=utf-8"); } catch (error) { setNotice(error.message || "Chart export failed."); }
+  };
   const exportWord = () => {
     const source = selected?.content || "";
     const blob = createDocxBlob(artifact.title || "AURORA document", source);
@@ -279,6 +395,9 @@ export default function AuroraArtifactWorkspace({ artifact, onChange, onImportPr
         </div>
         <div className="aurora-artifact-actions">
           {artifact.kind === "document" && <button type="button" onClick={exportWord}>DOCX</button>}
+          {artifact.kind === "spreadsheet" && <button type="button" onClick={exportSpreadsheet}>XLSX</button>}
+          {artifact.kind === "presentation" && <button type="button" onClick={exportPresentation}>PPTX</button>}
+          {artifact.kind === "chart" && <button type="button" onClick={exportChart}>SVG</button>}
           {["document","presentation"].includes(artifact.kind) && <button type="button" onClick={printDocument}><Printer size={13}/> PDF</button>}
           <button type="button" onClick={exportCurrent}><Download size={13}/> Export file</button>
         </div>

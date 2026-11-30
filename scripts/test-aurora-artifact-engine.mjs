@@ -12,6 +12,7 @@ assert.equal(inferArtifactRequest("Build me a website for a school").kind, "web_
 assert.equal(inferArtifactRequest("Create a report about water pollution").kind, "document");
 assert.equal(inferArtifactRequest("Make an Excel spreadsheet for expenses").kind, "spreadsheet");
 assert.equal(inferArtifactRequest("Create a PowerPoint presentation about cells").kind, "presentation");
+assert.equal(inferArtifactRequest("Create a bar chart of monthly sales").kind, "chart");
 assert.equal(inferArtifactRequest("Write a Python script to sort names").kind, "code");
 const readiness = inspectArtifactHosting({ integrationCatalog: () => [{ id:"cloudflare", status:"adapter_needed" }, { id:"github", status:"adapter_needed" }] });
 assert.equal(readiness.canPublish, false);
@@ -29,7 +30,9 @@ const generated = buildArtifactFromReply(
 assert.equal(generated.title, "School Portal");
 assert.equal(generated.files.length, 2);
 assert.equal(generated.previewable, true);
+assert.match(artifactFileContext(generated.files), /PROJECT FILE INDEX/);
 assert.match(artifactFileContext(generated.files), /FILE: index\.html/);
+assert.match(artifactFileContext([{path:"src/main.jsx",content:"main"},{path:"package.json",content:"manifest"},{path:"z-last.txt",content:"last"}], 2000), /FILE: package\.json/);
 
 const base = { kind:"code_project", title:"Imported", files:[{path:"index.html",content:"old"},{path:"app.js",content:"old"}] };
 const revised = buildArtifactFromReply(

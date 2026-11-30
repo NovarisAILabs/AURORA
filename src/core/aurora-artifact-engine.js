@@ -20,9 +20,11 @@ function inferArtifactRequest(prompt) {
   const app = /\b(create|build|make|develop|generate|design)\b.{0,100}\b(app|application|website|web app|dashboard|portal|site|landing page|tool)\b/i.test(text) || /\b(build|create) me\b.{0,50}\b(app|website|dashboard)\b/i.test(text);
   const code = /\b(write|generate|create|build|fix|debug|modify|edit|refactor)\b.{0,90}\b(code|script|component|function|program|project|repository|repo)\b/i.test(text);
   const document = /\b(write|create|draft|generate|prepare|make|format|edit|revise)\b.{0,90}\b(document|report|letter|essay|proposal|memo|cv|resume|minutes|notes|assignment|article|pdf|docx)\b/i.test(text);
+  const chart = /\b(create|make|generate|build|plot|draw)\b.{0,80}\b(chart|graph|visuali[sz]ation|bar chart|line chart|pie chart)\b/i.test(text);
   const spreadsheet = /\b(create|make|generate|build)\b.{0,80}\b(spreadsheet|workbook|excel|csv|table of data)\b/i.test(text);
   const presentation = /\b(create|make|generate|build)\b.{0,80}\b(presentation|slides|powerpoint|deck)\b/i.test(text);
   if (app) return { kind:"web_app", title:"App project", mode:"preview", instruction:"Create a real project artifact, not only an explanation. Return a single <aurora-artifact> JSON block with {kind,title,files:[{path,content}]}. Include a complete runnable index.html for a browser preview when building a web app. Keep code in separate files where practical. Do not claim hosting or deployment is available unless the connected integration confirms it. Do not include external network dependencies in preview code." };
+  if (chart) return { kind:"chart", title:"Chart", mode:"preview", instruction:"Create a chart artifact using a CSV data file with a header row and at least one numeric series. Return an <aurora-artifact> JSON block with {kind,title,files:[{path,content}]}; use kind chart and include chart-data.csv. Do not invent data; use the figures supplied by the user or clearly labelled illustrative data when requested." };
   if (spreadsheet) return { kind:"spreadsheet", title:"Spreadsheet", mode:"preview", instruction:"Return a useful editable spreadsheet artifact in an <aurora-artifact> JSON block with {kind,title,files:[{path,content}]}; use CSV as the portable data source and include clear column headers." };
   if (presentation) return { kind:"presentation", title:"Presentation", mode:"preview", instruction:"Return a presentation artifact in an <aurora-artifact> JSON block with {kind,title,files:[{path,content}]}; provide slide-by-slide content in Markdown and a self-contained HTML slide preview if possible." };
   if (document) return { kind:"document", title:"Document", mode:"preview", instruction:"Return a complete, polished document artifact in an <aurora-artifact> JSON block with {kind,title,files:[{path,content}]}. Use Markdown as the editable source and preserve headings, lists and tables." };
@@ -94,19 +96,31 @@ function buildArtifactFromReply(prompt, reply, baseArtifact = null) {
     title,
     files: safeFiles,
     revisions,
-    previewable: Boolean(htmlFile || ["document","presentation","spreadsheet"].includes(kind)),
+    previewable: Boolean(htmlFile || ["document","presentation","spreadsheet","chart"].includes(kind)),
     createdAt,
     source: baseArtifact ? baseArtifact.source || "uploaded_project" : "generated"
   };
 }
 function artifactFileContext(files, maxChars = 56000) {
-  let remaining = maxChars;
-  const chunks = [];
-  for (const file of normaliseFiles(files)) {
+  const normalised = normaliseFiles(files);
+  const index = normalised.map(file => file.path).join("\n");
+  const manifest = "PROJECT FILE INDEX (" + normalised.length + " supported text files):\n" + index + "\n\n";
+  let remaining = Math.max(0, maxChars - manifest.length);
+  const priority = path => {
+    const value = path.toLowerCase();
+    if (/^(readme\.md|package\.json|index\.html|vite\.config\.[^/]+|tsconfig\.json|pyproject\.toml|requirements\.txt|cargo\.toml|pom\.xml|build\.gradle)$/.test(value)) return 0;
+    if (/(^|\/)(src\/)?(main|app|index|server|routes|router)\.[cm]?[jt]sx?$/.test(value)) return 1;
+    if (/\.(md|json|ya?ml|toml)$/.test(value)) return 2;
+    return 3;
+  };
+  const ordered = [...normalised].sort((a,b) => priority(a.path) - priority(b.path));
+  const chunks = [manifest];
+  for (const file of ordered) {
     if (remaining <= 0) break;
     const content = file.content.slice(0, remaining);
-    chunks.push("FILE: " + file.path + "\n```" + (file.language || "") + "\n" + content + "\n```");
-    remaining -= content.length;
+    const clipped = content.length < file.content.length ? "\n[File content truncated for this request]" : "";
+    chunks.push("FILE: " + file.path + "\n\x60\x60\x60" + (file.language || "") + "\n" + content + clipped + "\n\x60\x60\x60");
+    remaining -= content.length + clipped.length;
   }
   return chunks.join("\n\n");
 }
