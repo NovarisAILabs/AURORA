@@ -16,19 +16,23 @@ function safeArtifactPath(value) {
 }
 function extensionOf(path) { return String(path || "").split(".").pop().toLowerCase(); }
 function inferArtifactRequest(prompt) {
-  const text = String(prompt || "");
-  const app = /\b(create|build|make|develop|generate|design)\b.{0,100}\b(app|application|website|web app|dashboard|portal|site|landing page|tool)\b/i.test(text) || /\b(build|create) me\b.{0,50}\b(app|website|dashboard)\b/i.test(text);
-  const code = /\b(write|generate|create|build|fix|debug|modify|edit|refactor)\b.{0,90}\b(code|script|component|function|program|project|repository|repo)\b/i.test(text);
-  const document = /\b(write|create|draft|generate|prepare|make|format|edit|revise)\b.{0,90}\b(document|report|letter|essay|proposal|memo|cv|resume|minutes|notes|assignment|article|pdf|docx)\b/i.test(text);
-  const chart = /\b(create|make|generate|build|plot|draw)\b.{0,80}\b(chart|graph|visuali[sz]ation|bar chart|line chart|pie chart)\b/i.test(text);
-  const spreadsheet = /\b(create|make|generate|build)\b.{0,80}\b(spreadsheet|workbook|excel|csv|table of data)\b/i.test(text);
-  const presentation = /\b(create|make|generate|build)\b.{0,80}\b(presentation|slides|powerpoint|deck)\b/i.test(text);
-  if (app) return { kind:"web_app", title:"App project", mode:"preview", instruction:"Create a real project artifact, not only an explanation. Return a single <aurora-artifact> JSON block with {kind,title,files:[{path,content}]}. Include a complete runnable index.html for a browser preview when building a web app. Keep code in separate files where practical. Do not claim hosting or deployment is available unless the connected integration confirms it. Do not include external network dependencies in preview code." };
-  if (chart) return { kind:"chart", title:"Chart", mode:"preview", instruction:"Create a chart artifact using a CSV data file with a header row and at least one numeric series. Return an <aurora-artifact> JSON block with {kind,title,files:[{path,content}]}; use kind chart and include chart-data.csv. Do not invent data; use the figures supplied by the user or clearly labelled illustrative data when requested." };
-  if (spreadsheet) return { kind:"spreadsheet", title:"Spreadsheet", mode:"preview", instruction:"Return a useful editable spreadsheet artifact in an <aurora-artifact> JSON block with {kind,title,files:[{path,content}]}; use CSV as the portable data source and include clear column headers." };
-  if (presentation) return { kind:"presentation", title:"Presentation", mode:"preview", instruction:"Return a presentation artifact in an <aurora-artifact> JSON block with {kind,title,files:[{path,content}]}; provide slide-by-slide content in Markdown and a self-contained HTML slide preview if possible." };
-  if (document) return { kind:"document", title:"Document", mode:"preview", instruction:"Return a complete, polished document artifact in an <aurora-artifact> JSON block with {kind,title,files:[{path,content}]}. Use Markdown as the editable source and preserve headings, lists and tables." };
-  if (code) return { kind:"code", title:"Code", mode:"code", instruction:"Return code as an <aurora-artifact> JSON block with {kind,title,files:[{path,content}]}. Include complete files and their project-relative paths, not isolated snippets when a complete file is requested." };
+  const text = String(prompt || "").trim();
+  if (!text) return null;
+  const createVerb = "(?:create|build|make|develop|generate|design|prototype|produce|prepare|draft|turn)";
+  const app = new RegExp("\\b" + createVerb + "\\b.{0,120}\\b(?:app|application|website|web\\s+app|dashboard|portal|site|landing\\s+page|platform|online\\s+store|admin\\s+panel)\\b", "i").test(text) ||
+    /\b(?:build|create|make|design)\s+(?:me\s+)?(?:an?\s+)?(?:app|website|dashboard|portal|platform)\b/i.test(text);
+  const code = /\b(?:write|generate|create|build|fix|debug|modify|edit|refactor|implement)\b.{0,100}\b(?:code|script|component|function|program|project|repository|repo|api|backend|frontend)\b/i.test(text);
+  const document = /\b(?:write|create|draft|generate|prepare|make|format|edit|revise|turn)\b.{0,100}\b(?:document|report|letter|essay|proposal|memo|cv|resume|minutes|notes|study\s+guide|assignment|article|pdf|docx|worksheet|lesson\s+plan)\b/i.test(text) ||
+    /\b(?:make|prepare|write|organise|organize)\s+(?:me\s+)?(?:some\s+)?(?:detailed\s+)?(?:study\s+)?notes\b/i.test(text);
+  const chart = /\b(?:create|make|generate|build|plot|draw|visuali[sz]e|analyse|analyze)\b.{0,100}\b(?:chart|graph|visuali[sz]ation|bar\s+chart|line\s+chart|pie\s+chart|data\s+visual)\b/i.test(text);
+  const spreadsheet = /\b(?:create|make|generate|build|prepare|organise|organize)\b.{0,100}\b(?:spreadsheet|workbook|excel|csv|table\s+of\s+data|budget\s+tracker|tracker)\b/i.test(text);
+  const presentation = /\b(?:create|make|generate|build|prepare|design)\b.{0,100}\b(?:presentation|slides|powerpoint|deck)\b/i.test(text);
+  if (app) return { kind:"web_app", title:"App project", mode:"preview", instruction:"Create a complete, polished, interactive web application—not a wireframe, tutorial, generic starter, or minimal demo. Return one <aurora-artifact> JSON block with {kind,title,files:[{path,content}]}. Include a complete runnable index.html and separate CSS/JS files where useful. Design a cohesive, premium, responsive interface with strong visual hierarchy, deliberate spacing, typography, colour, useful navigation, realistic empty/loading/error/success states, and working interactions for the requested features. Implement the actual requested user flows end-to-end in the local preview. Use thoughtful sample data only when real data or a backend is unavailable, label simulated/sample data clearly, and never imply a real integration, payment, account, trade, or backend action occurred. Avoid external network dependencies; preview runs in a sandbox. Include enough real UI and behaviour to feel like a finished first release, not a blank shell. Do not claim hosting or deployment unless a connected integration confirms it." };
+  if (chart) return { kind:"chart", title:"Chart", mode:"preview", instruction:"Create a clear, polished chart artifact in an <aurora-artifact> JSON block with {kind,title,files:[{path,content}]}; use kind chart and include chart-data.csv. Include a useful title, labelled axes, readable values and a concise interpretation. Do not invent data; use supplied figures or clearly label illustrative data." };
+  if (spreadsheet) return { kind:"spreadsheet", title:"Spreadsheet", mode:"preview", instruction:"Create a useful, well-structured editable spreadsheet artifact in an <aurora-artifact> JSON block with {kind,title,files:[{path,content}]}; use CSV as the portable data source and include clear headers, sensible sample rows only when labelled, and formulas/instructions where appropriate." };
+  if (presentation) return { kind:"presentation", title:"Presentation", mode:"preview", instruction:"Create a complete, polished presentation artifact in an <aurora-artifact> JSON block with {kind,title,files:[{path,content}]}; include slide-by-slide content and a self-contained HTML slide preview with clear visual hierarchy, concise text and speaker notes where useful." };
+  if (document) return { kind:"document", title:"Document", mode:"preview", instruction:"Create a complete, polished document artifact in an <aurora-artifact> JSON block with {kind,title,files:[{path,content}]}. Use Markdown as the editable source and preserve meaningful headings, lists, tables, examples and references where appropriate. Make the document itself the deliverable, not merely an explanation of how to write it." };
+  if (code) return { kind:"code", title:"Code", mode:"code", instruction:"Return complete, coherent code files in an <aurora-artifact> JSON block with {kind,title,files:[{path,content}]}. Include project-relative paths, imports, required configuration and error handling. Do not return disconnected snippets when a complete file or project is requested." };
   return null;
 }
 function parseTaggedArtifact(reply) {
@@ -69,8 +73,8 @@ function normaliseFiles(files) {
 }
 function buildArtifactFromReply(prompt, reply, baseArtifact = null) {
   const request = inferArtifactRequest(prompt);
-  if (!request && !baseArtifact) return null;
   const parsed = parseTaggedArtifact(reply);
+  if (!request && !baseArtifact && !parsed) return null;
   let files = [];
   let kind = parsed?.kind || request?.kind || baseArtifact?.kind || "code";
   let title = cleanText(parsed?.title || request?.title || baseArtifact?.title || "AURORA artifact", 100);

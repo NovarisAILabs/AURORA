@@ -9,6 +9,11 @@ import {
 } from "../src/core/aurora-artifact-engine.js";
 
 assert.equal(inferArtifactRequest("Build me a website for a school").kind, "web_app");
+assert.equal(inferArtifactRequest("Create a broker web app").kind, "web_app");
+assert.equal(inferArtifactRequest("Design a responsive dashboard for my project").kind, "web_app");
+assert.equal(inferArtifactRequest("Prepare detailed study notes on cell biology").kind, "document");
+assert.equal(inferArtifactRequest("Create a budget tracker spreadsheet").kind, "spreadsheet");
+assert.equal(inferArtifactRequest("Explain what photosynthesis means"), null);
 assert.equal(inferArtifactRequest("Create a report about water pollution").kind, "document");
 assert.equal(inferArtifactRequest("Make an Excel spreadsheet for expenses").kind, "spreadsheet");
 assert.equal(inferArtifactRequest("Create a PowerPoint presentation about cells").kind, "presentation");
@@ -32,6 +37,9 @@ assert.equal(generated.files.length, 2);
 assert.equal(generated.previewable, true);
 assert.match(artifactFileContext(generated.files), /PROJECT FILE INDEX/);
 assert.match(artifactFileContext(generated.files), /FILE: index\.html/);
+const unclassifiedArtifact = buildArtifactFromReply("Please turn this work into a polished deliverable", "<aurora-artifact>{\"kind\":\"document\",\"title\":\"Universal reply\",\"files\":[{\"path\":\"document.md\",\"content\":\"# Ready\"}]}</aurora-artifact>");
+assert.equal(unclassifiedArtifact.title, "Universal reply");
+assert.equal(buildArtifactFromReply("What is a cell?", "A cell is the basic unit of life."), null);
 assert.match(artifactFileContext([{path:"src/main.jsx",content:"main"},{path:"package.json",content:"manifest"},{path:"z-last.txt",content:"last"}], 2000), /FILE: package\.json/);
 
 const base = { kind:"code_project", title:"Imported", files:[{path:"index.html",content:"old"},{path:"app.js",content:"old"}] };
