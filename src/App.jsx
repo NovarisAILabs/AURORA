@@ -1877,8 +1877,10 @@ export default function App() {
       const reply = String(data.reply || "").trim();
       if (!reply) throw new Error("AURORA returned an empty response.");
       if (["groq", "openrouter", "gemini"].includes(data.provider)) { try { localStorage.setItem("aurora-active-ai-provider", data.provider); } catch {} }
-      setMessages((current) => [...current, { role: "assistant", content: reply, provider: data.provider || "aurora", model: data.model || "", routing: data.routing || null }]);
-      if (soundOn || assistantSessionVoiceReplyRef.current) speak(reply, { force: assistantSessionVoiceReplyRef.current, assistantSession: assistantSessionVoiceReplyRef.current });
+      const artifact = buildArtifactFromReply(text, reply, isArtifactRevision ? activeArtifact : null);
+      const visibleReply = artifact ? reply.replace(/<aurora-artifact>\\s*[\\s\\S]*?\\s*<\\/aurora-artifact>/i, "I have prepared the updated " + (artifact.kind === "web_app" ? "app preview and source files" : artifact.kind + " artifact") + " below. You can inspect, edit and export it here.") : reply;
+      setMessages((current) => [...current, { role: "assistant", content: visibleReply, artifact, provider: data.provider || "aurora", model: data.model || "", routing: data.routing || null }]);
+      if (soundOn || assistantSessionVoiceReplyRef.current) speak(visibleReply, { force: assistantSessionVoiceReplyRef.current, assistantSession: assistantSessionVoiceReplyRef.current });
     } catch (error) {
       setNotice(error.message || "Couldn't reach AURORA's AI service. Check the Vercel environment variables.");
     } finally {
