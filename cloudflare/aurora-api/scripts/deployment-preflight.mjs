@@ -87,12 +87,12 @@ for (const required of ['npm run typecheck', 'npm run build', 'npm run android:c
 }
 assert.equal(await exists(frontendDist), true, 'Run the root Vite build before deployment preflight');
 const builtHtml = await readFile(frontendDist, 'utf8');
-const builtJs = builtHtml.match(/<script\\b[^>]*src=["']([^"']+\\.js(?:\\?[^"']*)?)["'][^>]*>/i)?.[1];
-const builtCss = builtHtml.match(/<link\\b[^>]*href=["']([^"']+\\.css(?:\\?[^"']*)?)["'][^>]*>/i)?.[1];
+const builtJs = builtHtml.match(/<script\b[^>]*src=["']([^"']+\.js(?:\?[^"']*)?)["'][^>]*>/i)?.[1];
+const builtCss = builtHtml.match(/<link\b[^>]*href=["']([^"']+\.css(?:\?[^"']*)?)["'][^>]*>/i)?.[1];
 assert.ok(builtJs, 'Built SPA shell must reference its JavaScript entry asset');
 assert.ok(builtCss, 'Built SPA shell must reference its CSS stylesheet asset');
 for (const asset of [builtJs, builtCss]) {
-  const assetPath = asset.split('?')[0].replace(/^\\/+/, '');
+  const assetPath = asset.split('?')[0].replace(/^\/+/, '');
   assert.equal(await exists(resolve(root, '../../dist', assetPath)), true, 'Built SPA asset is missing from dist: ' + assetPath);
 }
 
