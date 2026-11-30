@@ -181,7 +181,8 @@ export async function handleChat(request:Request,env:ChatEnv):Promise<Response>{
   if(body.preferredProvider||body.preferredModel)return reply({error:'The selected provider or model is unavailable for this task. Choose a configured provider and a supported model.'},h,400);
   return reply({error:hasMedia?'Audio/video understanding requires GEMINI_API_KEY on the Cloudflare Worker.':hasPdfs?'PDF understanding requires OPENROUTER_API_KEY or GEMINI_API_KEY on the Cloudflare Worker.':'No configured AI provider can process this attachment.'},h,503);
  }
- const wantsRichArtifact=/\\b(create|build|make|generate|design|develop|implement|modify|edit|update|produce)\\b[\\s\\S]{0,220}\\b(app|application|website|web app|project|dashboard|document|report|spreadsheet|workbook|presentation|slides|chart|artifact|codebase)\\b|<aurora-artifact>/i.test(text(latest?.content,6000))||/Return a complete project artifact|complete, polished document artifact|editable spreadsheet artifact|presentation artifact|real project artifact|<aurora-artifact>/i.test(text(body.toolContext,9000));
+ const wantsRichArtifact=/\b(create|build|make|generate|design|develop|implement|modify|edit|update|produce)\b[\s\S]{0,220}\b(app|application|website|web app|project|dashboard|document|report|spreadsheet|workbook|presentation|slides|chart|artifact|codebase)\b|<aurora-artifact>/i.test(text(latest?.content,6000))||/Return a complete project artifact|complete, polished document artifact|editable spreadsheet artifact|presentation artifact|real project artifact|<aurora-artifact>/i.test(text(body.toolContext,9000));
+ const responseTokenLimit=wantsRichArtifact?12288:hasMedia?8192:1200;
  const responseTokenLimit=wantsRichArtifact?12288:hasMedia?8192:1200;
  const failures:any[]=[];
  const attemptedProviders:string[]=[];
