@@ -144,7 +144,7 @@ function projectPreviewStatus(files) {
   try { manifest = packageFile ? JSON.parse(packageFile.content) : {}; } catch {}
   const dependencies = { ...(manifest.dependencies || {}), ...(manifest.devDependencies || {}) };
   const framework = Object.keys(dependencies).find(name => /^(react|react-dom|vue|@angular\/core|svelte|next|nuxt|vite|astro)$/i.test(name));
-  const moduleEntry = htmlFile && /<script\b[^>]*type\\s*=\\s*["']module["']/i.test(htmlFile.content);
+  const moduleEntry = htmlFile && /<script\b[^>]*type\s*=\s*["']module["']/i.test(htmlFile.content);
   if (framework || moduleEntry) return { ready:false, reason:"This project uses " + (framework || "JavaScript modules") + ". Its source files are imported safely, but this Canvas needs a built static version with an index.html and bundled assets to run it. The original upload is preserved." };
   if (!htmlFile) return { ready:false, reason:"The project files are imported. A live browser preview needs an index.html entry point; this upload currently contains source files only. You can still inspect and edit the code here." };
   return { ready:true, reason:"Preview generated from the uploaded HTML, CSS and JavaScript files." };
