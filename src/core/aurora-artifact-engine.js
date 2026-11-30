@@ -73,8 +73,8 @@ function normaliseFiles(files) {
 }
 function buildArtifactFromReply(prompt, reply, baseArtifact = null) {
   const request = inferArtifactRequest(prompt);
-  if (!request && !baseArtifact) return null;
   const parsed = parseTaggedArtifact(reply);
+  if (!request && !baseArtifact && !parsed) return null;
   let files = [];
   let kind = parsed?.kind || request?.kind || baseArtifact?.kind || "code";
   let title = cleanText(parsed?.title || request?.title || baseArtifact?.title || "AURORA artifact", 100);
