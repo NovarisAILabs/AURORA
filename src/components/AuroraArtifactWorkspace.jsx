@@ -169,7 +169,7 @@ function wordCompatibleHtml(title, content) {
 }
 
 export default function AuroraArtifactWorkspace({ artifact, onChange, onImportProject, compact = false }) {
-  const [view, setView] = useState(artifact?.kind === "code" ? "code" : "preview");
+  const [view, setView] = useState(artifact?.viewMode || (artifact?.kind === "code" ? "code" : "preview"));
   const [selectedPath, setSelectedPath] = useState(artifact?.files?.[0]?.path || "");
   const [expanded, setExpanded] = useState(false);
   const [notice, setNotice] = useState("");
@@ -244,7 +244,7 @@ export default function AuroraArtifactWorkspace({ artifact, onChange, onImportPr
         </div>
       </div>
       <div className="aurora-artifact-body">
-        {view === "preview" && <div className="aurora-artifact-preview"><div className="aurora-artifact-preview-label">SANDBOXED LIVE PREVIEW · NETWORK ACCESS BLOCKED</div><iframe title={(artifact.title || "Artifact") + " preview"} sandbox="allow-scripts allow-forms" srcDoc={preview}/></div>}
+        {view === "preview" && <div className="aurora-artifact-preview"><div className="aurora-artifact-preview-label">SANDBOXED LIVE PREVIEW · NETWORK ACCESS BLOCKED</div><iframe title={(artifact.title || "Artifact") + " preview"} sandbox="allow-scripts" srcDoc={preview}/></div>}
         {(view === "code" || view === "split") && <div className={"aurora-artifact-editor" + (view === "split" ? " aurora-artifact-split-editor" : "")}>{view === "split" && <div className="aurora-artifact-split-preview"><div className="aurora-artifact-preview-label">LIVE PREVIEW</div><iframe title={(artifact.title || "Artifact") + " live preview"} sandbox="allow-scripts" srcDoc={preview}/></div>}<div className="aurora-artifact-filebar"><span>{selected?.path || "No file selected"}</span><button type="button" onClick={() => selected && download(selected.content, selected.path.split("/").pop())}><Download size={13}/> Download</button></div><textarea spellCheck="false" aria-label={"Edit " + (selected?.path || "artifact file")} value={selected?.content || ""} onChange={event => updateSelected(event.target.value)}/><div className="aurora-artifact-editor-foot"><span>Edits are saved to this chat artifact as you type.</span><Save size={13}/></div></div>}
         {view === "files" && <div className="aurora-artifact-files">{files.map(file => <button type="button" key={file.path} className={selectedPath === file.path ? "selected" : ""} onClick={() => { setSelectedPath(file.path); setView("code"); }}><FileCode2 size={15}/><span>{file.path}</span><small>{file.content.length.toLocaleString()} chars</small></button>)}</div>}
       </div>
