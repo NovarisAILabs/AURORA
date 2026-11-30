@@ -7,3 +7,10 @@
 @media(max-width:760px){.aurora-artifact-split-editor{grid-template-columns:1fr}.aurora-artifact-split-preview{border-right:0;border-bottom:1px solid rgba(150,190,255,.12)}.aurora-artifact-split-editor .aurora-artifact-filebar,.aurora-artifact-split-editor textarea,.aurora-artifact-split-editor .aurora-artifact-editor-foot{grid-column:1}.aurora-artifact-split-preview iframe{height:260px}.aurora-artifact-split-editor textarea{min-height:260px}}
 
 .aurora-artifact-output-picker{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:5px 4px;color:#8fa6c2;font-size:10px}.aurora-artifact-output-picker select{max-width:180px;padding:6px 9px;border:1px solid rgba(130,175,230,.22);border-radius:8px;background:#101c30;color:#dbeaff;font:inherit;font-size:10px}
+.aurora-artifact-history{display:grid;gap:8px;padding:12px}
+.aurora-artifact-history>p{margin:0;color:#91a6c1;font-size:12px;line-height:1.5}
+.aurora-artifact-history-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border:1px solid rgba(150,190,255,.12);border-radius:10px;background:rgba(255,255,255,.025)}
+.aurora-artifact-history-row>div{display:grid;gap:4px;min-width:0}
+.aurora-artifact-history-row strong{font-size:12px;color:#dcecff}
+.aurora-artifact-history-row small{font-size:10px;color:#8fa6c2}
+.aurora-artifact-history-row button{border:1px solid rgba(140,190,255,.2);border-radius:8px;background:rgba(90,150,255,.12);color:#bfeaff;padding:7px 10px;font-size:11px;cursor:pointer}
