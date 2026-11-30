@@ -32,6 +32,9 @@ assert.equal(generated.files.length, 2);
 assert.equal(generated.previewable, true);
 assert.match(artifactFileContext(generated.files), /PROJECT FILE INDEX/);
 assert.match(artifactFileContext(generated.files), /FILE: index\.html/);
+const unclassifiedArtifact = buildArtifactFromReply("Please turn this work into a polished deliverable", "<aurora-artifact>{\"kind\":\"document\",\"title\":\"Universal reply\",\"files\":[{\"path\":\"document.md\",\"content\":\"# Ready\"}]}</aurora-artifact>");
+assert.equal(unclassifiedArtifact.title, "Universal reply");
+assert.equal(buildArtifactFromReply("What is a cell?", "A cell is the basic unit of life."), null);
 assert.match(artifactFileContext([{path:"src/main.jsx",content:"main"},{path:"package.json",content:"manifest"},{path:"z-last.txt",content:"last"}], 2000), /FILE: package\.json/);
 
 const base = { kind:"code_project", title:"Imported", files:[{path:"index.html",content:"old"},{path:"app.js",content:"old"}] };
