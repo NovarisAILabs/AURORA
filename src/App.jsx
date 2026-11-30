@@ -15,6 +15,8 @@ import ChatboxPluginDrawer from "./components/ChatboxPluginDrawer.jsx";
 import AuroraNavigationDrawer from "./components/AuroraNavigationDrawer.jsx";
 import ProviderWorkspace from "./components/ProviderWorkspace.jsx";
 import AuroraWorkspace from "./components/AuroraWorkspace.jsx";
+import AuroraArtifactWorkspace, { readArtifactProjectFile } from "./components/AuroraArtifactWorkspace.jsx";
+import { inferArtifactRequest, buildArtifactFromReply, artifactFileContext } from "./core/aurora-artifact-engine.js";
 import AuroraArtifactWorkspace from "./components/AuroraArtifactWorkspace.jsx";
 import { inferArtifactRequest, buildArtifactFromReply, artifactFileContext } from "./core/aurora-artifact-engine.js";
 import { readArtifactProjectFile } from "./components/AuroraArtifactWorkspace.jsx";
@@ -935,6 +937,7 @@ export default function App() {
   const speechQueueRef = useRef(null);
   const speechCaptionTimerRef = useRef(null);
   const fileRef = useRef(null);
+  const artifactProjectRef = useRef(null);
   const cameraRef = useRef(null);
   const galleryRef = useRef(null);
 
@@ -1715,6 +1718,10 @@ export default function App() {
     const text = (textOverride ?? draft).trim();
     if (!text || busy) return;
     const nextMessages = [...messages, { role: "user", content: text }];
+    const activeArtifactMessage = [...messages].reverse().find(message => message?.artifact?.files?.length);
+    const activeArtifact = activeArtifactMessage?.artifact || null;
+    const artifactRequest = inferArtifactRequest(text);
+    const isArtifactRevision = Boolean(activeArtifact && /\b(edit|modify|fix|change|update|improve|add|remove|refactor|redesign|continue working on)\b/i.test(text));
     setMessages(nextMessages);
     setDraft("");
     setPage("chat");
