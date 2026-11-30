@@ -110,6 +110,22 @@ function artifactFileContext(files, maxChars = 56000) {
   }
   return chunks.join("\n\n");
 }
+
+function inspectArtifactHosting(runtime) {
+  let integrations = [];
+  try { integrations = runtime?.integrationCatalog?.() || []; } catch {}
+  const records = Array.isArray(integrations) ? integrations : [];
+  const cloudflare = records.find(item => item.id === "cloudflare");
+  const github = records.find(item => item.id === "github");
+  const connected = records.filter(item => item.status === "connected").map(item => ({ id:item.id, name:item.name, status:item.status }));
+  return {
+    cloudflare: cloudflare ? { status:cloudflare.status, canConnect:cloudflare.canConnect === true, setupNote:cloudflare.setupNote || "" } : { status:"not_registered", canConnect:false, setupNote:"No Cloudflare integration adapter is registered." },
+    github: github ? { status:github.status, canConnect:github.canConnect === true, setupNote:github.setupNote || "" } : { status:"not_registered", canConnect:false, setupNote:"No GitHub integration adapter is registered." },
+    connectedIntegrations: connected,
+    canPublish: Boolean(cloudflare?.status === "connected" && cloudflare?.deploymentReady === true)
+  };
+}
+
 function isSupportedArtifactTextPath(path) { return SAFE_EXTENSIONS.has(extensionOf(path)); }
 
-export { inferArtifactRequest, buildArtifactFromReply, normaliseFiles, safeArtifactPath, artifactFileContext, isSupportedArtifactTextPath, MIME_BY_EXT };
+export { inferArtifactRequest, buildArtifactFromReply, normaliseFiles, safeArtifactPath, artifactFileContext, isSupportedArtifactTextPath, inspectArtifactHosting, MIME_BY_EXT };
