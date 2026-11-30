@@ -56,3 +56,13 @@
  .aurora-artifact-expanded .aurora-artifact-preview iframe{min-height:55vh}
  .aurora-artifact-preview iframe{height:380px}
 }
+
+/* In-chat Canvas: the artifact is part of the assistant response, not a detached overlay. */
+.message-row.message-has-artifact{width:100%;max-width:100%;align-items:flex-start}
+.message-row.message-has-artifact .message-bubble{width:min(100%,1120px);max-width:100%;min-width:0;padding:14px;background:rgba(11,20,35,.78)}
+.message-row.message-has-artifact .message-rich-content{max-width:100%}
+.aurora-artifact-expanded{position:relative!important;inset:auto!important;z-index:1!important;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;display:block!important;overflow:visible!important;margin-top:12px}
+.aurora-artifact-expanded .aurora-artifact-body{min-height:520px;overflow:visible}
+.aurora-artifact-expanded .aurora-artifact-preview iframe{height:min(76vh,820px);min-height:520px}
+.aurora-artifact-expanded .aurora-artifact-editor textarea{min-height:64vh;height:auto}
+@media(max-width:760px){.message-row.message-has-artifact{width:100%;max-width:100%}.message-row.message-has-artifact .message-bubble{width:100%;padding:10px}.aurora-artifact-expanded .aurora-artifact-preview iframe{height:68vh;min-height:420px}.aurora-artifact-expanded .aurora-artifact-editor textarea{min-height:55vh}}
