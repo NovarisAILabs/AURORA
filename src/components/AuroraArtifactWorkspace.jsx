@@ -164,8 +164,30 @@ function download(content, name, type = "text/plain;charset=utf-8") {
   anchor.href = url; anchor.download = name; anchor.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-function wordCompatibleHtml(title, content) {
-  return "<!doctype html><html><head><meta charset='utf-8'><title>" + escapeHtml(title) + "</title></head><body>" + markdownHtml(content) + "</body></html>";
+function xmlEscape(value) {
+  return String(value || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+}
+function createDocxBlob(title, markdown) {
+  const paragraphs = String(markdown || "").split(/\\r?\\n/).map(line => {
+    const trimmed = line.trim();
+    if (!trimmed) return "<w:p/>";
+    const heading = trimmed.match(/^(#{1,3})\\s+(.*)$/);
+    const bullet = trimmed.match(/^[-*]\\s+(.*)$/);
+    const numbered = trimmed.match(/^\\d+[.)]\\s+(.*)$/);
+    const value = (heading?.[2] || bullet?.[1] || numbered?.[1] || trimmed.replace(/^\\|/,"").replace(/\\|$/,"").replace(/\\|/g,"  |  ")).replace(/\\*\\*(.*?)\\*\\*/g,"$1").replace(/\\*(.*?)\\*/g,"$1");
+    const style = heading ? "Heading" + heading[1].length : bullet ? "ListParagraph" : "Normal";
+    const text = bullet ? "•  " + value : numbered ? "•  " + value : value;
+    return "<w:p><w:pPr><w:pStyle w:val=\"" + style + "\"/></w:pPr><w:r><w:t xml:space=\"preserve\">" + xmlEscape(text) + "</w:t></w:r></w:p>";
+  }).join("");
+  const documentXml = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:p><w:pPr><w:pStyle w:val=\"Title\"/></w:pPr><w:r><w:t>" + xmlEscape(title) + "</w:t></w:r></w:p>" + paragraphs + "<w:sectPr><w:pgSz w:w=\"12240\" w:h=\"15840\"/><w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\"/></w:sectPr></w:body></w:document>";
+  const stylesXml = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:styles xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/></w:style><w:style w:type=\"paragraph\" w:styleId=\"Title\"><w:name w:val=\"Title\"/><w:rPr><w:b/><w:sz w:val=\"36\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading1\"><w:name w:val=\"heading 1\"/><w:basedOn w:val=\"Normal\"/><w:rPr><w:b/><w:sz w:val=\"30\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading2\"><w:name w:val=\"heading 2\"/><w:basedOn w:val=\"Normal\"/><w:rPr><w:b/><w:sz w:val=\"26\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"Heading3\"><w:name w:val=\"heading 3\"/><w:basedOn w:val=\"Normal\"/><w:rPr><w:b/><w:sz w:val=\"22\"/></w:rPr></w:style><w:style w:type=\"paragraph\" w:styleId=\"ListParagraph\"><w:name w:val=\"List Paragraph\"/><w:basedOn w:val=\"Normal\"/></w:style></w:styles>";
+  return makeZip([
+    { path:"[Content_Types].xml", content:"<?xml version=\"1.0\" encoding=\"UTF-8\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/><Override PartName=\"/word/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml\"/></Types>" },
+    { path:"_rels/.rels", content:"<?xml version=\"1.0\" encoding=\"UTF-8\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/></Relationships>" },
+    { path:"word/document.xml", content:documentXml },
+    { path:"word/styles.xml", content:stylesXml },
+    { path:"word/_rels/document.xml.rels", content:"<?xml version=\"1.0\" encoding=\"UTF-8\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>" }
+  ]);
 }
 
 export default function AuroraArtifactWorkspace({ artifact, onChange, onImportProject, compact = false }) {
@@ -221,7 +243,11 @@ export default function AuroraArtifactWorkspace({ artifact, onChange, onImportPr
   };
   const exportWord = () => {
     const source = selected?.content || "";
-    download(wordCompatibleHtml(artifact.title || "AURORA document", source), (artifact.title || "document").replace(/[^a-z0-9]+/gi, "-") + ".doc", "application/msword;charset=utf-8");
+    const blob = createDocxBlob(artifact.title || "AURORA document", source);
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url; anchor.download = (artifact.title || "document").replace(/[^a-z0-9]+/gi, "-") + ".docx"; anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   const importProject = async event => {
     const file = event.target.files?.[0];
@@ -252,7 +278,7 @@ export default function AuroraArtifactWorkspace({ artifact, onChange, onImportPr
           <button type="button" className={view === "history" ? "active" : ""} onClick={() => setView("history")}><History size={14}/> History</button>
         </div>
         <div className="aurora-artifact-actions">
-          {artifact.kind === "document" && <button type="button" onClick={exportWord}>Word</button>}
+          {artifact.kind === "document" && <button type="button" onClick={exportWord}>DOCX</button>}
           {["document","presentation"].includes(artifact.kind) && <button type="button" onClick={printDocument}><Printer size={13}/> PDF</button>}
           <button type="button" onClick={exportCurrent}><Download size={13}/> Export file</button>
         </div>
