@@ -112,7 +112,7 @@ function makeSpeechFriendly(value) {
     .replace(/\\times\b/g, " times ")
     .replace(/\\cdot\b/g, " times ")
     .replace(/\\div\b/g, " divided by ")
-    .replace(/\\sqrt\s*\{([^{}]+)\}/g, " the square root of $1 ")
+    .replace(/\sqrt\s*\{([^{}]+)\}/g, " the square root of $1 ")
     .replace(/\\frac\s*\{([^{}]+)\}\s*\{([^{}]+)\}/g, "$1 over $2")
     .replace(/\*\*(.*?)\*\*/g, "$1")
     .replace(/(^|\s)#+\s*/g, "$1")
@@ -1878,7 +1878,7 @@ export default function App() {
       if (["groq", "openrouter", "gemini"].includes(data.provider)) { try { localStorage.setItem("aurora-active-ai-provider", data.provider); } catch {} }
       const parsedArtifact = buildArtifactFromReply(text, reply, isArtifactRevision ? activeArtifact : null);
       const artifact = parsedArtifact ? { ...parsedArtifact, viewMode: artifactOutputMode } : null;
-      const visibleReply = artifact ? reply.replace(/<aurora-artifact>\\s*[\\s\\S]*?\\s*<\\/aurora-artifact>/i, "I have prepared the updated " + (artifact.kind === "web_app" ? "app preview and source files" : artifact.kind + " artifact") + " below. You can inspect, edit and export it here.") : reply;
+      const visibleReply = artifact ? reply.replace(/<aurora-artifact>\s*[\s\S]*?\s*<\/aurora-artifact>/i, "I have prepared the updated " + (artifact.kind === "web_app" ? "app preview and source files" : artifact.kind + " artifact") + " below. You can inspect, edit and export it here.") : reply;
       setMessages((current) => [...current, { role: "assistant", content: visibleReply, artifact, provider: data.provider || "aurora", model: data.model || "", routing: data.routing || null }]);
       if (soundOn || assistantSessionVoiceReplyRef.current) speak(visibleReply, { force: assistantSessionVoiceReplyRef.current, assistantSession: assistantSessionVoiceReplyRef.current });
     } catch (error) {
@@ -2317,7 +2317,7 @@ export default function App() {
     if (!file) return;
     try {
       const files = await readArtifactProjectFile(file);
-      const artifact = { id: "artifact-import-" + Date.now().toString(36), kind: "code_project", title: file.name.replace(/\\.zip$/i, ""), files, source: "uploaded_project", previewable: files.some(item => /\\.html?$/i.test(item.path)), revisions: [] };
+      const artifact = { id: "artifact-import-" + Date.now().toString(36), kind: "code_project", title: file.name.replace(/\.zip$/i, ""), files, source: "uploaded_project", previewable: files.some(item => /\.html?$/i.test(item.path)), revisions: [] };
       setMessages(current => [...current, { role: "assistant", content: "I've imported **" + file.name + "** into this chat workspace. Ask me to inspect, explain, fix, redesign or extend it. The original upload remains unchanged.", artifact }]);
       setPage("chat");
       setNotice("Project imported. Your original file was not modified.");
