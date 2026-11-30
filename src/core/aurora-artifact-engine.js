@@ -38,7 +38,26 @@ function inferArtifactRequest(prompt) {
 function parseTaggedArtifact(reply) {
   const match = String(reply || "").match(/<aurora-artifact>\s*([\s\S]*?)\s*<\/aurora-artifact>/i);
   if (!match) return null;
-  try { return JSON.parse(match[1]); } catch { return null; }
+  const source = match[1].trim();
+  try { return JSON.parse(source); } catch {}
+  const readTag = (value, tag) => {
+    const found = value.match(new RegExp("<" + tag + ">\\s*([\\s\\S]*?)\\s*</" + tag + ">", "i"));
+    return found ? found[1].trim() : "";
+  };
+  const kind = readTag(source, "kind");
+  const title = readTag(source, "title").trim();
+  const filesBlock = readTag(source, "files");
+  if (!kind || !filesBlock) return null;
+  const files = [...filesBlock.matchAll(/<file>\\s*([\\s\\S]*?)\\s*<\\/file>/gi)].map(item => {
+    const body = item[1];
+    const path = readTag(body, "path").replace(/^<!\\[CDATA\\[([\\s\\S]*)\\]\\]>$/, "$1").trim();
+    let content = readTag(body, "content");
+    const cdata = content.match(/^<!\\[CDATA\\[([\\s\\S]*)\\]\\]>$/);
+    if (cdata) content = cdata[1];
+    else content = content.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+    return { path, content, language: path.split(".").pop().toLowerCase() };
+  }).filter(file => file.path);
+  return files.length ? { kind, title: title || "AURORA artifact", files } : null;
 }
 function parseFencedFiles(reply, kind) {
   const source = String(reply || "");
