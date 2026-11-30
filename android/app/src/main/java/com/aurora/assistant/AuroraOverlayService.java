@@ -294,6 +294,39 @@ public class AuroraOverlayService extends Service {
     public class OverlayBridge {
         @JavascriptInterface public void showPanel() { new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> { if (panelView != null) panelView.setVisibility(View.VISIBLE); }); }
         @JavascriptInterface public void hidePanel() { new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> { stopPulseSpeech(); if (panelView != null) panelView.setVisibility(View.GONE); }); }
+        @JavascriptInterface public String routeThroughMainAssistant(String message, String requestId) {
+            String text = message == null ? "" : message.trim();
+            String id = requestId == null ? "" : requestId.trim();
+            JSONObject response = new JSONObject();
+            if (text.isEmpty() || text.length() > 12000 || !id.matches("[A-Za-z0-9_.:-]{1,100}")) {
+                try { response.put("accepted", false); response.put("message", "A valid message and request ID are required."); } catch (Exception ignored) {}
+                return response.toString();
+            }
+            try {
+                getSharedPreferences("aurora_assistant", MODE_PRIVATE).edit()
+                    .putString("pulse_shared_request_id", id)
+                    .putString("pulse_shared_request_text", text)
+                    .remove("pulse_shared_result_" + id).apply();
+                Intent launch = new Intent(AuroraOverlayService.this, MainActivity.class);
+                launch.setAction(MainActivity.ACTION_ROUTE_PULSE_MESSAGE);
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                startActivity(launch);
+                response.put("accepted", true);
+            } catch (Exception error) {
+                response.put("accepted", false);
+                response.put("message", "The shared AURORA workspace could not be opened.");
+            }
+            return response.toString();
+        }
+        @JavascriptInterface public String getSharedRouteResult(String requestId) {
+            String id = requestId == null ? "" : requestId.trim();
+            if (!id.matches("[A-Za-z0-9_.:-]{1,100}")) return "";
+            android.content.SharedPreferences prefs = getSharedPreferences("aurora_assistant", MODE_PRIVATE);
+            String key = "pulse_shared_result_" + id;
+            String result = prefs.getString(key, "");
+            if (result != null && !result.isEmpty()) prefs.edit().remove(key).apply();
+            return result == null ? "" : result;
+        }
         @JavascriptInterface public String startVoiceInput() { return startPulseSpeech(); }
         @JavascriptInterface public void stopVoiceInput() { new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> stopPulseSpeech()); }
         @JavascriptInterface public void setOrbState(String state) {
