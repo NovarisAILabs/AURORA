@@ -14,3 +14,45 @@
 .aurora-artifact-history-row strong{font-size:12px;color:#dcecff}
 .aurora-artifact-history-row small{font-size:10px;color:#8fa6c2}
 .aurora-artifact-history-row button{border:1px solid rgba(140,190,255,.2);border-radius:8px;background:rgba(90,150,255,.12);color:#bfeaff;padding:7px 10px;font-size:11px;cursor:pointer}
+
+/* Gemini-inspired AURORA Canvas workspace */
+.aurora-artifact-card{border-radius:20px;background:linear-gradient(155deg,#101a2b 0%,#0b1322 100%);border:1px solid rgba(148,177,220,.2);box-shadow:0 18px 54px rgba(0,0,0,.22)}
+.aurora-artifact-head{min-height:62px;padding:12px 16px;background:rgba(255,255,255,.018)}
+.aurora-artifact-title strong{font-size:14px;letter-spacing:-.01em}
+.aurora-artifact-title small{font-size:11px}
+.aurora-artifact-canvas-toggle{min-width:112px}
+.aurora-artifact-head-actions .aurora-artifact-canvas-toggle{background:rgba(123,177,255,.13);border-color:rgba(123,177,255,.3);color:#dff2ff}
+.aurora-artifact-head-actions .aurora-artifact-canvas-toggle span{font-size:11px}
+.aurora-artifact-toolbar{position:relative;min-height:52px;padding:8px 14px;background:rgba(255,255,255,.025)}
+.aurora-artifact-toolbar-context{font-size:9px;letter-spacing:.14em;color:#7188a8;margin-right:4px}
+.aurora-artifact-tabs button{padding:9px 12px;font-size:12px}
+.aurora-artifact-tabs button.active{background:rgba(124,174,255,.2);box-shadow:inset 0 0 0 1px rgba(124,174,255,.16);color:#f1f7ff}
+.aurora-artifact-body{min-height:360px}
+.aurora-artifact-preview{padding:14px}
+.aurora-artifact-preview-label{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:9px;letter-spacing:.09em}
+.aurora-artifact-preview iframe{height:500px;border-radius:14px;border-color:rgba(140,180,220,.18);box-shadow:0 8px 26px rgba(0,0,0,.16)}
+.aurora-artifact-expanded{position:fixed!important;z-index:1000;top:12px;right:12px;bottom:12px;left:auto;width:min(76vw,1240px);height:calc(100dvh - 24px);min-height:0;max-height:none;display:flex;flex-direction:column;overflow:hidden;border-radius:22px;background:#0b1424;box-shadow:0 24px 90px rgba(0,0,0,.55),0 0 0 1px rgba(166,199,255,.22)}
+.aurora-artifact-expanded .aurora-artifact-head{flex:0 0 auto}
+.aurora-artifact-expanded .aurora-artifact-toolbar{flex:0 0 auto}
+.aurora-artifact-expanded .aurora-artifact-body{flex:1 1 auto;min-height:0;overflow:auto}
+.aurora-artifact-expanded .aurora-artifact-preview{height:100%;display:flex;flex-direction:column}
+.aurora-artifact-expanded .aurora-artifact-preview iframe{height:auto;min-height:0;flex:1 1 auto}
+.aurora-artifact-expanded .aurora-artifact-editor{height:100%;min-height:0}
+.aurora-artifact-expanded .aurora-artifact-editor textarea{flex:1;min-height:0;height:100%}
+.aurora-artifact-expanded .aurora-artifact-split-editor{height:100%;min-height:0}
+.aurora-artifact-expanded .aurora-artifact-split-preview{display:flex;flex-direction:column;min-height:0}
+.aurora-artifact-expanded .aurora-artifact-split-preview iframe{flex:1;min-height:0;height:auto}
+.aurora-artifact-expanded .aurora-artifact-split-editor textarea{height:100%;min-height:0}
+.aurora-artifact-expanded .aurora-artifact-files,.aurora-artifact-expanded .aurora-artifact-history{max-width:900px;margin:18px auto;width:calc(100% - 36px)}
+@media(max-width:760px){
+ .aurora-artifact-expanded{inset:7px!important;width:auto;height:calc(100dvh - 14px);border-radius:17px}
+ .aurora-artifact-expanded .aurora-artifact-head{padding:9px}
+ .aurora-artifact-expanded .aurora-artifact-title strong{max-width:42vw}
+ .aurora-artifact-expanded .aurora-artifact-canvas-toggle span{display:none}
+ .aurora-artifact-expanded .aurora-artifact-toolbar{overflow-x:auto;flex-wrap:nowrap}
+ .aurora-artifact-expanded .aurora-artifact-tabs{flex:0 0 auto}
+ .aurora-artifact-expanded .aurora-artifact-actions{flex:0 0 auto}
+ .aurora-artifact-expanded .aurora-artifact-preview{padding:8px}
+ .aurora-artifact-expanded .aurora-artifact-preview iframe{min-height:55vh}
+ .aurora-artifact-preview iframe{height:380px}
+}
