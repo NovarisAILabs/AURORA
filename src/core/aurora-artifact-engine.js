@@ -100,14 +100,28 @@ function buildArtifactFromReply(prompt, reply, baseArtifact = null) {
   };
 }
 function artifactFileContext(files, maxChars = 56000) {
-  let remaining = maxChars;
-  const chunks = [];
-  for (const file of normaliseFiles(files)) {
+  const normalised = normaliseFiles(files);
+  const index = normalised.map(file => file.path).join("\n");
+  const manifest = "PROJECT FILE INDEX (" + normalised.length + " supported text files):\n" + index + "\n\n";
+  let remaining = Math.max(0, maxChars - manifest.length);
+  const priority = path => {
+    const value = path.toLowerCase();
+    if (/^(readme\.md|package\.json|index\.html|vite\.config\.[^/]+|tsconfig\.json|pyproject\.toml|requirements\.txt|cargo\.toml|pom\.xml|build\.gradle)$/.test(value)) return 0;
+    if (/(^|\/)(src\/)?(main|app|index|server|routes|router)\.[cm]?[jt]sx?$/.test(value)) return 1;
+    if (/\.(md|json|ya?ml|toml)$/.test(value)) return 2;
+    return 3;
+  };
+  const ordered = [...normalised].sort((a,b) => priority(a.path) - priority(b.path));
+  const chunks = [manifest];
+  for (const file of ordered) {
     if (remaining <= 0) break;
     const content = file.content.slice(0, remaining);
-    chunks.push("FILE: " + file.path + "\n```" + (file.language || "") + "\n" + content + "\n```");
-    remaining -= content.length;
+    const clipped = content.length < file.content.length ? "\n[File content truncated for this request]" : "";
+    chunks.push("FILE: " + file.path + "\n\x60\x60\x60" + (file.language || "") + "\n" + content + clipped + "\n\x60\x60\x60");
+    remaining -= content.length + clipped.length;
   }
+  return chunks.join("\n\n");
+}
   return chunks.join("\n\n");
 }
 
