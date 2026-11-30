@@ -194,15 +194,15 @@ function createDocxBlob(title, markdown) {
 function parseCsvRows(source) {
   const rows = [];
   let row = [], cell = "", quoted = false;
-  const input = String(source || "").replace(/^\\uFEFF/, "");
+  const input = String(source || "").replace(/^\uFEFF/, "");
   for (let i = 0; i < input.length; i++) {
     const char = input[i];
     if (char === '"') {
       if (quoted && input[i + 1] === '"') { cell += '"'; i++; }
       else quoted = !quoted;
     } else if (char === "," && !quoted) { row.push(cell); cell = ""; }
-    else if ((char === "\\n" || char === "\\r") && !quoted) {
-      if (char === "\\r" && input[i + 1] === "\\n") i++;
+    else if ((char === "\n" || char === "\r") && !quoted) {
+      if (char === "\r" && input[i + 1] === "\n") i++;
       row.push(cell); cell = "";
       if (row.some(value => value.trim())) rows.push(row);
       row = [];
@@ -261,13 +261,13 @@ function createXlsxBlob(title, csv) {
 }
 function createPptxBlob(title, markdown) {
   const source = String(markdown || "");
-  const blocks = source.split(/^\\s*---+\\s*$/m).map(block => block.trim()).filter(Boolean);
+  const blocks = source.split(/^\s*---+\s*$/m).map(block => block.trim()).filter(Boolean);
   const slideBlocks = (blocks.length ? blocks : [source]).slice(0, 24);
   const slides = slideBlocks.map((block, index) => {
-    const lines = block.split(/\\r?\\n/).map(line => line.trim()).filter(Boolean);
-    const headingIndex = lines.findIndex(line => /^#{1,2}\\s+/.test(line));
-    const heading = (headingIndex >= 0 ? lines.splice(headingIndex, 1)[0].replace(/^#{1,2}\\s+/, "") : (index === 0 ? title : "Slide " + (index + 1))).slice(0, 120);
-    const body = lines.map(line => line.replace(/^#{1,6}\\s+/, "").replace(/^[-*]\\s+/, "• ").replace(/^\\d+[.)]\\s+/, "• ").replace(/\\*\\*(.*?)\\*\\*/g, "$1")).slice(0, 10);
+    const lines = block.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    const headingIndex = lines.findIndex(line => /^#{1,2}\s+/.test(line));
+    const heading = (headingIndex >= 0 ? lines.splice(headingIndex, 1)[0].replace(/^#{1,2}\s+/, "") : (index === 0 ? title : "Slide " + (index + 1))).slice(0, 120);
+    const body = lines.map(line => line.replace(/^#{1,6}\s+/, "").replace(/^[-*]\s+/, "• ").replace(/^\d+[.)]\s+/, "• ").replace(/\*\*(.*?)\*\*/g, "$1")).slice(0, 10);
     const paragraph = (value, size, bold = false) => "<a:p><a:pPr marL='0' indent='0'/><a:r><a:rPr lang='en-US' sz='" + size + "' b='" + (bold ? "1" : "0") + "' dirty='0'><a:solidFill><a:srgbClr val='172033'/></a:solidFill></a:rPr><a:t>" + xmlEscape(value) + "</a:t></a:r><a:endParaRPr lang='en-US' sz='" + size + "'/></a:p>";
     const shape = (id, name, x, y, cx, cy, textBody) => "<p:sp><p:nvSpPr><p:cNvPr id='" + id + "' name='" + name + "'/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x='" + x + "' y='" + y + "'/><a:ext cx='" + cx + "' cy='" + cy + "'/></a:xfrm><a:prstGeom prst='rect'><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr wrap='square' lIns='0' rIns='0' tIns='0' bIns='0'/><a:lstStyle/>" + textBody + "</p:txBody></p:sp>";
     const tree = "<p:nvGrpSpPr><p:cNvPr id='1' name=''/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='0' cy='0'/><a:chOff x='0' y='0'/><a:chExt cx='0' cy='0'/></a:xfrm></p:grpSpPr>";
