@@ -17,9 +17,6 @@ import ProviderWorkspace from "./components/ProviderWorkspace.jsx";
 import AuroraWorkspace from "./components/AuroraWorkspace.jsx";
 import AuroraArtifactWorkspace, { readArtifactProjectFile } from "./components/AuroraArtifactWorkspace.jsx";
 import { inferArtifactRequest, buildArtifactFromReply, artifactFileContext, inspectArtifactHosting } from "./core/aurora-artifact-engine.js";
-import AuroraArtifactWorkspace from "./components/AuroraArtifactWorkspace.jsx";
-import { inferArtifactRequest, buildArtifactFromReply, artifactFileContext } from "./core/aurora-artifact-engine.js";
-import { readArtifactProjectFile } from "./components/AuroraArtifactWorkspace.jsx";
 import AgentWorkspace from "./components/AgentWorkspace.jsx";
 import AgentWorkspaceBoundary from "./components/AgentWorkspaceBoundary.jsx";
 import AdminAgentFactoryPanel from "./components/AdminAgentFactoryPanel.jsx";
@@ -33,7 +30,7 @@ import {
   Activity, ArrowDown, ArrowLeft, ArrowLeftRight, ArrowUp, AudioLines, BookOpen, CalendarDays, Calculator, Copy, Bot,
   Bell, CalendarClock, Camera, Check, ChevronRight, CircleHelp, Clock3, Command, FileText, House,
   Image as ImageIcon, Mic, MoreHorizontal, Menu, NotebookPen, Paperclip, Pause, Play, Plus, Send, Settings2, ShieldCheck, RotateCcw,
-  SlidersHorizontal, Sparkles, MessageCircle, Search, SquarePen, Timer, Trash2, UserRound, Volume2, VolumeX, WandSparkles, X, GraduationCap, ArrowUpRight, Languages, History, Mail, LockKeyhole, Eye, EyeOff, MapPinned, Maximize2, Minimize2, Cpu, FileCode2
+  SlidersHorizontal, Sparkles, MessageCircle, Search, SquarePen, Timer, Trash2, UserRound, Volume2, VolumeX, WandSparkles, X, GraduationCap, ArrowUpRight, Languages, History, Mail, LockKeyhole, Eye, EyeOff, MapPinned, Maximize2, Minimize2, Cpu
 } from "lucide-react";
 
 
@@ -526,7 +523,6 @@ export default function App() {
   const [draft, setDraft] = useState("");
   const [artifactOutputMode, setArtifactOutputMode] = useState("split");
   const chatComposerRef = useRef(null);
-  const artifactProjectRef = useRef(null);
   const [agentMention, setAgentMention] = useState({ open: false, query: "", start: 0, end: 0 });
   const agentMentionMatches = useMemo(() => auroraRuntime.agents.list().filter(agent => !agentMention.query || (agent.name + " " + agent.id + " " + agent.description).toLowerCase().includes(agentMention.query.toLowerCase())).slice(0, 7), [agentMention.query]);
   const [selectedProvider, setSelectedProvider] = useState(() => { try { return localStorage.getItem("aurora-selected-model-provider") || "auto"; } catch { return "auto"; } });
