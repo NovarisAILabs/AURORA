@@ -25,13 +25,14 @@ assert.throws(() => normaliseFiles([{ path:"large.txt", content:"x".repeat(30000
 
 const generated = buildArtifactFromReply(
   "Build a website for a school",
-  "Here is the project:
-<aurora-artifact>{\"kind\":\"web_app\",\"title\":\"School Portal\",\"files\":[{\"path\":\"index.html\",\"content\":\"<!doctype html><html><head></head><body><h1>School Portal</h1></body></html>\"},{\"path\":\"styles.css\",\"content\":\"body{font-family:system-ui}\"}]}</aurora-artifact>"
+  "Here is the project:\n<aurora-artifact>{\"kind\":\"web_app\",\"title\":\"School Portal\",\"files\":[{\"path\":\"index.html\",\"content\":\"<!doctype html><html><head></head><body><h1>School Portal</h1></body></html>\"},{\"path\":\"styles.css\",\"content\":\"body{font-family:system-ui}\"}]}</aurora-artifact>"
 );
 assert.equal(generated.title, "School Portal");
 assert.equal(generated.files.length, 2);
 assert.equal(generated.previewable, true);
+assert.match(artifactFileContext(generated.files), /PROJECT FILE INDEX/);
 assert.match(artifactFileContext(generated.files), /FILE: index\.html/);
+assert.match(artifactFileContext([{path:"src/main.jsx",content:"main"},{path:"package.json",content:"manifest"},{path:"z-last.txt",content:"last"}], 2000), /FILE: package\.json/);
 
 const base = { kind:"code_project", title:"Imported", files:[{path:"index.html",content:"old"},{path:"app.js",content:"old"}] };
 const revised = buildArtifactFromReply(
