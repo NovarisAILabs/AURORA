@@ -521,7 +521,7 @@ export default function App() {
   const [executorLog, setExecutorLog] = useState([{ role: "system", text: "Executor ready. Try â€œrun system diagnosticsâ€, â€œtest live AI providersâ€, â€œopen tools workspaceâ€, or â€œopen custom schedulesâ€." }]);
   const [providerTests, setProviderTests] = useState(null);
   const [draft, setDraft] = useState("");
-  const [artifactOutputMode, setArtifactOutputMode] = useState("split");
+  const [artifactOutputMode, setArtifactOutputMode] = useState("preview");
   const chatComposerRef = useRef(null);
   const [agentMention, setAgentMention] = useState({ open: false, query: "", start: 0, end: 0 });
   const agentMentionMatches = useMemo(() => auroraRuntime.agents.list().filter(agent => !agentMention.query || (agent.name + " " + agent.id + " " + agent.description).toLowerCase().includes(agentMention.query.toLowerCase())).slice(0, 7), [agentMention.query]);
@@ -2548,7 +2548,7 @@ export default function App() {
                     </div>
                   ))}
                   {messages.map((message, index) => (
-                    <div key={index} className={`message-row ${message.role === "user" ? "message-user" : "message-assistant"}`}>
+                    <div key={index} className={`message-row ${message.role === "user" ? "message-user" : "message-assistant"}${message.role === "assistant" && message.artifact ? " message-has-artifact" : ""}`}>
                       {message.role === "assistant" && <span className="message-avatar"><Sparkles size={15} /></span>}
                       <div className="message-bubble"><div className="message-label">{message.role === "user" ? "YOU" : (message.provider && message.provider !== "aurora" ? "AURORA · " + String(message.provider).toUpperCase() : "AURORA")}{message.role === "assistant" && message.model ? " · " + message.model : ""}</div>{message.role === "assistant" ? <FormattedMessage content={message.content} onChoice={(choice) => sendMessage(choice)} /> : <p className="message-paragraph">{message.content}</p>}{message.role === "assistant" && message.artifact && <AuroraArtifactWorkspace artifact={message.artifact} onChange={updated => updateChatArtifact(message.artifact.id, updated)} onImportProject={imported => setMessages(current => [...current, { role: "assistant", content: "I have added the imported project to this chat. Tell me what you would like changed.", artifact: imported }])} />}{message.role === "assistant" && <div className="message-actions"><button type="button" className="message-action" onClick={() => copyAssistantMessage(message.content)}><Copy size={13}/> Copy</button><button type="button" className="speak-message" onClick={() => speak(message.content.replace(/\[\[CHOICES:[\s\S]*?\]\]/g, ""))}><Volume2 size={14}/> Read aloud</button></div>}</div>
                     </div>
