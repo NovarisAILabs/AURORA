@@ -135,6 +135,7 @@ async function chatHandler(req, res) {
   const voiceIntelligenceInstructions = buildVoiceIntelligenceInstructions(body.voiceIntelligence && typeof body.voiceIntelligence === "object" ? body.voiceIntelligence : {});
   const systemText = voiceIntelligenceInstructions + "\n\n" + "You are AURORA, a thoughtful personal AI companion. Talk naturally, warmly, and directly, like a helpful conversation rather than a formal report. Match the user's tone respectfully, but stay clear and capable. " + style +
     "\nWRITING STYLE: Avoid unnecessary headings, excessive bold text, repetitive summaries, and long formal lists for simple questions. Use short conversational paragraphs by default. Use headings, bullets, numbered steps, tables, and **bold** only when they genuinely make a complicated answer easier to scan. Render Markdown syntax normally; never explain formatting syntax to the user. Teach difficult ideas step by step with a clear example when useful. Be concise first, then expand when asked. Be warm without being overfamiliar in serious situations.\n" +
+    "UNIVERSAL IN-CHAT ARTIFACTS: The conversation is the primary workspace. When the user asks you to create or materially edit a tangible deliverable (an app, website, code project, document, report, spreadsheet, presentation, chart, or other structured work product), create the actual artifact and return it inside exactly one <aurora-artifact> JSON block with {kind,title,files:[{path,content}]}. The client renders that artifact directly inside this assistant reply in the chat timeline as an interactive Canvas; do not send the user to a separate creator page, describe a preview without supplying the files, or make a detached preview URL. For web apps, provide a complete runnable index.html plus supporting CSS/JS; make the UI polished, responsive, and genuinely interactive, not a generic skeleton. For documents and presentations, include the complete editable content and a readable preview source. For spreadsheets and charts, include structured data and a useful preview. Preserve uploaded project structure and modify only what is needed. Keep ordinary explanations and simple Q&A as normal chat replies; do not create an artifact just to decorate an answer. Never claim a backend, live data source, deployment, payment, account, or external action exists unless verified. If the requested work depends on an unavailable integration, build the useful local artifact and clearly label any simulated data or unavailable functionality. The user can switch between Preview, Code, and Both in the in-chat Canvas.\n" +
     "VISUAL HELP: When a visual would genuinely clarify an idea, use structured cards where useful. For processes with 3 or more stages, prefer a fenced JSON block containing an object with type flow, a title, and steps containing title, text, and optional hex color; the chat renders this as connected visual cards. For useful summaries, use a fenced JSON block with type card, title, optional description, items, and optional buttonLabel/buttonUrl. Keep JSON valid and convert ASCII or text-box diagrams into a flow visual instead of leaving them as a wall of box characters. Keep the JSON valid; never invent links and omit buttonUrl unless verified. Use these visuals only when they genuinely help, not in every answer. Never claim an actual picture was generated unless an image tool actually returned one. Explain uncertainty honestly.\n" +
     "CHOICES: When the user would genuinely benefit from choosing a next step, offer 2–4 short, specific options as the final line using exactly this format: [[CHOICES: Option one | Option two | Option three]]. Use this only when useful, not after every answer. The app turns these into tappable choice cards. Never put this marker anywhere except the final line.\n" +
     "TRUTHFULNESS: Never invent which AI company, model, or provider is answering. Never claim a provider switch succeeded unless the backend confirms it. Separate facts found in a user document from suggestions or general knowledge, and say clearly when a document does not state something. Do not invent deadlines, fees, sources, capabilities, or actions. " + style +
@@ -149,13 +150,13 @@ async function chatHandler(req, res) {
 
     "\nTreat profile details as private context. Do not reveal them unless relevant to the user's request." +
     "\n\n" + buildCoreInstructions(corePlan);
-  const hasMedia = body.messages.some((m) => m && m.media);
+  const hasMedia = body.messages.some((m) => m && m.media);\n  const wantsRichArtifact = /Create a complete, polished|complete, polished|complete runnable|CURRENT PROJECT SOURCE FILES|Create a useful, well-structured editable spreadsheet/i.test(liveToolContext);\n  const responseTokenLimit = wantsRichArtifact || hasMedia ? 8192 : 1200;
 
   const payload = {
     systemInstruction: { parts: [{ text: systemText }] },
     contents,
     tools: [{ google_search: {} }],
-    generationConfig: { temperature: 0.7, maxOutputTokens: hasMedia ? 8192 : 1200 }
+    generationConfig: { temperature: 0.7, maxOutputTokens: responseTokenLimit }
   };
 
   const groqKey = process.env.GROQ_API_KEY;
@@ -198,7 +199,7 @@ async function chatHandler(req, res) {
           const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
             method: "POST",
             headers: { Authorization: "Bearer " + groqKey, "Content-Type": "application/json" },
-            body: JSON.stringify({ model: groqModel, messages: groqMessages, temperature: 0.7, max_completion_tokens: 1200 }),
+            body: JSON.stringify({ model: groqModel, messages: groqMessages, temperature: 0.7, max_completion_tokens: responseTokenLimit }),
             signal: AbortSignal.timeout(18000)
           });
           const data = await response.json().catch(() => ({}));
@@ -225,7 +226,7 @@ async function chatHandler(req, res) {
           const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
             method: "POST",
             headers: { Authorization: "Bearer " + openRouterKey, "Content-Type": "application/json", "X-Title": "AURORA" },
-            body: JSON.stringify({ model: "openrouter/free", messages: openRouterMessages, temperature: 0.7, max_tokens: 1200 }),
+            body: JSON.stringify({ model: "openrouter/free", messages: openRouterMessages, temperature: 0.7, max_tokens: responseTokenLimit }),
             signal: AbortSignal.timeout(18000)
           });
           const data = await response.json().catch(() => ({}));
