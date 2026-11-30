@@ -11,7 +11,8 @@ import {
 assert.equal(inferArtifactRequest("Build me a website for a school").kind, "web_app");
 assert.equal(inferArtifactRequest("Create a report about water pollution").kind, "document");
 assert.equal(inferArtifactRequest("Make an Excel spreadsheet for expenses").kind, "spreadsheet");
-assert.equal(inferArtifactRequest("Create a PowerPoint presentation about cells").kind, "presentation");\nassert.equal(inferArtifactRequest("Create a bar chart of monthly sales").kind, "chart");
+assert.equal(inferArtifactRequest("Create a PowerPoint presentation about cells").kind, "presentation");
+assert.equal(inferArtifactRequest("Create a bar chart of monthly sales").kind, "chart");
 assert.equal(inferArtifactRequest("Write a Python script to sort names").kind, "code");
 const readiness = inspectArtifactHosting({ integrationCatalog: () => [{ id:"cloudflare", status:"adapter_needed" }, { id:"github", status:"adapter_needed" }] });
 assert.equal(readiness.canPublish, false);
@@ -24,7 +25,8 @@ assert.throws(() => normaliseFiles([{ path:"large.txt", content:"x".repeat(30000
 
 const generated = buildArtifactFromReply(
   "Build a website for a school",
-  "Here is the project:\n<aurora-artifact>{\"kind\":\"web_app\",\"title\":\"School Portal\",\"files\":[{\"path\":\"index.html\",\"content\":\"<!doctype html><html><head></head><body><h1>School Portal</h1></body></html>\"},{\"path\":\"styles.css\",\"content\":\"body{font-family:system-ui}\"}]}</aurora-artifact>"
+  "Here is the project:
+<aurora-artifact>{\"kind\":\"web_app\",\"title\":\"School Portal\",\"files\":[{\"path\":\"index.html\",\"content\":\"<!doctype html><html><head></head><body><h1>School Portal</h1></body></html>\"},{\"path\":\"styles.css\",\"content\":\"body{font-family:system-ui}\"}]}</aurora-artifact>"
 );
 assert.equal(generated.title, "School Portal");
 assert.equal(generated.files.length, 2);
