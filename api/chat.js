@@ -150,7 +150,7 @@ async function chatHandler(req, res) {
 
     "\nTreat profile details as private context. Do not reveal them unless relevant to the user's request." +
     "\n\n" + buildCoreInstructions(corePlan);
-  const hasMedia = body.messages.some((m) => m && m.media);\n  const wantsRichArtifact = /Create a complete, polished|complete, polished|complete runnable|CURRENT PROJECT SOURCE FILES|Create a useful, well-structured editable spreadsheet/i.test(liveToolContext);\n  const responseTokenLimit = wantsRichArtifact || hasMedia ? 8192 : 1200;
+  const hasMedia = body.messages.some((m) => m && m.media);\n  const wantsRichArtifact = /Create a complete, polished|complete, polished|complete runnable|complete, coherent code files|CURRENT PROJECT SOURCE FILES|Create a useful, well-structured editable spreadsheet/i.test(liveToolContext);\n  const responseTokenLimit = wantsRichArtifact || hasMedia ? 8192 : 1200;
 
   const payload = {
     systemInstruction: { parts: [{ text: systemText }] },
