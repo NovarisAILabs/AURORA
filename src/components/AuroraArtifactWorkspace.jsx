@@ -138,13 +138,13 @@ function csvHtml(source) {
   return "<table><thead><tr>" + rows[0].map(cell => "<th>" + escapeHtml(cell) + "</th>").join("") + "</tr></thead><tbody>" + rows.slice(1).map(row => "<tr>" + rows[0].map((_, i) => "<td>" + escapeHtml(row[i] || "") + "</td>").join("") + "</tr>").join("") + "</tbody></table>";
 }
 function projectPreviewStatus(files) {
-  const htmlFile = files.find(file => /(^|\\/)index\\.html?$/i.test(file.path)) || files.find(file => /\\.html?$/i.test(file.path));
-  const packageFile = files.find(file => /(^|\\/)package\\.json$/i.test(file.path));
+  const htmlFile = files.find(file => /(^|\/)index\.html?$/i.test(file.path)) || files.find(file => /\.html?$/i.test(file.path));
+  const packageFile = files.find(file => /(^|\/)package\.json$/i.test(file.path));
   let manifest = {};
   try { manifest = packageFile ? JSON.parse(packageFile.content) : {}; } catch {}
   const dependencies = { ...(manifest.dependencies || {}), ...(manifest.devDependencies || {}) };
-  const framework = Object.keys(dependencies).find(name => /^(react|react-dom|vue|@angular\\/core|svelte|next|nuxt|vite|astro)$/i.test(name));
-  const moduleEntry = htmlFile && /<script\\b[^>]*type\\s*=\\s*["']module["']/i.test(htmlFile.content);
+  const framework = Object.keys(dependencies).find(name => /^(react|react-dom|vue|@angular\/core|svelte|next|nuxt|vite|astro)$/i.test(name));
+  const moduleEntry = htmlFile && /<script\b[^>]*type\\s*=\\s*["']module["']/i.test(htmlFile.content);
   if (framework || moduleEntry) return { ready:false, reason:"This project uses " + (framework || "JavaScript modules") + ". Its source files are imported safely, but this Canvas needs a built static version with an index.html and bundled assets to run it. The original upload is preserved." };
   if (!htmlFile) return { ready:false, reason:"The project files are imported. A live browser preview needs an index.html entry point; this upload currently contains source files only. You can still inspect and edit the code here." };
   return { ready:true, reason:"Preview generated from the uploaded HTML, CSS and JavaScript files." };
@@ -154,12 +154,12 @@ function previewHtml(artifact, files) {
   if (!status.ready && artifact?.source === "uploaded_project") {
     return "<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{margin:0;background:#0b1220;color:#e8f1ff;font:15px/1.6 system-ui,sans-serif;display:grid;min-height:100vh;place-items:center;padding:24px;box-sizing:border-box}.panel{max-width:560px;padding:28px;border:1px solid #31445f;border-radius:18px;background:#111e31}h2{margin:0 0 12px;font-size:20px}p{color:#b6c7dc;margin:0}</style></head><body><main class='panel'><h2>Project imported successfully</h2><p>" + escapeHtml(status.reason) + "</p></main></body></html>";
   }
-  const htmlFile = files.find(file => /(^|\\/)index\\.html?$/i.test(file.path)) || files.find(file => /\\.html?$/i.test(file.path));
+  const htmlFile = files.find(file => /(^|\/)index\.html?$/i.test(file.path)) || files.find(file => /\.html?$/i.test(file.path));
   let html;
   if (htmlFile) {
     html = htmlFile.content;
-    const css = files.filter(file => file.path.endsWith(".css")).map(file => "<style>" + file.content.replace(/<\/style/gi, "<\\/style") + "</style>").join("\n");
-    const scripts = files.filter(file => file.path.endsWith(".js") && !/node_modules/i.test(file.path)).map(file => "<script>" + file.content.replace(/<\/script/gi, "<\\/script") + "<\/script>").join("\n");
+    const css = files.filter(file => file.path.endsWith(".css")).map(file => "<style>" + file.content.replace(/<\/style/gi, "<\/style") + "</style>").join("\n");
+    const scripts = files.filter(file => file.path.endsWith(".js") && !/node_modules/i.test(file.path)).map(file => "<script>" + file.content.replace(/<\/script/gi, "<\/script") + "<\/script>").join("\n");
     html = html.replace(/<script\b[^>]*\bsrc\s*=\s*["'][^"']+["'][^>]*>[\s\S]*?<\/script>/gi, "");
     html = html.replace(/<link\b[^>]*href\s*=\s*["']https?:[^"']+["'][^>]*>/gi, "");
     html = html.replace(/<iframe\b[\s\S]*?<\/iframe>/gi, "");
