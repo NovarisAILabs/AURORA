@@ -176,12 +176,17 @@ function FormattedMessage({ content, onChoice }) {
     }
   }
   const blocks = [];
-  let listItems = [], listType = "", codeLines = [], inCode = false, tableRows = [];
+  let listItems = [], listType = "", taskItems = [], codeLines = [], inCode = false, tableRows = [];
   const flushList = () => {
     if (!listItems.length) return;
     const ListTag = listType === "number" ? "ol" : "ul";
     blocks.push(<ListTag className="message-list" key={"list-" + blocks.length}>{listItems.map((item, index) => <li key={index}>{renderInlineText(item, "li-" + blocks.length + "-" + index)}</li>)}</ListTag>);
     listItems = []; listType = "";
+  };
+  const flushTasks = () => {
+    if (!taskItems.length) return;
+    blocks.push(<InteractiveChecklist items={taskItems} key={"tasks-" + blocks.length}/>);
+    taskItems = [];
   };
   const flushCode = () => {
     if (!codeLines.length) return;
@@ -203,7 +208,7 @@ function FormattedMessage({ content, onChoice }) {
   let skipFlow = false;
   visibleLines.forEach((line, index) => {
     if (inferredFlow && index === flowStart) {
-      flushList(); flushTable();
+      flushList(); flushTasks(); flushTable();
       blocks.push(<StructuredVisual data={inferredFlow} key={"inferred-flow-" + index} />);
       skipFlow = true;
       return;
@@ -211,7 +216,7 @@ function FormattedMessage({ content, onChoice }) {
     if (skipFlow && index > flowStart && index <= flowEnd) return;
     if (skipFlow && index > flowEnd) skipFlow = false;
     if (/^\s*\x60{3}/.test(line)) {
-      flushList(); flushTable();
+      flushList(); flushTasks(); flushTable();
       if (inCode) { flushCode(); inCode = false; }
       else { inCode = true; codeLines = []; }
       return;
@@ -219,8 +224,11 @@ function FormattedMessage({ content, onChoice }) {
     if (inCode) { codeLines.push(line); return; }
     const trimmed = line.trim();
     const isTableRow = trimmed.includes("|") && /^\|?.+\|.+\|?$/.test(trimmed);
-    if (isTableRow) { flushList(); tableRows.push(parseTableRow(trimmed)); return; }
+    if (isTableRow) { flushList(); flushTasks(); tableRows.push(parseTableRow(trimmed)); return; }
     flushTable();
+    const task = trimmed.match(/^(?:[-*]|\d+[.)])\s+\[([ xX])\]\s+(.+)/);
+    if (task) { flushList(); taskItems.push({ text: task[2], checked: task[1].toLowerCase() === "x" }); return; }
+    flushTasks();
     const structured = findStructuredBlock(trimmed);
     if (structured) { flushList(); blocks.push(<StructuredVisual data={structured} key={"visual-" + index} />); return; }
     const bullet = trimmed.match(/^[-*]\s+(.+)/), numbered = trimmed.match(/^\d+[.)]\s+(.+)/);
@@ -238,9 +246,21 @@ function FormattedMessage({ content, onChoice }) {
     else blocks.push(<p className="message-paragraph" key={"paragraph-" + index}>{renderInlineText(trimmed, "p-" + index)}</p>);
   });
   if (inCode) flushCode();
-  flushList(); flushTable();
+  flushList(); flushTasks(); flushTable();
   return <div className="message-rich-content">{blocks}{choices.length > 0 && <div className="message-choice-group" aria-label="Suggested replies">{choices.map((choice, index) => <button type="button" className="message-choice" key={choice + index} onClick={() => onChoice(choice)}>{choice}<span>â†—</span></button>)}</div>}</div>;
 }
+function InteractiveChecklist({ items }) {
+  const [checked, setChecked] = useState(() => items.map(item => Boolean(item.checked)));
+  const completed = checked.filter(Boolean).length;
+  return <section className="message-checklist" aria-label="Interactive checklist">
+    <div className="message-checklist-header"><strong>Checklist</strong><span>{completed} of {items.length} completed</span></div>
+    <div className="message-checklist-progress" role="progressbar" aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={completed}><span style={{ width: (items.length ? completed / items.length * 100 : 0) + "%" }}/></div>
+    <ul>{items.map((item, index) => <li key={index} className={checked[index] ? "is-checked" : ""}>
+      <label><input type="checkbox" checked={Boolean(checked[index])} onChange={event => setChecked(current => current.map((value, itemIndex) => itemIndex === index ? event.target.checked : value))}/><span>{renderInlineText(item.text, "check-" + index)}</span></label>
+    </li>)}</ul>
+  </section>;
+}
+
 function StructuredVisual({ data }) {
   const safeColor = (value, fallback) => typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
   const safeUrl = (value) => {
@@ -249,6 +269,10 @@ function StructuredVisual({ data }) {
   };
   const title = typeof data?.title === "string" ? data.title : "";
   const description = typeof data?.description === "string" ? data.description : "";
+  if (data?.type === "checklist" && Array.isArray(data.items) && data.items.length) {
+    const items = data.items.slice(0, 30).map(item => typeof item === "string" ? ({ text: item, checked: false }) : ({ text: String(item?.text || item?.title || item?.label || ""), checked: Boolean(item?.checked) })).filter(item => item.text);
+    return <div className="aurora-structured-checklist">{title && <div className="aurora-visual-title">{title}</div>}<InteractiveChecklist items={items}/></div>;
+  }
   if (data && data.type === "flow" && Array.isArray(data.steps) && data.steps.length) {
     const steps = data.steps.slice(0, 8);
     return <div className="aurora-flow-card">{title && <div className="aurora-visual-title">{title}</div>}{steps.map((step, index) => <div className="aurora-flow-step-wrap" key={index}><div className="aurora-flow-step" style={{ background: safeColor(step.color, "#14233a") }}><div className="aurora-flow-step-title">{String(step.title || "Step " + (index + 1))}</div>{step.text && <div className="aurora-flow-step-text">{String(step.text)}</div>}</div>{index < steps.length - 1 && <div className="aurora-flow-arrow" aria-hidden="true">↓</div>}</div>)}</div>;
@@ -280,7 +304,7 @@ function StructuredVisual({ data }) {
 function findStructuredBlock(line) {
   const candidate = line.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
   if (!candidate.startsWith("{") || !candidate.endsWith("}")) return null;
-  try { const parsed = JSON.parse(candidate); if (parsed && ["flow", "card", "live", "research", "action", "map", "metrics", "status"].includes(parsed.type)) return parsed; } catch {}
+  try { const parsed = JSON.parse(candidate); if (parsed && ["flow", "card", "live", "research", "action", "map", "metrics", "status", "checklist"].includes(parsed.type)) return parsed; } catch {}
   return null;
 }
 

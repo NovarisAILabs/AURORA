@@ -8,6 +8,8 @@ for (const type of ["flow", "card", "live", "research", "action", "map", "metric
 }
 assert.match(app, /function StructuredVisual\(\{ data \}\)/);
 assert.match(app, /function findStructuredBlock\(line\)/);
+assert.match(app, /function InteractiveChecklist\(\{ items \}\)/, "chat should render interactive task checklists");
+assert.match(app, /const task = trimmed\.match\(/, "Markdown task syntax should be recognized");
 assert.match(app, /new URL\(String\(value \|\| ""\)\)/, "external links must be protocol-validated");
 assert.match(app, /rel="noreferrer"/);
 assert.match(app, /data\.updatedAt/);
@@ -15,5 +17,7 @@ assert.match(app, /Open in Maps/);
 assert.match(css, /\.aurora-data-card\{/);
 assert.match(css, /\.aurora-metric-grid\{/);
 assert.match(css, /\.aurora-action-list\{/);
+assert.match(css, /\.message-checklist\{/);
+assert.match(css, /\.message-checklist-progress/);
 assert.match(pkg.scripts["test:aurora-vercel-function-count"], /test-aurora-pulse-visual-cards\.cjs/);
 console.log("AURORA Pulse visual-card framework source checks passed.");
