@@ -2062,11 +2062,10 @@ export default function App() {
     const next = queuedChatTasks[0];
     queueRunnerRef.current = true;
     setQueuedChatTasks(current => current.filter(item => item.id !== next.id));
-    const timer = setTimeout(() => {
+    setTimeout(() => {
       queueRunnerRef.current = false;
       sendMessageRef.current?.(next.text);
     }, 0);
-    return () => clearTimeout(timer);
   }, [busy, queuedChatTasks]);
 
   function openTool(kind) {
