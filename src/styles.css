@@ -1512,3 +1512,27 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
   .chat-composer .composer-tool{width:32px!important;height:34px!important;flex-basis:32px!important}
   .chat-composer .send-button{width:36px!important;height:36px!important;flex-basis:36px!important}
 }
+
+
+/* Chat-native interactive checklist and refreshed visual response cards */
+.message-checklist{display:flex;flex-direction:column;gap:10px;min-width:0;padding:14px;border:1px solid rgba(132,190,255,.2);border-radius:15px;background:linear-gradient(145deg,rgba(22,34,56,.88),rgba(10,17,31,.92));box-shadow:inset 0 1px 0 rgba(255,255,255,.035),0 10px 26px rgba(0,0,0,.12)}
+.message-checklist-header{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#eef6ff;font-size:12px}
+.message-checklist-header span{color:#9fb2ca;font-size:10px;font-weight:650}
+.message-checklist-progress{height:5px;border-radius:99px;overflow:hidden;background:rgba(255,255,255,.09)}
+.message-checklist-progress>span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#48c6dc,#9b8cff);transition:width .18s ease}
+.message-checklist ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.message-checklist li{border-radius:9px;transition:background .15s ease}
+.message-checklist li:hover{background:rgba(255,255,255,.035)}
+.message-checklist li label{display:flex;align-items:flex-start;gap:10px;padding:8px 7px;color:#dce7f5;font-size:12px;line-height:1.6;cursor:pointer}
+.message-checklist li input{appearance:none;flex:0 0 17px;width:17px;height:17px;margin:1px 0 0;border:1.5px solid rgba(177,198,224,.55);border-radius:5px;background:rgba(0,0,0,.18);cursor:pointer;display:grid;place-items:center}
+.message-checklist li input:checked{border-color:#65d5cb;background:#39b9ad}
+.message-checklist li input:checked:after{content:"";width:8px;height:4px;border-left:2px solid #061b1c;border-bottom:2px solid #061b1c;transform:rotate(-45deg) translateY(-1px)}
+.message-checklist li.is-checked label>span{color:#8fa4bd;text-decoration:line-through;text-decoration-color:rgba(143,164,189,.6)}
+.message-checklist li input:focus-visible{outline:2px solid #9bdcff;outline-offset:3px}
+.aurora-structured-checklist{display:grid;gap:8px}
+.message-rich-content .aurora-data-card{width:100%;box-sizing:border-box}
+.message-rich-content .aurora-flow-card,.message-rich-content .aurora-data-card,.message-rich-content .message-checklist{margin:3px 0}
+.message-rich-content .aurora-visual-title{font-size:14px;line-height:1.4;font-weight:750;letter-spacing:-.02em;color:#f2f7ff}
+.message-rich-content .aurora-metric-grid{grid-template-columns:repeat(auto-fit,minmax(115px,1fr))}
+.message-rich-content .aurora-info-items{padding-left:19px;display:grid;gap:6px}
+@media(max-width:600px){.message-checklist{padding:12px;border-radius:13px}.message-checklist li label{font-size:12px;padding:9px 5px}.message-checklist-header span{font-size:9px}.message-rich-content .aurora-visual-title{font-size:13px}}
