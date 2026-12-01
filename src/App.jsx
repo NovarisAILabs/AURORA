@@ -262,6 +262,35 @@ function InteractiveChecklist({ items }) {
   </section>;
 }
 
+function AgentCollaborationReceipt({ collaboration }) {
+  if (!collaboration || !Array.isArray(collaboration.results) || !collaboration.results.length) return null;
+  const completed = collaboration.results.filter(item => ["completed", "completed_with_warnings"].includes(item.status)).length;
+  const statusLabel = collaboration.status === "completed" ? "TEAM COMPLETED" : collaboration.status === "partial" ? "PARTIAL RESULTS" : "TEAM UNAVAILABLE";
+  const describe = value => {
+    if (typeof value === "string") return value;
+    if (!value || typeof value !== "object") return "";
+    return String(value.summary || value.answer || value.output || value.message || value.title || "").trim();
+  };
+  return <section className="aurora-agent-collaboration" aria-label="Agent collaboration results">
+    <div className="aurora-agent-collaboration-head">
+      <span className="aurora-agent-collaboration-icon"><Bot size={15}/></span>
+      <span><strong>Specialist team</strong><small>{completed} of {collaboration.results.length} agents returned results</small></span>
+      <span className={"aurora-agent-collaboration-status status-" + collaboration.status}>{statusLabel}</span>
+    </div>
+    <div className="aurora-agent-collaboration-list">
+      {collaboration.results.map((item, index) => {
+        const summary = describe(item.result || item.agentResult || item.output || item);
+        const state = String(item.status || "unknown").replace(/_/g, " ");
+        return <div className="aurora-agent-collaboration-item" key={item.agentId || index}>
+          <span className={"aurora-agent-collaboration-dot state-" + item.status} aria-hidden="true"/>
+          <div><strong>{String(item.agentName || item.name || item.agentId || "Specialist").replace(/[-_]/g, " ")}</strong><small>{state}</small>{summary && <p>{summary.slice(0, 360)}</p>}{item.errorCode && <small>{String(item.errorCode)}</small>}</div>
+        </div>;
+      })}
+    </div>
+    <div className="aurora-agent-collaboration-foot"><ShieldCheck size={13}/> Advice and analysis only · no external or device actions were executed</div>
+  </section>;
+}
+
 function StructuredVisual({ data }) {
   const safeColor = (value, fallback) => typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
   const safeUrl = (value) => {
@@ -1888,6 +1917,7 @@ export default function App() {
         capabilityDiscoveryContext = "AURORA capability discovery could not complete: " + String(capabilityError?.message || "unknown error").slice(0, 240);
       }
       let agentExecutionContext = "";
+      let agentCollaboration = null;
       if (liveToolResult?.tool === "aurora_agent_execution") {
         agentExecutionContext = "AGENT EXECUTION RECEIPT (registered executor outcome; not proof of external changes):\n" + JSON.stringify({ agentId: liveToolResult.agentId, executionId: liveToolResult.executionId, status: liveToolResult.status, result: liveToolResult.agentResult }).slice(0, 7000);
       }
@@ -1903,12 +1933,14 @@ export default function App() {
               agentIds: selectedAgentIds,
               taskId: "chat-agents-" + Date.now()
             });
+            agentCollaboration = collaboration;
             agentExecutionContext = "AGENT TEAM COLLABORATION RECEIPT (bounded specialist results; side-effecting actions were not executed):\n" +
               JSON.stringify(collaboration).slice(0, 7600);
           } else {
             agentExecutionContext = "AGENT TEAM STATUS: No registered specialist agent is available for this request. Continue with the selected model and state the limitation.";
           }
         } catch (agentTeamError) {
+          agentCollaboration = { status: "unavailable", results: [{ agentId: "team", status: "failed", errorCode: "COLLABORATION_FAILED", result: String(agentTeamError?.message || "Specialist collaboration could not complete.").slice(0, 240) }] };
           agentExecutionContext = "AGENT TEAM STATUS: Specialist collaboration could not complete: " +
             String(agentTeamError?.message || "unknown error").slice(0, 240) +
             ". Continue with the selected model and do not claim agent execution.";
@@ -1937,7 +1969,7 @@ export default function App() {
       const parsedArtifact = buildArtifactFromReply(text, reply, isArtifactRevision ? activeArtifact : null);
       const artifact = parsedArtifact ? { ...parsedArtifact, viewMode: artifactOutputMode } : null;
       const visibleReply = artifact ? reply.replace(/<aurora-artifact>\s*[\s\S]*?\s*<\/aurora-artifact>/i, "I have prepared the updated " + (artifact.kind === "web_app" ? "app preview and source files" : artifact.kind + " artifact") + " below. You can inspect, edit and export it here.") : reply;
-      setMessages((current) => [...current, { role: "assistant", content: visibleReply, artifact, provider: data.provider || "aurora", model: data.model || "", routing: data.routing || null }]);
+      setMessages((current) => [...current, { role: "assistant", content: visibleReply, artifact, provider: data.provider || "aurora", model: data.model || "", routing: data.routing || null, agentCollaboration }]);
       if (soundOn || assistantSessionVoiceReplyRef.current) speak(visibleReply, { force: assistantSessionVoiceReplyRef.current, assistantSession: assistantSessionVoiceReplyRef.current });
     } catch (error) {
       setNotice(error.message || "Couldn't reach AURORA's AI service. Check the Vercel environment variables.");
@@ -2619,7 +2651,7 @@ export default function App() {
                   {messages.map((message, index) => (
                     <div key={index} className={`message-row ${message.role === "user" ? "message-user" : "message-assistant"}${message.role === "assistant" && message.artifact ? " message-has-artifact" : ""}`}>
                       {message.role === "assistant" && <span className="message-avatar"><Sparkles size={15} /></span>}
-                      <div className="message-bubble"><div className="message-label">{message.role === "user" ? "YOU" : (message.provider && message.provider !== "aurora" ? "AURORA · " + String(message.provider).toUpperCase() : "AURORA")}{message.role === "assistant" && message.model ? " · " + message.model : ""}</div>{message.role === "assistant" ? <FormattedMessage content={message.content} onChoice={(choice) => sendMessage(choice)} /> : <p className="message-paragraph">{message.content}</p>}{message.role === "assistant" && message.routing && <div className="aurora-routing-receipt" aria-label="AI routing receipt"><div className="aurora-routing-receipt-head"><span><ShieldCheck size={13}/> Routing receipt</span><span>{message.routing.mode === "manual" ? "Selected provider" : "Automatic routing"}</span></div><div className="aurora-routing-receipt-meta"><span>Task: <b>{String(message.routing.task || "text")}</b></span><span>Intent: <b>{String(message.routing.intent || "general")}</b></span><span>Complexity: <b>{String(message.routing.complexity || "unknown")}</b></span></div>{Array.isArray(message.routing.attemptedProviders) && message.routing.attemptedProviders.length > 0 && <div className="aurora-routing-attempts"><span>Providers tried</span><div>{message.routing.attemptedProviders.map((provider, providerIndex) => <span key={provider + "-" + providerIndex} className={"aurora-routing-provider" + (provider === message.provider ? " is-selected" : "")}>{String(provider).toUpperCase()}{provider === message.provider ? " · ANSWERED" : ""}</span>)}</div></div>}</div>}{message.role === "assistant" && message.artifact && <AuroraArtifactWorkspace artifact={message.artifact} onChange={updated => updateChatArtifact(message.artifact.id, updated)} onImportProject={imported => setMessages(current => [...current, { role: "assistant", content: "I have added the imported project to this chat. Tell me what you would like changed.", artifact: imported }])} />}{message.role === "assistant" && <div className="message-actions"><button type="button" className="message-action" onClick={() => copyAssistantMessage(message.content)}><Copy size={13}/> Copy</button><button type="button" className="speak-message" onClick={() => speak(message.content.replace(/\[\[CHOICES:[\s\S]*?\]\]/g, ""))}><Volume2 size={14}/> Read aloud</button></div>}</div>
+                      <div className="message-bubble"><div className="message-label">{message.role === "user" ? "YOU" : (message.provider && message.provider !== "aurora" ? "AURORA · " + String(message.provider).toUpperCase() : "AURORA")}{message.role === "assistant" && message.model ? " · " + message.model : ""}</div>{message.role === "assistant" ? <FormattedMessage content={message.content} onChoice={(choice) => sendMessage(choice)} /> : <p className="message-paragraph">{message.content}</p>}{message.role === "assistant" && message.agentCollaboration && <AgentCollaborationReceipt collaboration={message.agentCollaboration} />}{message.role === "assistant" && message.routing && <div className="aurora-routing-receipt" aria-label="AI routing receipt"><div className="aurora-routing-receipt-head"><span><ShieldCheck size={13}/> Routing receipt</span><span>{message.routing.mode === "manual" ? "Selected provider" : "Automatic routing"}</span></div><div className="aurora-routing-receipt-meta"><span>Task: <b>{String(message.routing.task || "text")}</b></span><span>Intent: <b>{String(message.routing.intent || "general")}</b></span><span>Complexity: <b>{String(message.routing.complexity || "unknown")}</b></span></div>{Array.isArray(message.routing.attemptedProviders) && message.routing.attemptedProviders.length > 0 && <div className="aurora-routing-attempts"><span>Providers tried</span><div>{message.routing.attemptedProviders.map((provider, providerIndex) => <span key={provider + "-" + providerIndex} className={"aurora-routing-provider" + (provider === message.provider ? " is-selected" : "")}>{String(provider).toUpperCase()}{provider === message.provider ? " · ANSWERED" : ""}</span>)}</div></div>}</div>}{message.role === "assistant" && message.artifact && <AuroraArtifactWorkspace artifact={message.artifact} onChange={updated => updateChatArtifact(message.artifact.id, updated)} onImportProject={imported => setMessages(current => [...current, { role: "assistant", content: "I have added the imported project to this chat. Tell me what you would like changed.", artifact: imported }])} />}{message.role === "assistant" && <div className="message-actions"><button type="button" className="message-action" onClick={() => copyAssistantMessage(message.content)}><Copy size={13}/> Copy</button><button type="button" className="speak-message" onClick={() => speak(message.content.replace(/\[\[CHOICES:[\s\S]*?\]\]/g, ""))}><Volume2 size={14}/> Read aloud</button></div>}</div>
                     </div>
                   ))}
                   {busy && <div className="message-row message-assistant"><span className="message-avatar"><Sparkles size={15} /></span><div className="message-bubble"><div className="message-label">AURORA</div><div className="typing-indicator"><i /><i /><i /></div></div></div>}
