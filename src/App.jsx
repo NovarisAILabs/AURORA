@@ -4,6 +4,7 @@ import { App as CapacitorApp } from "@capacitor/app";
 import { auroraNative as AuroraNative, auroraApiUrl } from "./lib/aurora-native";
 import { auroraSecureStorage } from "./lib/aurora-secure-storage";
 import { auroraRuntime } from "./core/aurora-runtime";
+import { selectAuroraAgentsForMode } from "./core/aurora-agent-mode-router.js";
 import { connectAuroraNativeLifecycle } from "./core/aurora-native-lifecycle";
 import { createPortal } from "react-dom";
 import MapsWorkspace from "./MapsWorkspace";
@@ -1889,6 +1890,29 @@ export default function App() {
       let agentExecutionContext = "";
       if (liveToolResult?.tool === "aurora_agent_execution") {
         agentExecutionContext = "AGENT EXECUTION RECEIPT (registered executor outcome; not proof of external changes):\n" + JSON.stringify({ agentId: liveToolResult.agentId, executionId: liveToolResult.executionId, status: liveToolResult.status, result: liveToolResult.agentResult }).slice(0, 7000);
+      }
+      // Agents mode now runs a real bounded specialist team before model synthesis.
+      // @agent mentions are already executed by the shared surface gateway above.
+      if (chatMode === "agents" && liveToolResult?.tool !== "aurora_agent_execution") {
+        try {
+          const registeredAgentIds = auroraRuntime.agents.list().map(agent => agent.id);
+          const selectedAgentIds = selectAuroraAgentsForMode(text, registeredAgentIds);
+          if (selectedAgentIds.length) {
+            const collaboration = await auroraRuntime.agentOrchestrator.collaborate({
+              request: text,
+              agentIds: selectedAgentIds,
+              taskId: "chat-agents-" + Date.now()
+            });
+            agentExecutionContext = "AGENT TEAM COLLABORATION RECEIPT (bounded specialist results; side-effecting actions were not executed):\n" +
+              JSON.stringify(collaboration).slice(0, 7600);
+          } else {
+            agentExecutionContext = "AGENT TEAM STATUS: No registered specialist agent is available for this request. Continue with the selected model and state the limitation.";
+          }
+        } catch (agentTeamError) {
+          agentExecutionContext = "AGENT TEAM STATUS: Specialist collaboration could not complete: " +
+            String(agentTeamError?.message || "unknown error").slice(0, 240) +
+            ". Continue with the selected model and do not claim agent execution.";
+        }
       }
       if (liveToolResult?.error) {
         setMessages((current) => [...current, { role: "assistant", content: liveToolResult.error }]);
