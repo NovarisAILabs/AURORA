@@ -1814,6 +1814,8 @@ export default function App() {
     const updateWorkflowStep = (id, status, detail) => { if (!workflowSnapshot) return; workflowSnapshot = { ...workflowSnapshot, activities: workflowSnapshot.activities.map(item => item.id === id ? { ...item, status, ...(detail ? { detail } : {}) } : item) }; setLiveWorkflow(workflowSnapshot); };
     const finishWorkflow = status => { if (!workflowSnapshot) return; workflowSnapshot = { ...workflowSnapshot, status, finishedAt: Date.now(), activities: workflowSnapshot.activities.map(item => item.status === "in_progress" ? { ...item, status: status === "failed" ? "failed" : "completed" } : item) }; setLiveWorkflow(workflowSnapshot); };
     if (workflowSnapshot) setLiveWorkflow(workflowSnapshot);
+    const workflowController = new AbortController();
+    if (workflowSnapshot) workflowAbortRef.current = workflowController;
     const modeInstructions = {
       auto: "AUTO WORKSPACE MODE: Understand the goal and choose the most useful available workflow automatically. Keep the conversation in one place; use research, file analysis, visual output, artifact creation or agents only when useful. Keep the user in control.",
       research: "RESEARCH MODE: Use available web research tools when current or external facts matter. Compare credible sources, cite claims close to the text, distinguish verified facts from uncertainty, and never invent citations or pretend to browse.",
@@ -1944,6 +1946,8 @@ export default function App() {
       updateWorkflowStep("route", "in_progress", "Routing the request through AURORA’s available capability tree.");
       const liveToolResult = await auroraRuntime.surfaces.route(text, { surface: "main_chat" });
       updateWorkflowStep("route", "completed", liveToolResult?.tool ? "Invoked capability: " + String(liveToolResult.tool).replace(/_/g, " ") + "." : "No direct local tool was needed; continuing with the AI provider.");
+      if (chatMode !== "agents") updateWorkflowStep("specialists", "completed", "No specialist agents were needed for this request.");
+      else if (liveToolResult?.tool === "aurora_agent_execution") updateWorkflowStep("specialists", "completed", "The explicitly selected agent was routed through its registered executor.");
       let capabilityDiscoveryContext = "";
       try {
         const capabilityPlan = await auroraRuntime.capabilityDiscovery.prepare(text);
@@ -2030,6 +2034,7 @@ export default function App() {
       finishWorkflow(error?.name === "AbortError" ? "cancelled" : "failed");
       setNotice(error.message || "Couldn't reach AURORA's configured AI service.");
     } finally {
+      if (workflowSnapshot?.status === "working") finishWorkflow("completed");
       assistantSessionVoiceReplyRef.current = false;
       workflowAbortRef.current = null;
       setBusy(false);
