@@ -48,11 +48,11 @@ function parseTaggedArtifact(reply) {
   const title = readTag(source, "title").trim();
   const filesBlock = readTag(source, "files");
   if (!kind || !filesBlock) return null;
-  const files = [...filesBlock.matchAll(/<file>\\s*([\\s\\S]*?)\\s*<\\/file>/gi)].map(item => {
+  const files = [...filesBlock.matchAll(/<file>\s*([\s\S]*?)\s*<\/file>/gi)].map(item => {
     const body = item[1];
-    const path = readTag(body, "path").replace(/^<!\\[CDATA\\[([\\s\\S]*)\\]\\]>$/, "$1").trim();
+    const path = readTag(body, "path").replace(/^<!\[CDATA\[([\s\S]*)\]\]>$/, "$1").trim();
     let content = readTag(body, "content");
-    const cdata = content.match(/^<!\\[CDATA\\[([\\s\\S]*)\\]\\]>$/);
+    const cdata = content.match(/^<!\[CDATA\[([\s\S]*)\]\]>$/);
     if (cdata) content = cdata[1];
     else content = content.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
     return { path, content, language: path.split(".").pop().toLowerCase() };
