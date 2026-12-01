@@ -2659,7 +2659,7 @@ export default function App() {
                 <button type="button" className="composer-tool" aria-label="Attach a file" onClick={() => setAttachmentOpen(true)}><Paperclip size={18}/></button>
                 <input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Ask AURORA anything…" aria-label="Ask AURORA anything"/>
                 <button type="button" className={"composer-tool mic-tool" + (listening ? " is-listening" : "")} onClick={toggleMic} aria-label={listening ? "Stop listening" : "Use microphone"}><Mic size={18}/></button>
-                <button className="send-button" type="submit" disabled={!draft.trim() || busy} aria-label="Send to AURORA">{busy ? <span className="mini-loader"/> : <ArrowUp size={20}/>}</button>
+                <button className="send-button" type="submit" disabled={!draft.trim()} aria-label="Send message" title={busy ? "Add to task queue" : "Send message"}><ArrowUp size={20}/></button>
               </form>
               {notice && <div className="notice" role="status">{notice}<button onClick={() => setNotice("")} aria-label="Dismiss message"><X size={14} /></button></div>}
               <section className="home-overview">
