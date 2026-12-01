@@ -5,6 +5,7 @@ import { auroraNative as AuroraNative, auroraApiUrl } from "./lib/aurora-native"
 import { auroraSecureStorage } from "./lib/aurora-secure-storage";
 import { auroraRuntime } from "./core/aurora-runtime";
 import { selectAuroraAgentsForMode } from "./core/aurora-agent-mode-router.js";
+import { classifyAuroraQueuedMessage } from "./core/aurora-smart-task-queue.js";
 import { connectAuroraNativeLifecycle } from "./core/aurora-native-lifecycle";
 import { createPortal } from "react-dom";
 import MapsWorkspace from "./MapsWorkspace";
@@ -647,6 +648,10 @@ export default function App() {
     } catch { return []; }
   });
   const [busy, setBusy] = useState(false);
+  const [queuedChatTasks, setQueuedChatTasks] = useState([]);
+  const activeChatPromptRef = useRef("");
+  const sendMessageRef = useRef(null);
+  const queueRunnerRef = useRef(false);
   const [liveWorkflow, setLiveWorkflow] = useState(() => { try { const saved = JSON.parse(localStorage.getItem("aurora-live-workflow") || "null"); return saved && saved.status === "working" ? { ...saved, status: "interrupted", finishedAt: Date.now() } : saved; } catch { return null; } });
   const workflowAbortRef = useRef(null);
   useEffect(() => { try { if (liveWorkflow) localStorage.setItem("aurora-live-workflow", JSON.stringify({ id: liveWorkflow.id, status: liveWorkflow.status, startedAt: liveWorkflow.startedAt, finishedAt: liveWorkflow.finishedAt || null, activities: (liveWorkflow.activities || []).slice(-12).map(item => ({ id: item.id, label: item.label, status: item.status, detail: item.detail || "" })) })); else localStorage.removeItem("aurora-live-workflow"); } catch {} }, [liveWorkflow]);
@@ -1808,7 +1813,16 @@ export default function App() {
 
   async function sendMessage(textOverride, attachmentOverride = null, artifactOverride = null, displayTextOverride = null) {
     const text = (textOverride ?? draft).trim();
-    if (!text || busy) return;
+    if (!text) return;
+    if (busy) {
+      const kind = classifyAuroraQueuedMessage(text, activeChatPromptRef.current);
+      const queued = { id: "queued-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7), text, kind, queuedAt: Date.now() };
+      setQueuedChatTasks(current => [...current, queued]);
+      setDraft("");
+      setNotice(kind === "follow_up" ? "Added as a follow-up to the current task. It will run when AURORA finishes this step." : "Added as a separate task. It will run after the current task.");
+      return;
+    }
+    activeChatPromptRef.current = text;
     const workflowEnabled = shouldShowAuroraLiveWorkflow({ text, chatMode, attachment: attachmentOverride, artifactRequest: !!artifactOverride || /\\b(create|build|make|generate|develop)\\b.{0,35}\\b(app|website|project|document|artifact|design|image|video)\\b/i.test(text) });
     let workflowSnapshot = workflowEnabled ? { id: "aurora-work-" + Date.now().toString(36), status: "working", startedAt: Date.now(), finishedAt: null, activities: [{ id: "understand", label: "Understanding your request", status: "completed", detail: "Request received and task scope identified." }, { id: "route", label: "Checking available capabilities", status: "waiting", detail: "Checking which AURORA tools and integrations can help." }, { id: "specialists", label: "Coordinating specialist agents", status: "waiting", detail: "Used when specialist collaboration is relevant." }, { id: "response", label: "Preparing the response", status: "waiting", detail: "Waiting for the selected AI provider." }, { id: "deliverable", label: "Preparing and checking the result", status: "waiting", detail: "Preparing any supported preview or deliverable." }] } : null;
     const updateWorkflowStep = (id, status, detail) => { if (!workflowSnapshot) return; workflowSnapshot = { ...workflowSnapshot, activities: workflowSnapshot.activities.map(item => item.id === id ? { ...item, status, ...(detail ? { detail } : {}) } : item) }; setLiveWorkflow(workflowSnapshot); };
@@ -2041,6 +2055,18 @@ export default function App() {
       setBusy(false);
     }
   }
+
+  sendMessageRef.current = sendMessage;
+  useEffect(() => {
+    if (busy || !queuedChatTasks.length || queueRunnerRef.current) return;
+    const next = queuedChatTasks[0];
+    queueRunnerRef.current = true;
+    setQueuedChatTasks(current => current.filter(item => item.id !== next.id));
+    setTimeout(() => {
+      queueRunnerRef.current = false;
+      sendMessageRef.current?.(next.text);
+    }, 0);
+  }, [busy, queuedChatTasks]);
 
   function openTool(kind) {
     if (kind === "creative") {
@@ -2633,7 +2659,7 @@ export default function App() {
                 <button type="button" className="composer-tool" aria-label="Attach a file" onClick={() => setAttachmentOpen(true)}><Paperclip size={18}/></button>
                 <input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Ask AURORA anything…" aria-label="Ask AURORA anything"/>
                 <button type="button" className={"composer-tool mic-tool" + (listening ? " is-listening" : "")} onClick={toggleMic} aria-label={listening ? "Stop listening" : "Use microphone"}><Mic size={18}/></button>
-                <button className="send-button" type="submit" disabled={!draft.trim() || busy} aria-label="Send to AURORA">{busy ? <span className="mini-loader"/> : <ArrowUp size={20}/>}</button>
+                <button className="send-button" type="submit" disabled={!draft.trim()} aria-label="Send message" title={busy ? "Add to task queue" : "Send message"}><ArrowUp size={20}/></button>
               </form>
               {notice && <div className="notice" role="status">{notice}<button onClick={() => setNotice("")} aria-label="Dismiss message"><X size={14} /></button></div>}
               <section className="home-overview">
@@ -2711,6 +2737,7 @@ export default function App() {
                       </div>
                     </div>
                   ))}
+                  {queuedChatTasks.length > 0 && <div className="aurora-chat-queue" role="status" aria-live="polite"><div className="aurora-chat-queue-heading"><strong>Up next · {queuedChatTasks.length}</strong><span>Runs automatically in order</span></div>{queuedChatTasks.map((task, taskIndex) => <div className="aurora-chat-queue-item" key={task.id}><span className="aurora-chat-queue-number">{taskIndex + 1}</span><span className="aurora-chat-queue-copy"><b>{task.kind === "follow_up" ? "Follow-up" : "Separate task"}</b><small>{task.text}</small></span><button type="button" aria-label="Remove queued task" title="Remove from queue" onClick={() => setQueuedChatTasks(current => current.filter(item => item.id !== task.id))}><X size={14}/></button></div>)}</div>}
                   {messages.map((message, index) => (
                     <div key={index} className={`message-row ${message.role === "user" ? "message-user" : "message-assistant"}${message.role === "assistant" && message.artifact ? " message-has-artifact" : ""}`}>
                       {message.role === "assistant" && <span className="message-avatar"><Sparkles size={15} /></span>}
@@ -2733,11 +2760,11 @@ export default function App() {
                     <textarea ref={chatComposerRef} value={draft} onChange={handleComposerChange} onKeyDown={handleComposerKeyDown} rows={1} placeholder="Message AURORA… use @ to select an agent" aria-label="Message AURORA" style={{display:"block",width:"100%",minHeight:38,maxHeight:160,resize:"none",overflowY:"auto",border:0,outline:0,background:"transparent",color:"inherit",font:"inherit",lineHeight:1.45,padding:"8px 2px",boxSizing:"border-box"}} />
                   </div>
                   <button type="button" className={`composer-tool mic-tool ${listening ? "is-listening" : ""}`} onClick={toggleMic} aria-label="Use microphone"><Mic size={18} /></button>
-                  <button className="send-button" type="submit" disabled={!draft.trim() || busy} aria-label="Send message">{busy ? <span className="mini-loader" /> : <ArrowUp size={20} />}</button>
+                  <button className="send-button" type="submit" disabled={!draft.trim()} aria-label="Send message" title={busy ? "Add to task queue" : "Send message"}><ArrowUp size={20} /></button>
                 </form>
 
                 <div className="aurora-artifact-output-picker"><span>Artifact view</span><select value={artifactOutputMode} onChange={event => setArtifactOutputMode(event.target.value)} aria-label="Default artifact view"><option value="preview">Preview only</option><option value="code">Code only</option><option value="split">Preview + Code</option></select></div>
-                <p className="composer-footnote">AURORA can make mistakes. Check important information.</p>
+                <p className="composer-footnote">{busy ? "You can send another message now. AURORA will queue it and continue in order." : "AURORA can make mistakes. Check important information."}</p>
               </div>
               {showSettings && <aside className="settings-panel">
                 <div className="settings-header"><div><p className="panel-eyebrow">PERSONALISE</p><h2>Assistant settings</h2></div><button className="icon-button settings-close" onClick={() => setShowSettings(false)} aria-label="Close settings"><X size={16} /></button></div>
