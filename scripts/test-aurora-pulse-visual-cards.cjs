@@ -8,6 +8,12 @@ for (const type of ["flow", "card", "live", "research", "action", "map", "metric
 }
 assert.match(app, /function StructuredVisual\(\{ data \}\)/);
 assert.match(app, /function findStructuredBlock\(line\)/);
+assert.match(app, /const \[chatMode, setChatMode\] = useState/, "chat should expose persistent hybrid workflow mode");
+assert.match(app, /HYBRID WORKSPACE/, "chat should show the hybrid workspace mode rail");
+for (const mode of ["auto", "research", "create", "analyze", "agents"]) assert.ok(app.includes(mode + ":"), "chat should define " + mode + " mode guidance");
+assert.match(app, /toolContext: \[chatModeInstruction,/, "selected mode guidance must reach the chat backend");
+assert.match(css, /\.aurora-chat-modebar\{/);
+assert.match(css, /\.aurora-mode-chip\.is-active/);
 assert.match(app, /function InteractiveChecklist\(\{ items \}\)/, "chat should render interactive task checklists");
 assert.match(app, /const task = trimmed\.match\(/, "Markdown task syntax should be recognized");
 assert.match(app, /new URL\(String\(value \|\| ""\)\)/, "external links must be protocol-validated");
