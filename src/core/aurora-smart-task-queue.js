@@ -1,4 +1,4 @@
-const CONTINUATION = /^(?:also|and|then|plus|additionally|one more thing|what about|make it|change it|instead|include|don't forget|do not forget|can you also|please also|for that|for this|that one|this one)\\b/i;
+const CONTINUATION = /^(?:also|and|then|plus|additionally|one more thing|what about|make it|change it|instead|include|don't forget|do not forget|can you also|please also|for that|for this|that one|this one)\b/i;
 const GENERIC = new Set(["also","and","then","please","that","this","with","from","make","more","into","your","have","what","about","can","you","for","the","this","that","one","now","just","want","need","should","would","could","help"]);
 
 export function classifyAuroraQueuedMessage(message, activePrompt = "") {
