@@ -36,6 +36,11 @@ assert.match(chat, /provider==='xai'/, 'chat must call the xAI Responses API');
 assert.match(registry, /api: "xai-responses"/, 'xAI must use the Responses API adapter');
 assert.match(chat, /provider==='anthropic'/, 'chat must call the Anthropic Messages API');
 assert.match(chat, /attemptedProviders/, 'chat must report provider fallback attempts');
+assert.match(chat, /classifyProviderFailure/, 'provider failures must be classified into actionable diagnostics');
+assert.match(chat, /authentication_or_permission/, 'authentication failures must be distinguishable from empty replies');
+assert.match(chat, /billing_or_credits/, 'billing failures must be distinguishable from provider outages');
+assert.match(chat, /retryable/, 'provider diagnostics must state whether retrying can help');
+assert.match(chat, /model_or_endpoint/, 'model configuration failures must be actionable');
 assert.match(index, /route === "providers"/, 'metadata must expose provider catalog');
 assert.match(index, /url.pathname === "\/api\/providers"/, 'Worker must expose the providers endpoint');
 
