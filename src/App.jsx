@@ -252,6 +252,36 @@ function FormattedMessage({ content, onChoice }) {
   flushList(); flushTasks(); flushTable();
   return <div className="message-rich-content">{blocks}{choices.length > 0 && <div className="message-choice-group" aria-label="Suggested replies">{choices.map((choice, index) => <button type="button" className="message-choice" key={choice + index} onClick={() => onChoice(choice)}>{choice}<span>â†—</span></button>)}</div>}</div>;
 }
+function AuroraStreamingFormattedMessage({ content, onChoice, onComplete }) {
+  const [visibleLength, setVisibleLength] = useState(0);
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
+  useEffect(() => {
+    setVisibleLength(0);
+    if (!content) { onCompleteRef.current?.(); return undefined; }
+    let cursor = 0;
+    let completed = false;
+    const timer = window.setInterval(() => {
+      const target = Math.min(content.length, cursor + 22);
+      let next = target;
+      if (target < content.length) {
+        const boundary = content.indexOf(" ", target);
+        const lineBreak = content.indexOf("\\n", target);
+        const candidates = [boundary, lineBreak].filter(value => value >= target);
+        if (candidates.length) next = Math.min(...candidates) + 1;
+      }
+      cursor = Math.max(target, next);
+      setVisibleLength(cursor);
+      if (cursor >= content.length) {
+        window.clearInterval(timer);
+        if (!completed) { completed = true; onCompleteRef.current?.(); }
+      }
+    }, 24);
+    return () => window.clearInterval(timer);
+  }, [content]);
+  return <span className="aurora-streaming-text"><FormattedMessage content={content.slice(0, visibleLength)} onChoice={onChoice}/>{visibleLength < content.length && <span className="aurora-streaming-cursor" aria-label="AURORA is writing"/>}</span>;
+}
+
 function InteractiveChecklist({ items }) {
   const [checked, setChecked] = useState(() => items.map(item => Boolean(item.checked)));
   const completed = checked.filter(Boolean).length;
@@ -272,7 +302,7 @@ function shouldShowAuroraLiveWorkflow({ text, chatMode, attachment, artifactRequ
     && (value.trim().split(/\s+/).length >= 5 || /\b(and|then|with|using|including|across|multiple|several)\b/i.test(value));
 }
 function AuroraLiveWorkflow({ workflow, onCancel }) {
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(() => workflow?.status === "working");
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     if (workflow?.status !== "working") return undefined;
@@ -622,6 +652,7 @@ export default function App() {
   const [selectedProvider, setSelectedProvider] = useState(() => { try { return localStorage.getItem("aurora-selected-model-provider") || "auto"; } catch { return "auto"; } });
   const [selectedModel, setSelectedModel] = useState(() => { try { return localStorage.getItem("aurora-selected-model-id") || ""; } catch { return ""; } });
   const [providerWorkspaceOpen, setProviderWorkspaceOpen] = useState(false);
+  const [chatSidebarOpen, setChatSidebarOpen] = useState(false);
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const [chatSessions, setChatSessions] = useState(() => {
     try {
@@ -2044,7 +2075,7 @@ export default function App() {
       const artifact = parsedArtifact ? { ...parsedArtifact, viewMode: artifactOutputMode } : null;
       const visibleReply = artifact ? reply.replace(/<aurora-artifact>\s*[\s\S]*?\s*<\/aurora-artifact>/i, "I have prepared the updated " + (artifact.kind === "web_app" ? "app preview and source files" : artifact.kind + " artifact") + " below. You can inspect, edit and export it here.") : reply;
       finishWorkflow("completed");
-      setMessages((current) => [...current, { role: "assistant", content: visibleReply, artifact, provider: data.provider || "aurora", model: data.model || "", routing: data.routing || null, agentCollaboration, workflow: workflowSnapshot }]);
+      setMessages((current) => [...current, { id: "aurora-message-" + Date.now().toString(36), role: "assistant", content: visibleReply, streaming: true, artifact, provider: data.provider || "aurora", model: data.model || "", routing: data.routing || null, agentCollaboration, workflow: workflowSnapshot }]);
       if (soundOn || assistantSessionVoiceReplyRef.current) speak(visibleReply, { force: assistantSessionVoiceReplyRef.current, assistantSession: assistantSessionVoiceReplyRef.current });
     } catch (error) {
       finishWorkflow(error?.name === "AbortError" ? "cancelled" : "failed");
@@ -2618,7 +2649,7 @@ export default function App() {
       <div className="ambient ambient-right" />
       <header className="topbar">
         <div className="topbar-brand-group">
-          <button type="button" className="topbar-menu-toggle" onClick={() => setNavigationOpen(true)} aria-label="Open navigation" aria-expanded={navigationOpen}><Menu size={20}/></button>
+          <button type="button" className="topbar-menu-toggle" onClick={() => setChatSidebarOpen(true)} aria-label="Open chat navigation" aria-expanded={navigationOpen}><Menu size={20}/></button>
           <button className="brand-lockup" onClick={() => navigate("home")} aria-label="AURORA home">
             <span className="brand-mark"><span /></span>
             <span className="brand-name">AURORA<span className="brand-dot">.</span><small>PERSONAL INTELLIGENCE</small></span>
@@ -2689,22 +2720,23 @@ export default function App() {
 
           {page === "chat" && (
             <motion.section key="chat" className="chat-screen" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.22 }}>
-              <aside className="chatgpt-sidebar" aria-label="AURORA chat navigation">
-                <div className="chatgpt-sidebar-brand"><span className="chatgpt-brand-mark"><Sparkles size={17}/></span><strong>AURORA</strong><button type="button" onClick={() => setNavigationOpen(true)} aria-label="Open all AURORA sections" title="All AURORA sections"><Menu size={17}/></button></div>
-                <button type="button" className="chatgpt-new-chat" onClick={() => { const id = "chat-" + Date.now(); setActiveChatId(id); setMessages([]); setDraft(""); setPage("chat"); setNotice(""); setQueuedChatTasks([]); }}><SquarePen size={17}/><span>New chat</span><kbd>⌘ K</kbd></button>
-                <button type="button" className="chatgpt-side-action" onClick={() => { setHistoryOpen(true); setChatToolsOpen(false); }}><Search size={17}/><span>Search chats</span></button>
+              <button type="button" className={"chat-sidebar-backdrop" + (chatSidebarOpen ? " is-open" : "")} aria-label="Close chat navigation" onClick={() => setChatSidebarOpen(false)} tabIndex={chatSidebarOpen ? 0 : -1}/>
+              <aside className={"chatgpt-sidebar" + (chatSidebarOpen ? " is-open" : "")} aria-label="AURORA chat navigation">
+                <div className="chatgpt-sidebar-brand"><span className="chatgpt-brand-mark"><Sparkles size={17}/></span><strong>AURORA</strong><button type="button" onClick={() => { setChatSidebarOpen(false); setNavigationOpen(true); }} aria-label="Open all AURORA sections" title="All AURORA sections"><Menu size={17}/></button></div>
+                <button type="button" className="chatgpt-new-chat" onClick={() => { const id = "chat-" + Date.now(); setActiveChatId(id); setMessages([]); setDraft(""); setPage("chat"); setNotice(""); setQueuedChatTasks([]); setChatSidebarOpen(false); }}><SquarePen size={17}/><span>New chat</span><kbd>⌘ K</kbd></button>
+                <button type="button" className="chatgpt-side-action" onClick={() => { setHistoryOpen(true); setChatToolsOpen(false); setChatSidebarOpen(false); }}><Search size={17}/><span>Search chats</span></button>
                 <div className="chatgpt-sidebar-section"><span>Your workspace</span>
-                  <button type="button" onClick={() => { setProviderWorkspaceOpen(v => !v); setPage("chat"); }}><Cpu size={16}/>Models</button>
-                  <button type="button" onClick={() => navigate("agents")}><Bot size={16}/>Agents</button>
-                  <button type="button" onClick={() => navigate("tools")}><Command size={16}/>Tools & integrations</button>
-                  <button type="button" onClick={() => navigate("activities")}><Activity size={16}/>Activity</button>
+                  <button type="button" onClick={() => { setProviderWorkspaceOpen(v => !v); setPage("chat"); setChatSidebarOpen(false); }}><Cpu size={16}/>Models</button>
+                  <button type="button" onClick={() => { setChatSidebarOpen(false); navigate("agents"); }}><Bot size={16}/>Agents</button>
+                  <button type="button" onClick={() => { setChatSidebarOpen(false); navigate("tools"); }}><Command size={16}/>Tools & integrations</button>
+                  <button type="button" onClick={() => { setChatSidebarOpen(false); navigate("activities"); }}><Activity size={16}/>Activity</button>
                 </div>
                 <div className="chatgpt-recent-heading">Recent</div>
                 <div className="chatgpt-recent-list">
-                  {chatSessions.slice().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).slice(0,18).map(session => <button type="button" key={session.id} className={session.id === activeChatId ? "is-current" : ""} onClick={() => { setActiveChatId(session.id); setMessages(Array.isArray(session.messages) ? session.messages : []); setDraft(""); setPage("chat"); setNotice(""); setHistoryOpen(false); }}>{session.title || "New conversation"}</button>)}
+                  {chatSessions.slice().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).slice(0,18).map(session => <button type="button" key={session.id} className={session.id === activeChatId ? "is-current" : ""} onClick={() => { setActiveChatId(session.id); setMessages(Array.isArray(session.messages) ? session.messages : []); setDraft(""); setPage("chat"); setNotice(""); setHistoryOpen(false); setChatSidebarOpen(false); }}>{session.title || "New conversation"}</button>)}
                   {!chatSessions.length && <p>Your conversations will appear here.</p>}
                 </div>
-                <div className="chatgpt-sidebar-bottom"><button type="button" onClick={() => { setShowSettings(true); setPage("chat"); }}><Settings2 size={16}/>Settings</button><span>Personal Intelligence</span></div>
+                <div className="chatgpt-sidebar-bottom"><button type="button" onClick={() => { setShowSettings(true); setPage("chat"); setChatSidebarOpen(false); }}><Settings2 size={16}/>Settings</button><span>Personal Intelligence</span></div>
               </aside>
               <div className="chat-column">
                 <div className="chat-heading">
@@ -2760,7 +2792,7 @@ export default function App() {
                   {messages.map((message, index) => (
                     <div key={index} className={`message-row ${message.role === "user" ? "message-user" : "message-assistant"}${message.role === "assistant" && message.artifact ? " message-has-artifact" : ""}`}>
                       {message.role === "assistant" && <span className="message-avatar"><Sparkles size={15} /></span>}
-                      <div className="message-bubble"><div className="message-label">{message.role === "user" ? "YOU" : (message.provider && message.provider !== "aurora" ? "AURORA · " + String(message.provider).toUpperCase() : "AURORA")}{message.role === "assistant" && message.model ? " · " + message.model : ""}</div>{message.role === "assistant" ? <FormattedMessage content={message.content} onChoice={(choice) => sendMessage(choice)} /> : <p className="message-paragraph">{message.content}</p>}{message.role === "assistant" && message.agentCollaboration && <AgentCollaborationReceipt collaboration={message.agentCollaboration} />}{message.role === "assistant" && message.workflow && <AuroraLiveWorkflow workflow={message.workflow}/>}{message.role === "assistant" && message.routing && <div className="aurora-routing-receipt" aria-label="AI routing receipt"><div className="aurora-routing-receipt-head"><span><ShieldCheck size={13}/> Routing receipt</span><span>{message.routing.mode === "manual" ? "Selected provider" : "Automatic routing"}</span></div><div className="aurora-routing-receipt-meta"><span>Task: <b>{String(message.routing.task || "text")}</b></span><span>Intent: <b>{String(message.routing.intent || "general")}</b></span><span>Complexity: <b>{String(message.routing.complexity || "unknown")}</b></span></div>{Array.isArray(message.routing.attemptedProviders) && message.routing.attemptedProviders.length > 0 && <div className="aurora-routing-attempts"><span>Providers tried</span><div>{message.routing.attemptedProviders.map((provider, providerIndex) => <span key={provider + "-" + providerIndex} className={"aurora-routing-provider" + (provider === message.provider ? " is-selected" : "")}>{String(provider).toUpperCase()}{provider === message.provider ? " · ANSWERED" : ""}</span>)}</div></div>}</div>}{message.role === "assistant" && message.artifact && <AuroraArtifactWorkspace artifact={message.artifact} onChange={updated => updateChatArtifact(message.artifact.id, updated)} onImportProject={imported => setMessages(current => [...current, { role: "assistant", content: "I have added the imported project to this chat. Tell me what you would like changed.", artifact: imported }])} />}{message.role === "assistant" && <div className="message-actions"><button type="button" className="message-action" onClick={() => copyAssistantMessage(message.content)}><Copy size={13}/> Copy</button><button type="button" className="speak-message" onClick={() => speak(message.content.replace(/\[\[CHOICES:[\s\S]*?\]\]/g, ""))}><Volume2 size={14}/> Read aloud</button></div>}</div>
+                      <div className="message-bubble"><div className="message-label">{message.role === "user" ? "YOU" : (message.provider && message.provider !== "aurora" ? "AURORA · " + String(message.provider).toUpperCase() : "AURORA")}{message.role === "assistant" && message.model ? " · " + message.model : ""}</div>{message.role === "assistant" ? {message.streaming ? <AuroraStreamingFormattedMessage content={message.content} onChoice={(choice) => sendMessage(choice)} onComplete={() => setMessages(current => current.map(item => item.id === message.id ? { ...item, streaming: false } : item))}/> : <FormattedMessage content={message.content} onChoice={(choice) => sendMessage(choice)} />} : <p className="message-paragraph">{message.content}</p>}{message.role === "assistant" && message.agentCollaboration && <AgentCollaborationReceipt collaboration={message.agentCollaboration} />}{message.role === "assistant" && message.workflow && <AuroraLiveWorkflow workflow={message.workflow}/>}{message.role === "assistant" && message.routing && <div className="aurora-routing-receipt" aria-label="AI routing receipt"><div className="aurora-routing-receipt-head"><span><ShieldCheck size={13}/> Routing receipt</span><span>{message.routing.mode === "manual" ? "Selected provider" : "Automatic routing"}</span></div><div className="aurora-routing-receipt-meta"><span>Task: <b>{String(message.routing.task || "text")}</b></span><span>Intent: <b>{String(message.routing.intent || "general")}</b></span><span>Complexity: <b>{String(message.routing.complexity || "unknown")}</b></span></div>{Array.isArray(message.routing.attemptedProviders) && message.routing.attemptedProviders.length > 0 && <div className="aurora-routing-attempts"><span>Providers tried</span><div>{message.routing.attemptedProviders.map((provider, providerIndex) => <span key={provider + "-" + providerIndex} className={"aurora-routing-provider" + (provider === message.provider ? " is-selected" : "")}>{String(provider).toUpperCase()}{provider === message.provider ? " · ANSWERED" : ""}</span>)}</div></div>}</div>}{message.role === "assistant" && message.artifact && <AuroraArtifactWorkspace artifact={message.artifact} onChange={updated => updateChatArtifact(message.artifact.id, updated)} onImportProject={imported => setMessages(current => [...current, { role: "assistant", content: "I have added the imported project to this chat. Tell me what you would like changed.", artifact: imported }])} />}{message.role === "assistant" && <div className="message-actions"><button type="button" className="message-action" onClick={() => copyAssistantMessage(message.content)}><Copy size={13}/> Copy</button><button type="button" className="speak-message" onClick={() => speak(message.content.replace(/\[\[CHOICES:[\s\S]*?\]\]/g, ""))}><Volume2 size={14}/> Read aloud</button></div>}</div>
                     </div>
                   ))}
                   {busy && <div className="message-row message-assistant"><span className="message-avatar"><Sparkles size={15} /></span><div className="message-bubble"><div className="message-label">AURORA</div>{liveWorkflow?.status === "working" && <AuroraLiveWorkflow workflow={liveWorkflow} onCancel={() => workflowAbortRef.current?.abort()}/>}<div className="typing-indicator"><i /><i /><i /></div></div></div>}{!busy && liveWorkflow && ["failed", "cancelled", "interrupted"].includes(liveWorkflow.status) && <div className="message-row message-assistant"><span className="message-avatar"><Sparkles size={15}/></span><div className="message-bubble"><AuroraLiveWorkflow workflow={liveWorkflow}/></div></div>}
