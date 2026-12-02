@@ -2689,9 +2689,27 @@ export default function App() {
 
           {page === "chat" && (
             <motion.section key="chat" className="chat-screen" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.22 }}>
+              <aside className="chatgpt-sidebar" aria-label="AURORA chat navigation">
+                <div className="chatgpt-sidebar-brand"><span className="chatgpt-brand-mark"><Sparkles size={17}/></span><strong>AURORA</strong><button type="button" onClick={() => setNavigationOpen(true)} aria-label="Open all AURORA sections" title="All AURORA sections"><Menu size={17}/></button></div>
+                <button type="button" className="chatgpt-new-chat" onClick={() => { const id = "chat-" + Date.now(); setActiveChatId(id); setMessages([]); setDraft(""); setPage("chat"); setNotice(""); setQueuedChatTasks([]); }}><SquarePen size={17}/><span>New chat</span><kbd>⌘ K</kbd></button>
+                <button type="button" className="chatgpt-side-action" onClick={() => { setHistoryOpen(true); setChatToolsOpen(false); }}><Search size={17}/><span>Search chats</span></button>
+                <div className="chatgpt-sidebar-section"><span>Your workspace</span>
+                  <button type="button" onClick={() => { setProviderWorkspaceOpen(v => !v); setPage("chat"); }}><Cpu size={16}/>Models</button>
+                  <button type="button" onClick={() => navigate("agents")}><Bot size={16}/>Agents</button>
+                  <button type="button" onClick={() => navigate("tools")}><Command size={16}/>Tools & integrations</button>
+                  <button type="button" onClick={() => navigate("activities")}><Activity size={16}/>Activity</button>
+                </div>
+                <div className="chatgpt-recent-heading">Recent</div>
+                <div className="chatgpt-recent-list">
+                  {chatSessions.slice().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).slice(0,18).map(session => <button type="button" key={session.id} className={session.id === activeChatId ? "is-current" : ""} onClick={() => { setActiveChatId(session.id); setMessages(Array.isArray(session.messages) ? session.messages : []); setDraft(""); setPage("chat"); setNotice(""); setHistoryOpen(false); }}>{session.title || "New conversation"}</button>)}
+                  {!chatSessions.length && <p>Your conversations will appear here.</p>}
+                </div>
+                <div className="chatgpt-sidebar-bottom"><button type="button" onClick={() => { setShowSettings(true); setPage("chat"); }}><Settings2 size={16}/>Settings</button><span>Personal Intelligence</span></div>
+              </aside>
               <div className="chat-column">
                 <div className="chat-heading">
-                  <div className="chat-title-wrap"><span className="mini-orb"><Orb compact speaking={speaking} /></span><div><h1>AURORA <span>CHAT</span></h1><p><span className="live-dot" /> Your assistant is here</p></div></div>
+                  <button type="button" className="chat-sidebar-toggle" onClick={() => setNavigationOpen(true)} aria-label="Open navigation"><Menu size={19}/></button>
+                  <div className="chat-title-wrap"><span className="mini-orb"><Orb compact speaking={speaking} /></span><div><h1>AURORA</h1><p>{selectedProvider === "auto" ? "Auto · Best available model" : String(selectedProvider).toUpperCase() + (selectedModel ? " · " + selectedModel : "")}</p></div></div>
                   <div className="chat-heading-actions">
                     <button className={"icon-button" + (providerWorkspaceOpen ? " is-active" : "")} onClick={() => setProviderWorkspaceOpen(open => !open)} aria-label="Choose AI model" aria-expanded={providerWorkspaceOpen} title="Models and provider workspaces"><Cpu size={18} /></button>
                     <button className="icon-button" onClick={() => { setHistoryOpen((open) => !open); setChatToolsOpen(false); }} aria-label="Chat history" title="Chat history"><History size={18} /></button>
@@ -2758,7 +2776,7 @@ export default function App() {
                         <span style={{width:30,height:30,borderRadius:10,display:"grid",placeItems:"center",background:"rgba(130,115,240,.18)"}}><Bot size={16}/></span><span style={{minWidth:0,flex:1}}><strong style={{display:"block",fontSize:12}}>{agent.name}</strong><small style={{display:"block",opacity:.65,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>@{agent.id} · {agent.description}</small></span>
                       </button>)}
                     </div>}
-                    <textarea ref={chatComposerRef} value={draft} onChange={handleComposerChange} onKeyDown={handleComposerKeyDown} rows={1} placeholder="Message AURORA… use @ to select an agent" aria-label="Message AURORA" style={{display:"block",width:"100%",minHeight:38,maxHeight:160,resize:"none",overflowY:"auto",border:0,outline:0,background:"transparent",color:"inherit",font:"inherit",lineHeight:1.45,padding:"8px 2px",boxSizing:"border-box"}} />
+                    <textarea ref={chatComposerRef} value={draft} onChange={handleComposerChange} onKeyDown={handleComposerKeyDown} rows={1} placeholder="Message AURORA" aria-label="Message AURORA" style={{display:"block",width:"100%",minHeight:38,maxHeight:160,resize:"none",overflowY:"auto",border:0,outline:0,background:"transparent",color:"inherit",font:"inherit",lineHeight:1.45,padding:"8px 2px",boxSizing:"border-box"}} />
                   </div>
                   <button type="button" className={`composer-tool mic-tool ${listening ? "is-listening" : ""}`} onClick={toggleMic} aria-label="Use microphone"><Mic size={18} /></button>
                   <button className="send-button" type="submit" disabled={!draft.trim()} aria-label="Send message" title={busy ? "Add to task queue" : "Send message"}><ArrowUp size={20} /></button>
