@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import {
   inferArtifactRequest,
   buildArtifactFromReply,
@@ -59,5 +60,14 @@ assert.equal(revised.files.find(file => file.path === "index.html").content, "ol
 assert.equal(revised.files.find(file => file.path === "app.js").content, "new");
 assert.equal(revised.revisions.length, 1);
 assert.equal(revised.revisions[0].files.find(file => file.path === "app.js").content, "old");
+
+
+const workspaceSource = await readFile(new URL("../src/components/AuroraArtifactWorkspace.jsx", import.meta.url), "utf8");
+assert.match(workspaceSource, /const storageShim =/);
+assert.match(workspaceSource, /Object\.defineProperty\(window,'localStorage'/);
+assert.match(workspaceSource, /Object\.defineProperty\(window,'sessionStorage'/);
+assert.match(workspaceSource, /storageShim \+ css \+ "<\/head>"/);
+assert.match(workspaceSource, /sandbox="allow-scripts"/);
+assert.doesNotMatch(workspaceSource, /sandbox="allow-scripts allow-same-origin"/);
 
 console.log("AURORA artifact engine tests passed.");
