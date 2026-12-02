@@ -17,9 +17,8 @@ import PredictiveDashboard from "./components/PredictiveDashboard";
 import IntelligenceEcosystemWorkspace from "./components/IntelligenceEcosystemWorkspace";
 import ChatboxPluginDrawer from "./components/ChatboxPluginDrawer.jsx";
 import AuroraNavigationDrawer from "./components/AuroraNavigationDrawer.jsx";
-import ProviderWorkspace from "./components/ProviderWorkspace.jsx";
 import AuroraWorkspace from "./components/AuroraWorkspace.jsx";
-import AuroraArtifactWorkspace, { readArtifactProjectFile } from "./components/AuroraArtifactWorkspace.jsx";
+import { readArtifactProjectFile } from "./components/AuroraArtifactWorkspace.jsx";
 import { inferArtifactRequest, isArtifactPreviewIntent, buildArtifactFromReply, artifactFileContext, inspectArtifactHosting } from "./core/aurora-artifact-engine.js";
 import AgentWorkspace from "./components/AgentWorkspace.jsx";
 import AgentWorkspaceBoundary from "./components/AgentWorkspaceBoundary.jsx";
@@ -653,14 +652,14 @@ export default function App() {
   const [selectedProvider, setSelectedProvider] = useState(() => { try { return localStorage.getItem("aurora-selected-model-provider") || "auto"; } catch { return "auto"; } });
   const [selectedModel, setSelectedModel] = useState(() => { try { return localStorage.getItem("aurora-selected-model-id") || ""; } catch { return ""; } });
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
+  const [messages, setMessages] = useState([]);
   const [busy, setBusy] = useState(false);
   const [queuedChatTasks, setQueuedChatTasks] = useState([]);
   const activeChatPromptRef = useRef("");
   const sendMessageRef = useRef(null);
   const queueRunnerRef = useRef(false);
-  const [liveWorkflow, setLiveWorkflow] = useState(() => { try { const saved = JSON.parse(localStorage.getItem("aurora-live-workflow") || "null"); return saved && saved.status === "working" ? { ...saved, status: "interrupted", finishedAt: Date.now() } : saved; } catch { return null; } });
+  const [liveWorkflow, setLiveWorkflow] = useState(null);
   const workflowAbortRef = useRef(null);
-  useEffect(() => { try { if (liveWorkflow) localStorage.setItem("aurora-live-workflow", JSON.stringify({ id: liveWorkflow.id, status: liveWorkflow.status, startedAt: liveWorkflow.startedAt, finishedAt: liveWorkflow.finishedAt || null, activities: (liveWorkflow.activities || []).slice(-12).map(item => ({ id: item.id, label: item.label, status: item.status, detail: item.detail || "" })) })); else localStorage.removeItem("aurora-live-workflow"); } catch {} }, [liveWorkflow]);
   const [backgroundTaskUpdates, setBackgroundTaskUpdates] = useState(() => Object.fromEntries(auroraRuntime.backgroundTaskQueue().slice(0, 6).map(task => [task.taskId, task])));
   useEffect(() => {
     const updateTask = event => {
