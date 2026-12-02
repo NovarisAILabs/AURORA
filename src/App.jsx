@@ -2778,6 +2778,13 @@ export default function App() {
                   </div>
                   <p className="aurora-mode-description">{({ auto: "One chat. AURORA picks the right tools, format and workflow for each request.", research: "Source-backed answers, multi-source comparisons and structured research reports.", create: "Build apps, documents, spreadsheets and other editable work directly in chat.", analyze: "Inspect files, images and data with grounded findings and clear visual explanations.", agents: "Coordinate multi-step work with agents, progress updates and approval checkpoints." })[chatMode]}</p>
                 </div>
+                <section className="aurora-mobile-team-preview" aria-label="Your AURORA agent team">
+                  <div className="aurora-mobile-team-heading"><span><Sparkles size={13}/> TEAM INTELLIGENCE</span><button type="button" onClick={() => { setPluginDrawerOpen(true); setChatToolsOpen(false); }}>Explore team <ArrowUpRight size={12}/></button></div>
+                  <div className="aurora-mobile-team-members">
+                    <span className="aurora-mobile-team-lead"><Sparkles size={14}/> Lead</span>
+                    {auroraRuntime.agents.list().slice(0, 5).map((agent, index) => <span className="aurora-mobile-team-member" key={agent.id}><i className={"tone-" + (index % 6)}><Bot size={12}/></i>{agent.name}</span>)}
+                  </div>
+                </section>
                 {providerWorkspaceOpen && <ProviderWorkspace selectedProvider={selectedProvider} selectedModel={selectedModel} onSelect={selectProviderWorkspace} onClose={() => setProviderWorkspaceOpen(false)} />}
                 {workspaceOpen && <AuroraWorkspace onClose={() => setWorkspaceOpen(false)} initialPanel="overview" />}
                 {chatToolsOpen && <section className="chat-workspace-shortcuts" id="chat-workspace-shortcuts" aria-label="AURORA workspace shortcuts">
