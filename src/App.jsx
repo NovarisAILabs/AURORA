@@ -634,6 +634,7 @@ export default function App() {
     return () => { cancelled = true; };
   }, []);
   const [page, setPage] = useState("home");
+  useEffect(() => { document.body.classList.toggle("aurora-chat-active", page === "chat"); return () => document.body.classList.remove("aurora-chat-active"); }, [page]);
   const [navigationOpen, setNavigationOpen] = useState(false);
   const [adminData, setAdminData] = useState(null);
   const [adminLoading, setAdminLoading] = useState(false);
@@ -2644,12 +2645,12 @@ export default function App() {
   }
 
   return (
-    <div className="app-shell">
+    <div className={"app-shell" + (page === "chat" ? " chat-app-shell" : "")}>
       <div className="ambient ambient-left" />
       <div className="ambient ambient-right" />
       <header className="topbar">
         <div className="topbar-brand-group">
-          <button type="button" className="topbar-menu-toggle" onClick={() => setChatSidebarOpen(true)} aria-label="Open chat navigation" aria-expanded={navigationOpen}><Menu size={20}/></button>
+          <button type="button" className="topbar-menu-toggle" onClick={() => setNavigationOpen(true)} aria-label="Open chat navigation" aria-expanded={navigationOpen}><Menu size={20}/></button>
           <button className="brand-lockup" onClick={() => navigate("home")} aria-label="AURORA home">
             <span className="brand-mark"><span /></span>
             <span className="brand-name">AURORA<span className="brand-dot">.</span><small>PERSONAL INTELLIGENCE</small></span>
@@ -2740,7 +2741,7 @@ export default function App() {
               </aside>
               <div className="chat-column">
                 <div className="chat-heading">
-                  <button type="button" className="chat-sidebar-toggle" onClick={() => setNavigationOpen(true)} aria-label="Open navigation"><Menu size={19}/></button>
+                  <button type="button" className="chat-sidebar-toggle" onClick={() => setChatSidebarOpen(true)} aria-label="Open navigation"><Menu size={19}/></button>
                   <div className="chat-title-wrap"><span className="mini-orb"><Orb compact speaking={speaking} /></span><div><h1>AURORA</h1><p>{selectedProvider === "auto" ? "Auto · Best available model" : String(selectedProvider).toUpperCase() + (selectedModel ? " · " + selectedModel : "")}</p></div></div>
                   <div className="chat-heading-actions">
                     <button className={"icon-button" + (providerWorkspaceOpen ? " is-active" : "")} onClick={() => setProviderWorkspaceOpen(open => !open)} aria-label="Choose AI model" aria-expanded={providerWorkspaceOpen} title="Models and provider workspaces"><Cpu size={18} /></button>
