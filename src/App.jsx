@@ -266,7 +266,7 @@ function AuroraStreamingFormattedMessage({ content, onChoice, onComplete }) {
       let next = target;
       if (target < content.length) {
         const boundary = content.indexOf(" ", target);
-        const lineBreak = content.indexOf("\\n", target);
+        const lineBreak = content.indexOf("\n", target);
         const candidates = [boundary, lineBreak].filter(value => value >= target);
         if (candidates.length) next = Math.min(...candidates) + 1;
       }
@@ -2650,7 +2650,7 @@ export default function App() {
       <div className="ambient ambient-right" />
       <header className="topbar">
         <div className="topbar-brand-group">
-          <button type="button" className="topbar-menu-toggle" onClick={() => setNavigationOpen(true)} aria-label="Open chat navigation" aria-expanded={navigationOpen}><Menu size={20}/></button>
+          <button type="button" className="topbar-menu-toggle" onClick={() => setNavigationOpen(true)} aria-label="Open navigation" aria-expanded={navigationOpen}><Menu size={20}/></button>
           <button className="brand-lockup" onClick={() => navigate("home")} aria-label="AURORA home">
             <span className="brand-mark"><span /></span>
             <span className="brand-name">AURORA<span className="brand-dot">.</span><small>PERSONAL INTELLIGENCE</small></span>
