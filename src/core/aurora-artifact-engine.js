@@ -15,6 +15,12 @@ function safeArtifactPath(value) {
   return path;
 }
 function extensionOf(path) { return String(path || "").split(".").pop().toLowerCase(); }
+function isArtifactPreviewIntent(prompt) {
+  const text = String(prompt || "").trim();
+  return /\b(?:show|open|view|display|render|preview)\b.{0,90}\b(?:actual\s+)?(?:app|website|project|canvas)\b/i.test(text) ||
+    /\b(?:show|open|view|display)\b.{0,55}\b(?:preview|canvas)\b/i.test(text);
+}
+
 function inferArtifactRequest(prompt) {
   const text = String(prompt || "").trim();
   if (!text) return null;
@@ -165,4 +171,4 @@ function inspectArtifactHosting(runtime) {
 
 function isSupportedArtifactTextPath(path) { return SAFE_EXTENSIONS.has(extensionOf(path)); }
 
-export { inferArtifactRequest, buildArtifactFromReply, normaliseFiles, safeArtifactPath, artifactFileContext, isSupportedArtifactTextPath, inspectArtifactHosting, MIME_BY_EXT };
+export { inferArtifactRequest, isArtifactPreviewIntent, buildArtifactFromReply, normaliseFiles, safeArtifactPath, artifactFileContext, isSupportedArtifactTextPath, inspectArtifactHosting, MIME_BY_EXT };
