@@ -2193,7 +2193,7 @@ export default function App() {
       };
       const userMessage = { role: "user", content: kind === "image" ? (value || "Please describe this image and explain its important details.") : (prompts[kind] || value) };
       if (kind === "image" && toolImage) userMessage.image = toolImage;
-      const response = await fetch(auroraApiUrl("/api/chat"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: [userMessage], profile }) });
+      const response = await fetch(auroraApiUrl("/api/chat"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: prepareAuroraApiMessages([userMessage]), profile }) });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "This tool could not reach AURORA's AI service.");
       const reply = String(data.reply || "").trim();
@@ -2302,7 +2302,7 @@ export default function App() {
         setPulseMessages(items => items.map(item => item.id === pendingId ? { ...item, content: String(liveToolResult.error) + "\n\n" + JSON.stringify(statusCard), pending: false } : item));
         return;
       }
-      const response = await fetch(auroraApiUrl("/api/chat"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: next.slice(-12), profile, toolContext: liveToolResult?.context || "", voiceIntelligence: AURORA_VOICE_INTELLIGENCE }) });
+      const response = await fetch(auroraApiUrl("/api/chat"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: prepareAuroraApiMessages(next.slice(-12)), profile, toolContext: liveToolResult?.context || "", voiceIntelligence: AURORA_VOICE_INTELLIGENCE }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data?.error || "AURORA could not respond right now.");
       const reply = data?.reply || data?.message || data?.content || data?.choices?.[0]?.message?.content || "I received that, but no text reply came back.";
