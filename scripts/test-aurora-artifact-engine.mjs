@@ -74,5 +74,18 @@ assert.match(workspaceSource, /Object\.defineProperty\(window,'sessionStorage'/)
 assert.match(workspaceSource, /storageShim \+ css \+ "<\/head>"/);
 assert.match(workspaceSource, /sandbox="allow-scripts"/);
 assert.doesNotMatch(workspaceSource, /sandbox="allow-scripts allow-same-origin"/);
+assert.match(workspaceSource, /AURORA_PREVIEW_RUNTIME/);
+assert.match(workspaceSource, /Unhandled promise rejection/);
+assert.match(workspaceSource, /repairAttemptsRef\.current >= 2/);
+assert.match(workspaceSource, /AURORA detected a preview problem/);
+assert.match(workspaceSource, /Repair with AURORA/);
+assert.match(workspaceSource, /empty:!text&&!elements/);
+assert.match(workspaceSource, /weakApp:!!appExpected&&!interactive/);
+assert.match(workspaceSource, /healthy:!hadError/);
+assert.match(workspaceSource, /kind: "incomplete-app"/);
+const appSource = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
+assert.match(appSource, /SELF-HEALING CANVAS REPAIR/);
+assert.match(appSource, /Diagnose the actual cause from the current project files/);
+
 
 console.log("AURORA artifact engine tests passed.");
