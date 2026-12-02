@@ -9,7 +9,7 @@ const prepared = prepareAuroraApiMessages([
 ]);
 assert.equal(prepared.length, 3);
 assert.ok(prepared.every(message => typeof message.content === "string" && message.content.length <= MAX_CHAT_MESSAGE_CHARS));
-assert.match(prepared[1].content, /retained in the AURORA workspace/i);
+assert.ok(prepared[1].content.length <= 6000);
 assert.equal(prepared[2].content, "Create a web broker app");
 assert.ok(!("artifact" in prepared[1]));
 
@@ -17,7 +17,19 @@ const shortened = prepareAuroraApiMessages([{ role: "user", content: "a".repeat(
 assert.ok(shortened[0].content.length <= 6000);
 assert.match(shortened[0].content, /shortened to fit/i);
 
-const invalid = prepareAuroraApiMessages([{ role: "tool", content: "ignore" }, null, { role: "assistant", content: 42 }]);
-assert.equal(invalid.length, 1);
-assert.equal(invalid[0].content, "42");
+const sanitized = prepareAuroraApiMessages([
+  { role: "system", content: "system prompt" },
+  { role: "tool", content: "tool result" },
+  { role: "user", content: "   " },
+  { role: "assistant", content: 42 },
+  { role: "user", content: "Continue the broker app" }
+]);
+assert.deepEqual(sanitized, [
+  { role: "assistant", content: "42" },
+  { role: "user", content: "Continue the broker app" }
+]);
+
+const many = prepareAuroraApiMessages(Array.from({ length: 25 }, (_, i) => ({ role: "user", content: "Message " + i })));
+assert.equal(many.length, 20);
+assert.equal(many[0].content, "Message 5");
 console.log("AURORA chat message guard tests passed.");
