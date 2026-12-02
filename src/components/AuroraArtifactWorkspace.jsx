@@ -161,12 +161,13 @@ function previewHtml(artifact, files) {
     html = htmlFile.content;
     const css = files.filter(file => file.path.endsWith(".css")).map(file => "<style>" + file.content.replace(/<\/style/gi, "<\/style") + "</style>").join("\n");
     const scripts = files.filter(file => file.path.endsWith(".js") && !/node_modules/i.test(file.path)).map(file => "<script>" + file.content.replace(/<\/script/gi, "<\/script") + "<\/script>").join("\n");
+    const storageShim = "<script>(function(){function makeStorage(){var values=Object.create(null);return {getItem:function(key){return Object.prototype.hasOwnProperty.call(values,key)?values[key]:null},setItem:function(key,value){values[String(key)]=String(value)},removeItem:function(key){delete values[String(key)]},clear:function(){values=Object.create(null)},key:function(index){return Object.keys(values)[index]||null},get length(){return Object.keys(values).length}}}try{Object.defineProperty(window,\\"localStorage\\",{configurable:true,value:makeStorage()});Object.defineProperty(window,\\"sessionStorage\\",{configurable:true,value:makeStorage()})}catch(error){window.__AURORA_PREVIEW_STORAGE_UNAVAILABLE__=true}})();</script>";
     const diagnostics = "<style>#aurora-preview-runtime-error{display:none;position:fixed;z-index:2147483647;left:12px;right:12px;bottom:12px;max-height:38vh;overflow:auto;padding:14px;border:1px solid #fda4af;border-radius:12px;background:#fff1f2;color:#881337;font:13px/1.5 ui-monospace,monospace;white-space:pre-wrap}</style><script>(function(){function report(message){var box=document.getElementById('aurora-preview-runtime-error');if(!box){box=document.createElement('pre');box.id='aurora-preview-runtime-error';document.body.appendChild(box)}box.style.display='block';box.textContent='Preview encountered a code error\\n'+String(message||'Unknown error').slice(0,1200)}window.addEventListener('error',function(event){report((event.message||'Script error')+(event.filename?'\\n'+event.filename+':'+event.lineno:''))});window.addEventListener('unhandledrejection',function(event){report('Unhandled promise rejection: '+(event.reason&&event.reason.message||event.reason||'Unknown error'))})})();</script>";
     html = html.replace(/<script\b[^>]*\bsrc\s*=\s*["'][^"']+["'][^>]*>[\s\S]*?<\/script>/gi, "");
     html = html.replace(/<link\b[^>]*href\s*=\s*["']https?:[^"']+["'][^>]*>/gi, "");
     html = html.replace(/<iframe\b[\s\S]*?<\/iframe>/gi, "");
     html = html.replace(/<base\b[^>]*>/gi, "");
-    html = html.replace(/<\/head>/i, css + "</head>");
+    html = html.replace(/<\/head>/i, storageShim + css + "</head>");
     html = html.replace(/<\/body>/i, diagnostics + scripts + "</body>");
   } else {
     const file = files.find(item => /\.csv$/i.test(item.path)) || files.find(item => /\.(md|txt)$/i.test(item.path)) || files[0];
