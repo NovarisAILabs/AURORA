@@ -510,7 +510,6 @@ function BottomNav({ active, onNavigate }) {
   const [exploreOpen, setExploreOpen] = useState(false);
   const items = [
     { id: "home", label: "Home", Icon: House },
-    { id: "chat", label: "Chat", Icon: AudioLines },
     { id: "explore", label: "Explore", Icon: Sparkles },
     { id: "insights", label: "Insights", Icon: Activity },
     { id: "profile", label: "Profile", Icon: UserRound }
