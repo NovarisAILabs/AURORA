@@ -1,26 +1,33 @@
 const MAX_CHAT_MESSAGE_CHARS = 6000;
+const ALLOWED_ROLES = new Set(["user", "assistant"]);
+
+function fitText(value, maxChars) {
+  const content = String(value ?? "").trim();
+  if (content.length <= maxChars) return content;
+  const marker = "\n\n[Earlier message shortened to fit the provider limit.]";
+  return content.slice(0, Math.max(0, maxChars - marker.length)).trimEnd() + marker;
+}
 
 export function prepareAuroraApiMessages(messages, maxChars = MAX_CHAT_MESSAGE_CHARS) {
-  return (Array.isArray(messages) ? messages : [])
-    .filter(message => message && ["user", "assistant", "system"].includes(message.role))
+  const safe = (Array.isArray(messages) ? messages : [])
+    .filter(message => message && ALLOWED_ROLES.has(message.role))
     .map(message => {
-      let content = typeof message.content === "string" ? message.content : String(message.content ?? "");
-      if (message.role === "assistant") {
-        const before = content;
-        content = content.replace(/<aurora-artifact>\s*[\s\S]*?\s*<\/aurora-artifact>/gi, "[Previous app artifact is retained in the AURORA workspace.]");
-        if (content.length > maxChars && /(?:<!doctype html>|<html|function\s+render|const\s+DEMO_)/i.test(content)) {
-          content = "[Previous assistant response contained a large app/code artifact. Its editable files are retained separately in the AURORA workspace.]";
-        }
-        if (content === before && content.length > maxChars) {
-          content = content.slice(0, maxChars - 80).trimEnd() + "\n\n[Earlier response text shortened to fit the chat context limit.]";
+      const content = fitText(typeof message.content === "string" ? message.content : String(message.content ?? ""), maxChars);
+      if (!content) return null;
+      const result = { role: message.role, content };
+      if (message.role === "user") {
+        for (const key of ["image", "document", "media"]) {
+          const value = message[key];
+          if (value && typeof value === "object" && !Array.isArray(value)) {
+            result[key] = { mimeType: String(value.mimeType || ""), data: String(value.data || "") };
+            break;
+          }
         }
       }
-      if (content.length > maxChars) {
-        content = content.slice(0, maxChars - 80).trimEnd() + "\n\n[Message shortened to fit the 6,000-character provider limit.]";
-      }
-      const { artifact, workflow, routing, agentCollaboration, ...safeMessage } = message;
-      return { ...safeMessage, content };
-    });
+      return result;
+    })
+    .filter(Boolean);
+  return safe.slice(-20);
 }
 
 export { MAX_CHAT_MESSAGE_CHARS };
