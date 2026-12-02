@@ -19,7 +19,7 @@ import AuroraNavigationDrawer from "./components/AuroraNavigationDrawer.jsx";
 import ProviderWorkspace from "./components/ProviderWorkspace.jsx";
 import AuroraWorkspace from "./components/AuroraWorkspace.jsx";
 import AuroraArtifactWorkspace, { readArtifactProjectFile } from "./components/AuroraArtifactWorkspace.jsx";
-import { inferArtifactRequest, buildArtifactFromReply, artifactFileContext, inspectArtifactHosting } from "./core/aurora-artifact-engine.js";
+import { inferArtifactRequest, isArtifactPreviewIntent, buildArtifactFromReply, artifactFileContext, inspectArtifactHosting } from "./core/aurora-artifact-engine.js";
 import AgentWorkspace from "./components/AgentWorkspace.jsx";
 import AgentWorkspaceBoundary from "./components/AgentWorkspaceBoundary.jsx";
 import AdminAgentFactoryPanel from "./components/AdminAgentFactoryPanel.jsx";
@@ -1877,6 +1877,23 @@ export default function App() {
     const artifactRequest = inferArtifactRequest(text);
     const isArtifactFollowup = Boolean(activeArtifact && /\b(inspect|explain|read|review|understand|summarize|summary|fix|debug|edit|modify|change|update|improve|add|remove|refactor|redesign|continue|project|files|codebase|the code|the app|the website)\b/i.test(text));
     const isArtifactRevision = Boolean(activeArtifact && /\b(edit|modify|fix|change|update|improve|add|remove|refactor|redesign|continue working on)\b/i.test(text));
+    const isArtifactPreviewRequest = Boolean(activeArtifact && isArtifactPreviewIntent(text));
+    if (isArtifactPreviewRequest && !artifactRequest) {
+      setMessages([...nextMessages, {
+        id: "aurora-preview-" + Date.now().toString(36),
+        role: "assistant",
+        content: "Here is the live preview of your existing project. I kept its files unchanged.",
+        streaming: false,
+        artifact: { ...activeArtifact, viewMode: "preview" },
+        provider: "aurora",
+        model: "local-canvas"
+      }]);
+      setDraft("");
+      setPage("chat");
+      setBusy(false);
+      setNotice("");
+      return;
+    }
     const artifactPreflightContext = artifactRequest ? "HOSTING PREFLIGHT (verified AURORA integration catalogue): " + JSON.stringify(inspectArtifactHosting(auroraRuntime)) + ". Publish only if canPublish is true and a project-specific deployment approval is recorded. Otherwise use the local sandbox preview and source export; do not claim a deployment or request secrets in chat." : "";
     setMessages(nextMessages);
     setDraft("");

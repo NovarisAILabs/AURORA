@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
   inferArtifactRequest,
+  isArtifactPreviewIntent,
   buildArtifactFromReply,
   normaliseFiles,
   safeArtifactPath,
@@ -9,6 +10,10 @@ import {
   inspectArtifactHosting
 } from "../src/core/aurora-artifact-engine.js";
 
+assert.equal(isArtifactPreviewIntent("I need the preview of the actual app"), true);
+assert.equal(isArtifactPreviewIntent("Show me the live canvas"), true);
+assert.equal(isArtifactPreviewIntent("Create a new student management app"), false);
+assert.equal(isArtifactPreviewIntent("Add attendance reports to the app"), false);
 assert.equal(inferArtifactRequest("Build me a website for a school").kind, "web_app");
 assert.equal(inferArtifactRequest("Create a broker web app").kind, "web_app");
 assert.equal(inferArtifactRequest("Design a responsive dashboard for my project").kind, "web_app");
