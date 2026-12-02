@@ -2901,7 +2901,7 @@ export default function App() {
                   <button type="button" className="outline-action" onClick={() => AuroraNative.openAccessibilitySettings().catch((error) => setScreenReadMessage(error?.message || "Could not open Accessibility settings."))} disabled={!AuroraNative.isAndroid()}>Accessibility settings <ArrowUpRight size={15}/></button>
                 </div>
                 {screenReadMessage && <p role="status" style={{ color: "#b9d9ec", fontSize: 12, lineHeight: 1.6, margin: "12px 0 0" }}>{screenReadMessage}</p>}
-                {screenReadText && <><textarea aria-label="Captured screen text" readOnly value={screenReadText} rows={5} style={{ width: "100%", marginTop: 10, resize: "vertical" }}/><button type="button" className="primary-action" style={{ marginTop: 10 }} onClick={() => setPage("agents")}>Open agent workspace <ArrowUpRight size={16}/></button></>}
+                {screenReadText && <><textarea aria-label="Captured screen text" readOnly value={screenReadText} rows={5} style={{ width: "100%", marginTop: 10, resize: "vertical" }}/></>}
               </section>
             </motion.section>
           )}
