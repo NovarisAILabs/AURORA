@@ -54,6 +54,17 @@ function headersFor(request:Request,env:ChatEnv):Headers {
  if(origin&&(sameOrigin||allowed.has(origin)||preview))h.set('Access-Control-Allow-Origin',origin);return h;
 }
 function reply(body:unknown,h:Headers,status=200):Response{return new Response(JSON.stringify(body),{status,headers:h})}
+function classifyProviderFailure(status:number,message:string):{category:string;action:string;retryable:boolean}{
+ const value=message.toLowerCase();
+ if(status===401||status===403)return {category:'authentication_or_permission',action:'Check that this provider API key is valid, active, and permitted for the selected model.',retryable:false};
+ if(status===402||/billing|credit|quota.*billing|insufficient.*credit/.test(value))return {category:'billing_or_credits',action:'Check the provider account billing, credits, and usage limits.',retryable:false};
+ if(status===429)return {category:'rate_limit',action:'The provider is rate-limiting requests. Wait briefly or enable another provider.',retryable:true};
+ if(status===404)return {category:'model_or_endpoint',action:'Check the configured model name and provider endpoint compatibility.',retryable:false};
+ if(status===400)return {category:'request_rejected',action:'The provider rejected this request. Check model support and attachment format.',retryable:false};
+ if(status===0||/timeout|timed out|abort|network|fetch failed/.test(value))return {category:'network_or_timeout',action:'The provider did not respond in time. Retry, or check provider connectivity.',retryable:true};
+ if(status>=500)return {category:'provider_upstream',action:'The provider service returned an upstream error. Retry or use another configured provider.',retryable:true};
+ return {category:'empty_or_unexpected_reply',action:'The provider responded without usable text. Check its model response format and configuration.',retryable:true};
+}
 function text(value:unknown,max=300):string{return typeof value==='string'?value.trim().slice(0,max):''}
 function buildVoiceIntelligenceInstructions():string{
  return [
@@ -223,9 +234,12 @@ export async function handleChat(request:Request,env:ChatEnv):Promise<Response>{
      return reply({reply:answer,model:data.model||model,provider,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task:route.task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h);
     }
    }else{const candidates=[...new Set([provider===route.selectedProvider?route.selectedModel:resolveProviderModel(env,provider,task), 'gemini-2.5-flash','gemini-2.5-flash-lite','gemini-flash-latest'])];for(const candidate of candidates){model=candidate;response=await fetch(providerEndpoint(provider)+'/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers:{'x-goog-api-key':env.GEMINI_API_KEY!,'Content-Type':'application/json'},body:JSON.stringify({systemInstruction:{parts:[{text:systemText}]},contents:geminiContents(body.messages),generationConfig:{temperature:0.7,maxOutputTokens:responseTokenLimit}}),signal:AbortSignal.timeout(18000)});data=await response.json().catch(()=>({}));if(response.ok)break;if(![400,404].includes(response.status))break;}const answer=data?.candidates?.[0]?.content?.parts?.map((p:any)=>typeof p.text==='string'?p.text:'').join('').trim();if(response.ok&&answer){return reply({reply:answer,model,provider,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task:route.task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h)}}
-   const status=response.status;const message=text(data?.error?.message,140)||'Provider returned no reply';failures.push({provider,status,message});
-  }catch(e:any){failures.push({provider,status:0,message:text(e?.message,140)||'Provider request failed'})}
+   const status=response.status;const message=text(data?.error?.message,180)||'Provider returned no usable reply';const failureClass=classifyProviderFailure(status,message);failures.push({provider,status,message,code:text(data?.error?.code||data?.error?.type,80),model, ...failureClass});
+  }catch(e:any){const message=text(e?.message,180)||'Provider request failed';const failureClass=classifyProviderFailure(0,message);failures.push({provider,status:0,message,model:'',...failureClass})}
  }
  const limited=failures.some(x=>x.status===429),timedOut=failures.some(x=>x.status===0);
- return reply({error:'AURORA could not get a response from any configured AI provider. '+(failures[failures.length-1]?.message||''),diagnostic:{providersTried:failures.map(x=>x.provider),failures:failures.map(x=>({provider:x.provider,status:x.status})),routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task:route.task,attemptedProviders}}},h,limited?429:timedOut?504:502);
+ const lastFailure=failures[failures.length-1];
+ const primaryCategory=lastFailure?.category||'provider_unavailable';
+ const userMessage=primaryCategory==='authentication_or_permission'?'AURORA reached the AI provider, but its credentials or model permissions were rejected.':primaryCategory==='billing_or_credits'?'AURORA reached the AI provider, but its account has no available credits or billing capacity.':primaryCategory==='rate_limit'?'AURORA providers are temporarily rate-limiting requests.':primaryCategory==='model_or_endpoint'?'AURORA could not find a configured model at the selected provider.':primaryCategory==='request_rejected'?'An AI provider rejected the request format or selected model.':primaryCategory==='network_or_timeout'?'AURORA could not reach an AI provider before the request timed out.':'AURORA received no usable reply from its configured AI providers.';
+ return reply({error:userMessage,diagnostic:{category:primaryCategory,message:lastFailure?.message||'No provider returned a usable reply.',action:lastFailure?.action||'Check the provider configuration and retry.',retryable:failures.some(x=>x.retryable),providersTried:failures.map(x=>x.provider),failures:failures.map(x=>({provider:x.provider,status:x.status,category:x.category,message:x.message,code:x.code||undefined,model:x.model||undefined,action:x.action})),routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task:route.task,attemptedProviders}}},h,limited?429:timedOut?504:502);
 }
