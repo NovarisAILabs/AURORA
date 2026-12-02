@@ -8,14 +8,13 @@ for (const type of ["flow", "card", "live", "research", "action", "map", "metric
 }
 assert.match(app, /function StructuredVisual\(\{ data \}\)/);
 assert.match(app, /function findStructuredBlock\(line\)/);
-assert.match(app, /const \[chatMode, setChatMode\] = useState/, "chat should expose persistent hybrid workflow mode");
-assert.match(app, /HYBRID WORKSPACE/, "chat should show the hybrid workspace mode rail");
+assert.ok(!app.includes('{page === "chat" && ('), "the retired main Chat page must not be rendered");
+assert.ok(!app.includes("HYBRID WORKSPACE"), "the retired main Chat mode rail must not remain in the UI");
 for (const mode of ["auto", "research", "create", "analyze", "agents"]) assert.ok(app.includes(mode + ":"), "chat should define " + mode + " mode guidance");
 assert.match(app, /const baseToolContext = \[chatModeInstruction,/, "selected mode guidance must be included in the shared chat context");
 assert.match(app, /toolContext: stageContext/, "the selected mode guidance must be sent in each model stage request");
 assert.match(app, /runAuroraDeepWork\(/, "complex tasks must use the multi-stage deep-work engine");
-assert.match(css, /\.aurora-chat-modebar\{/);
-assert.match(css, /\.aurora-mode-chip\.is-active/);
+
 assert.match(app, /function InteractiveChecklist\(\{ items \}\)/, "chat should render interactive task checklists");
 assert.match(app, /const task = trimmed\.match\(/, "Markdown task syntax should be recognized");
 assert.match(app, /new URL\(String\(value \|\| ""\)\)/, "external links must be protocol-validated");
@@ -28,4 +27,4 @@ assert.match(css, /\.aurora-action-list\{/);
 assert.match(css, /\.message-checklist\{/);
 assert.match(css, /\.message-checklist-progress/);
 assert.match(pkg.scripts["test:aurora-vercel-function-count"], /test-aurora-pulse-visual-cards\.cjs/);
-console.log("AURORA Pulse visual-card framework source checks passed.");
+console.log("AURORA visual-card framework checks passed; the main Chat page is retired.");

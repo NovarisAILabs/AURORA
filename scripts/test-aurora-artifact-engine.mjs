@@ -84,8 +84,8 @@ assert.match(workspaceSource, /weakApp:!!appExpected&&!interactive/);
 assert.match(workspaceSource, /healthy:!hadError/);
 assert.match(workspaceSource, /kind: "incomplete-app"/);
 const appSource = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
-assert.match(appSource, /SELF-HEALING CANVAS REPAIR/);
-assert.match(appSource, /Diagnose the actual cause from the current project files/);
+assert.ok(!appSource.includes('{page === "chat" && ('), "the retired Chat page must not mount the chat-owned artifact preview");
+assert.doesNotMatch(appSource, /SELF-HEALING CANVAS REPAIR/, "the removed chat page must not retain its repair callback");
 
 
 console.log("AURORA artifact engine tests passed.");

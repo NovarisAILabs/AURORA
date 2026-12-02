@@ -47,9 +47,9 @@ assert.match(index, /url.pathname === "\/api\/providers"/, 'Worker must expose t
 assert.match(ui, /\/api\/providers/, 'provider workspace must read live server catalogue');
 assert.match(ui, /NOT CONNECTED/, 'provider workspace must distinguish unconfigured providers');
 assert.match(ui, /Microsoft ecosystem/, 'Microsoft must be represented as a separate integration ecosystem');
-assert.match(app, /ProviderWorkspace/, 'main chat must integrate the provider workspace');
+assert.doesNotMatch(app, /ProviderWorkspace/, "the retired main Chat page must not embed the provider workspace");
 assert.match(app, /preferredModel/, 'main chat must send the selected model');
 assert.match(app, /aurora-selected-model-provider/, 'provider choice must persist locally');
 assert.doesNotMatch(chat, /const PROVIDERS=\[/, 'chat must not keep a duplicate provider list');
 
-console.log('AURORA provider registry, adapters, routing and provider workspace contracts passed.');
+console.log('AURORA provider registry, adapters and server-side routing contracts passed; the retired Chat page no longer embeds provider controls.');

@@ -17,9 +17,8 @@ import PredictiveDashboard from "./components/PredictiveDashboard";
 import IntelligenceEcosystemWorkspace from "./components/IntelligenceEcosystemWorkspace";
 import ChatboxPluginDrawer from "./components/ChatboxPluginDrawer.jsx";
 import AuroraNavigationDrawer from "./components/AuroraNavigationDrawer.jsx";
-import ProviderWorkspace from "./components/ProviderWorkspace.jsx";
 import AuroraWorkspace from "./components/AuroraWorkspace.jsx";
-import AuroraArtifactWorkspace, { readArtifactProjectFile } from "./components/AuroraArtifactWorkspace.jsx";
+import { readArtifactProjectFile } from "./components/AuroraArtifactWorkspace.jsx";
 import { inferArtifactRequest, isArtifactPreviewIntent, buildArtifactFromReply, artifactFileContext, inspectArtifactHosting } from "./core/aurora-artifact-engine.js";
 import AgentWorkspace from "./components/AgentWorkspace.jsx";
 import AgentWorkspaceBoundary from "./components/AgentWorkspaceBoundary.jsx";
@@ -511,7 +510,6 @@ function BottomNav({ active, onNavigate }) {
   const [exploreOpen, setExploreOpen] = useState(false);
   const items = [
     { id: "home", label: "Home", Icon: House },
-    { id: "chat", label: "Chat", Icon: AudioLines },
     { id: "explore", label: "Explore", Icon: Sparkles },
     { id: "insights", label: "Insights", Icon: Activity },
     { id: "profile", label: "Profile", Icon: UserRound }
@@ -635,7 +633,7 @@ export default function App() {
     return () => { cancelled = true; };
   }, []);
   const [page, setPage] = useState("home");
-  useEffect(() => { document.body.classList.toggle("aurora-chat-active", page === "chat"); return () => document.body.classList.remove("aurora-chat-active"); }, [page]);
+
   const [navigationOpen, setNavigationOpen] = useState(false);
   const [adminData, setAdminData] = useState(null);
   const [adminLoading, setAdminLoading] = useState(false);
@@ -645,50 +643,22 @@ export default function App() {
   const [executorLog, setExecutorLog] = useState([{ role: "system", text: "Executor ready. Try â€œrun system diagnosticsâ€, â€œtest live AI providersâ€, â€œopen tools workspaceâ€, or â€œopen custom schedulesâ€." }]);
   const [providerTests, setProviderTests] = useState(null);
   const [draft, setDraft] = useState("");
-  const [chatMode, setChatMode] = useState(() => { try { return localStorage.getItem("aurora-chat-mode") || "auto"; } catch { return "auto"; } });
-  useEffect(() => { try { localStorage.setItem("aurora-chat-mode", chatMode); } catch {} }, [chatMode]);
+  const [chatMode] = useState("auto");
   const [artifactOutputMode, setArtifactOutputMode] = useState("preview");
   const chatComposerRef = useRef(null);
   const [agentMention, setAgentMention] = useState({ open: false, query: "", start: 0, end: 0 });
   const agentMentionMatches = useMemo(() => auroraRuntime.agents.list().filter(agent => !agentMention.query || (agent.name + " " + agent.id + " " + agent.description).toLowerCase().includes(agentMention.query.toLowerCase())).slice(0, 7), [agentMention.query]);
   const [selectedProvider, setSelectedProvider] = useState(() => { try { return localStorage.getItem("aurora-selected-model-provider") || "auto"; } catch { return "auto"; } });
   const [selectedModel, setSelectedModel] = useState(() => { try { return localStorage.getItem("aurora-selected-model-id") || ""; } catch { return ""; } });
-  const [providerWorkspaceOpen, setProviderWorkspaceOpen] = useState(false);
-  const [chatSidebarOpen, setChatSidebarOpen] = useState(false);
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
-  const [chatSessions, setChatSessions] = useState(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem("aurora-chat-sessions") || "[]");
-      if (Array.isArray(saved) && saved.length) return saved.filter((s) => s && typeof s.id === "string" && Array.isArray(s.messages));
-      const legacy = JSON.parse(localStorage.getItem("aurora-chat-history") || "[]");
-      if (Array.isArray(legacy) && legacy.length) return [{ id: "chat-legacy", title: String(legacy.find((m) => m?.role === "user")?.content || "Previous conversation").slice(0, 48), messages: legacy.filter((m) => m && ["user", "assistant"].includes(m.role) && typeof m.content === "string").slice(-40), updatedAt: Date.now() }];
-    } catch {}
-    return [];
-  });
-  const recentHomeSessions = useMemo(() => chatSessions.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 3), [chatSessions]);
-  const [activeChatId, setActiveChatId] = useState(() => { try { return localStorage.getItem("aurora-active-chat-id") || (JSON.parse(localStorage.getItem("aurora-chat-sessions") || "[]")[0]?.id) || (JSON.parse(localStorage.getItem("aurora-chat-history") || "[]").length ? "chat-legacy" : ("chat-" + Date.now())); } catch { return "chat-" + Date.now(); } });
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const [chatToolsOpen, setChatToolsOpen] = useState(false);
-  const [pluginDrawerOpen, setPluginDrawerOpen] = useState(false);
-  const [historyQuery, setHistoryQuery] = useState("");
-  const [messages, setMessages] = useState(() => {
-    try {
-      const sessions = JSON.parse(localStorage.getItem("aurora-chat-sessions") || "[]");
-      const activeId = localStorage.getItem("aurora-active-chat-id");
-      const active = Array.isArray(sessions) ? sessions.find((s) => s.id === activeId) : null;
-      if (active && Array.isArray(active.messages)) return active.messages.filter((m) => m && ["user", "assistant"].includes(m.role) && typeof m.content === "string").slice(-40);
-      const legacy = JSON.parse(localStorage.getItem("aurora-chat-history") || "[]");
-      return Array.isArray(legacy) ? legacy.filter((m) => m && ["user", "assistant"].includes(m.role) && typeof m.content === "string").slice(-40) : [];
-    } catch { return []; }
-  });
+  const [messages, setMessages] = useState([]);
   const [busy, setBusy] = useState(false);
   const [queuedChatTasks, setQueuedChatTasks] = useState([]);
   const activeChatPromptRef = useRef("");
   const sendMessageRef = useRef(null);
   const queueRunnerRef = useRef(false);
-  const [liveWorkflow, setLiveWorkflow] = useState(() => { try { const saved = JSON.parse(localStorage.getItem("aurora-live-workflow") || "null"); return saved && saved.status === "working" ? { ...saved, status: "interrupted", finishedAt: Date.now() } : saved; } catch { return null; } });
+  const [liveWorkflow, setLiveWorkflow] = useState(null);
   const workflowAbortRef = useRef(null);
-  useEffect(() => { try { if (liveWorkflow) localStorage.setItem("aurora-live-workflow", JSON.stringify({ id: liveWorkflow.id, status: liveWorkflow.status, startedAt: liveWorkflow.startedAt, finishedAt: liveWorkflow.finishedAt || null, activities: (liveWorkflow.activities || []).slice(-12).map(item => ({ id: item.id, label: item.label, status: item.status, detail: item.detail || "" })) })); else localStorage.removeItem("aurora-live-workflow"); } catch {} }, [liveWorkflow]);
   const [backgroundTaskUpdates, setBackgroundTaskUpdates] = useState(() => Object.fromEntries(auroraRuntime.backgroundTaskQueue().slice(0, 6).map(task => [task.taskId, task])));
   useEffect(() => {
     const updateTask = event => {
@@ -1172,23 +1142,7 @@ export default function App() {
     try { localStorage.setItem("aurora-profile", JSON.stringify(profile)); } catch {}
   }, [profile]);
 
-  useEffect(() => {
-    const safeMessages = messages.slice(-40);
-    try { localStorage.setItem("aurora-chat-history", JSON.stringify(safeMessages)); } catch {}
-    setChatSessions((current) => {
-      const id = activeChatId || ("chat-" + Date.now());
-      const firstUserMessage = safeMessages.find((message) => message.role === "user")?.content || "New conversation";
-      const existing = current.find((session) => session.id === id);
-      const updated = { id, providerId: existing?.providerId || selectedProvider || "auto", title: String(firstUserMessage).replace(/\s+/g, " ").slice(0, 48), messages: safeMessages, updatedAt: Date.now() };
-      return existing ? current.map((session) => session.id === id ? updated : session).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 30) : [updated, ...current].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 30);
-    });
-  }, [messages, activeChatId]);
-  useEffect(() => {
-    try {
-      localStorage.setItem("aurora-chat-sessions", JSON.stringify(chatSessions));
-      if (activeChatId) localStorage.setItem("aurora-active-chat-id", activeChatId);
-    } catch {}
-  }, [chatSessions, activeChatId]);
+  useEffect(() => { ["aurora-chat-history", "aurora-chat-sessions", "aurora-active-chat-id", "aurora-chat-mode", "aurora-live-workflow"].forEach(key => { try { localStorage.removeItem(key); } catch {} }); }, []);
   useEffect(() => { try { localStorage.setItem("aurora-tasks", JSON.stringify(tasks)); } catch {} }, [tasks]);
   useEffect(() => { try { localStorage.setItem("aurora-notes", JSON.stringify(notes)); } catch {} }, [notes]);
   useEffect(() => { try { localStorage.setItem("aurora-reminders", JSON.stringify(reminders)); } catch {} }, [reminders]);
@@ -1424,6 +1378,7 @@ export default function App() {
   function navigate(next) {
     setNavigationOpen(false);
     if (next === "explore") next = "tools";
+    if (next === "chat") next = "home";
     if (next === "pulse") setPulseOpen(true);
     if (next === "tools") setToolScreen("home");
     if (next === "admin" && (!authVerified || !authSession?.access_token || String(authSession?.user?.email || "").toLowerCase() !== "alwerioghenepeace563@gmail.com")) {
@@ -1770,30 +1725,6 @@ export default function App() {
     }
   }
 
-  function selectProviderWorkspace(provider, model = "") {
-    const nextProvider = provider || "auto";
-    if (nextProvider === selectedProvider) {
-      setSelectedModel(model || "");
-      return;
-    }
-    setSelectedProvider(nextProvider);
-    setSelectedModel(model || "");
-    const matching = chatSessions
-      .filter((session) => (session.providerId || "auto") === nextProvider)
-      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
-    if (matching) {
-      setActiveChatId(matching.id);
-      setMessages(Array.isArray(matching.messages) ? matching.messages : []);
-    } else {
-      const id = "chat-" + nextProvider + "-" + Date.now();
-      setActiveChatId(id);
-      setMessages([]);
-    }
-    setDraft("");
-    setNotice("");
-    setPage("chat");
-  }
-
   function handleComposerChange(event) {
     const value = event.target.value;
     const caret = event.target.selectionStart ?? value.length;
@@ -1890,7 +1821,7 @@ export default function App() {
         model: "local-canvas"
       }]);
       setDraft("");
-      setPage("chat");
+      setPage("home");
       setBusy(false);
       setNotice("");
       return;
@@ -1898,7 +1829,7 @@ export default function App() {
     const artifactPreflightContext = artifactRequest ? "HOSTING PREFLIGHT (verified AURORA integration catalogue): " + JSON.stringify(inspectArtifactHosting(auroraRuntime)) + ". Publish only if canPublish is true and a project-specific deployment approval is recorded. Otherwise use the local sandbox preview and source export; do not claim a deployment or request secrets in chat." : "";
     setMessages(nextMessages);
     setDraft("");
-    setPage("chat");
+    setPage("home");
     setBusy(true);
     setNotice("");
     try {
@@ -2169,7 +2100,7 @@ export default function App() {
     setDraft(prompts[kind] || "Help me with: ");
     setNotice("");
     setAttachmentOpen(false);
-    setPage("chat");
+    setPage("home");
   }
 
   function openToolsHome() {
@@ -2574,7 +2505,7 @@ export default function App() {
       const files = await readArtifactProjectFile(file);
       const artifact = { id: "artifact-import-" + Date.now().toString(36), kind: "code_project", title: file.name.replace(/\.zip$/i, ""), files, source: "uploaded_project", previewable: files.some(item => /\.html?$/i.test(item.path)), revisions: [] };
       setMessages(current => [...current, { role: "assistant", content: "I've imported **" + file.name + "** into this chat workspace. Ask me to inspect, explain, fix, redesign or extend it. The original upload remains unchanged.", artifact }]);
-      setPage("chat");
+      setPage("home");
       setNotice("Project imported. Your original file was not modified.");
     } catch (error) {
       setNotice(error?.message || "That project could not be imported.");
@@ -2688,7 +2619,7 @@ export default function App() {
   }
 
   return (
-    <div className={"app-shell" + (page === "chat" ? " chat-app-shell" : "")}>
+    <div className="app-shell">
       <div className="ambient ambient-left" />
       <div className="ambient ambient-right" />
       <header className="topbar">
@@ -2701,7 +2632,7 @@ export default function App() {
         </div>
         <div className="topbar-right">
           <div className="connection-pill"><span className="live-dot" /> YOUR AI COMPANION</div>
-          <button className="icon-button top-settings" onClick={() => { if (page !== "chat") navigate("chat"); setShowSettings((v) => !v); }} aria-label="Open settings"><Settings2 size={19} /></button>
+          <button className="icon-button top-settings" onClick={() => setShowSettings((v) => !v)} aria-label="Open settings"><Settings2 size={19} /></button>
           {authVerified && String(authSession?.user?.email || "").toLowerCase() === "alwerioghenepeace563@gmail.com" && <button className="auth-signout-button" onClick={() => navigate("admin")} aria-label="Open Admin"><ShieldCheck size={15}/><span>Admin</span></button>}
           {authVerified && <button className="auth-signout-button" onClick={handleSignOut} title={"Signed in as " + (authSession?.user?.email || "your account")} aria-label="Sign out"><UserRound size={15}/><span>Sign out</span></button>}
         </div>
@@ -2711,14 +2642,9 @@ export default function App() {
         active={page}
         onClose={() => setNavigationOpen(false)}
         onNavigate={navigate}
-        sessions={chatSessions}
-        activeChatId={activeChatId}
-        onSelectChat={session => { setActiveChatId(session.id); setMessages(Array.isArray(session.messages) ? session.messages : []); setDraft(""); setPage("chat"); setNotice(""); setHistoryOpen(false); setPluginDrawerOpen(false); setProviderWorkspaceOpen(false); setWorkspaceOpen(false); setNavigationOpen(false); }}
-        onNewChat={() => { const id = "chat-" + Date.now(); setActiveChatId(id); setMessages([]); setDraft(""); setPage("chat"); setNotice(""); setHistoryOpen(false); setPluginDrawerOpen(false); setProviderWorkspaceOpen(false); setWorkspaceOpen(false); setNavigationOpen(false); }}
         userLabel={profile.nickname || profile.name || "Your AURORA space"}
         onSignOut={authVerified ? () => { setNavigationOpen(false); handleSignOut(); } : undefined}
-      />
-      <main className={`main-layout page-${page}`}>
+      />      <main className={`main-layout page-${page}`}>
         <AnimatePresence mode="wait">
           {page === "home" && (
             <motion.section key="home" className="home-screen" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.25 }}>
@@ -2730,18 +2656,10 @@ export default function App() {
                 <p className="hero-subtitle">Your day, ideas and intelligence — together.</p>
                 <div className="availability"><span className="live-dot" /> AURORA IS READY WHEN YOU ARE</div>
               </div>
-              <button type="button" className={"home-talk-button" + (listening ? " is-listening" : "")} onClick={toggleMic}><Mic size={17}/>{listening ? "Listening… tap to stop" : "Talk to AURORA"}</button>
-              <form className="home-composer glass-panel" onSubmit={(event) => { event.preventDefault(); sendMessage(); }}>
-                <button type="button" className="composer-tool" aria-label="Attach a file" onClick={() => setAttachmentOpen(true)}><Paperclip size={18}/></button>
-                <input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Ask AURORA anything…" aria-label="Ask AURORA anything"/>
-                <button type="button" className={"composer-tool mic-tool" + (listening ? " is-listening" : "")} onClick={toggleMic} aria-label={listening ? "Stop listening" : "Use microphone"}><Mic size={18}/></button>
-                <button className="send-button" type="submit" disabled={!draft.trim()} aria-label="Send message" title={busy ? "Add to task queue" : "Send message"}><ArrowUp size={20}/></button>
-              </form>
               {notice && <div className="notice" role="status">{notice}<button onClick={() => setNotice("")} aria-label="Dismiss message"><X size={14} /></button></div>}
               <section className="home-overview">
-                <div className="home-section-heading"><div><span className="panel-eyebrow">YOUR WORKSPACE</span><h2>Pick up where you left off</h2></div><button type="button" className="text-action" onClick={() => navigate("chat")}>Open chat <ArrowUpRight size={15}/></button></div>
+                <div className="home-section-heading"><div><span className="panel-eyebrow">YOUR WORKSPACE</span><h2>Pick up where you left off</h2></div></div>
                 <div className="home-quick-grid">
-                  <button type="button" className="home-quick-card" onClick={() => navigate("chat")}><span className="home-quick-icon violet"><AudioLines size={19}/></span><strong>Chat & think</strong><small>Ask questions, learn and create</small></button>
                   <button type="button" className="home-quick-card" onClick={() => navigate("tools")}><span className="home-quick-icon cyan"><Sparkles size={19}/></span><strong>Explore AURORA</strong><small>Discover apps, tools, agents and connections</small></button>
                   <button type="button" className="home-quick-card" onClick={() => navigate("activities")}><span className="home-quick-icon blue"><Activity size={19}/></span><strong>Daily insights</strong><small>Predictive intelligence and your day</small></button>
                   <button type="button" className="home-quick-card" onClick={() => navigate("library")}><span className="home-quick-icon blue"><BookOpen size={19}/></span><strong>Knowledge library</strong><small>Saved notes, sources and knowledge</small></button>
@@ -2755,179 +2673,10 @@ export default function App() {
                     <button type="button" className="home-today-stat" onClick={() => { setActivityTab("calendar"); navigate("activities"); }}><span className="home-today-symbol"><CalendarDays size={16}/></span><strong>{events.filter(item => new Date(item.at).getTime() >= Date.now()).length}</strong><small>Upcoming events</small></button>
                   </div>
                 </div>
-                <div className="home-section-heading home-recent-heading"><div><span className="panel-eyebrow">RECENT CONVERSATIONS</span><h2>Your recent work</h2></div><button type="button" className="text-action" onClick={() => navigate("chat")}>View all <ArrowUpRight size={15}/></button></div>
-                {recentHomeSessions.length ? <div className="home-recent-list">{recentHomeSessions.map(session => <button type="button" className="home-recent-item" key={session.id} onClick={() => { setActiveChatId(session.id); setMessages(Array.isArray(session.messages) ? session.messages : []); navigate("chat"); }}><span className="home-recent-icon"><MessageCircle size={17}/></span><span><strong>{session.title || "Conversation"}</strong><small>{new Date(session.updatedAt || Date.now()).toLocaleDateString()}</small></span><ChevronRight size={17}/></button>)}</div> : <p className="home-recent-empty">Your conversations will appear here when you start chatting.</p>}
               </section>
               <div className="home-footer-note"><ShieldCheck size={13} /> PRIVATE BY DESIGN <span /> BUILT AROUND YOU</div>
             </motion.section>
           )}
-
-          {page === "chat" && (
-            <motion.section key="chat" className="chat-screen" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.22 }}>
-              <button type="button" className={"chat-sidebar-backdrop" + (chatSidebarOpen ? " is-open" : "")} aria-label="Close chat navigation" onClick={() => setChatSidebarOpen(false)} tabIndex={chatSidebarOpen ? 0 : -1}/>
-              <aside className={"chatgpt-sidebar" + (chatSidebarOpen ? " is-open" : "")} aria-label="AURORA chat navigation">
-                <div className="chatgpt-sidebar-brand"><span className="chatgpt-brand-mark"><Sparkles size={17}/></span><strong>AURORA</strong><button type="button" onClick={() => { setChatSidebarOpen(false); setNavigationOpen(true); }} aria-label="Open all AURORA sections" title="All AURORA sections"><Menu size={17}/></button></div>
-                <button type="button" className="chatgpt-new-chat" onClick={() => { const id = "chat-" + Date.now(); setActiveChatId(id); setMessages([]); setDraft(""); setPage("chat"); setNotice(""); setQueuedChatTasks([]); setChatSidebarOpen(false); }}><SquarePen size={17}/><span>New chat</span><kbd>⌘ K</kbd></button>
-                <button type="button" className="chatgpt-side-action" onClick={() => { setHistoryOpen(true); setChatToolsOpen(false); setChatSidebarOpen(false); }}><Search size={17}/><span>Search chats</span></button>
-                <div className="chatgpt-sidebar-section"><span>Your workspace</span>
-                  <button type="button" onClick={() => { setProviderWorkspaceOpen(v => !v); setPage("chat"); setChatSidebarOpen(false); }}><Cpu size={16}/>Models</button>
-                  <button type="button" onClick={() => { setChatSidebarOpen(false); navigate("agents"); }}><Bot size={16}/>Agents</button>
-                  <button type="button" onClick={() => { setChatSidebarOpen(false); navigate("tools"); }}><Command size={16}/>Tools & integrations</button>
-                  <button type="button" onClick={() => { setChatSidebarOpen(false); navigate("activities"); }}><Activity size={16}/>Activity</button>
-                </div>
-                <div className="chatgpt-recent-heading">Recent</div>
-                <div className="chatgpt-recent-list">
-                  {chatSessions.slice().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).slice(0,18).map(session => <button type="button" key={session.id} className={session.id === activeChatId ? "is-current" : ""} onClick={() => { setActiveChatId(session.id); setMessages(Array.isArray(session.messages) ? session.messages : []); setDraft(""); setPage("chat"); setNotice(""); setHistoryOpen(false); setChatSidebarOpen(false); }}>{session.title || "New conversation"}</button>)}
-                  {!chatSessions.length && <p>Your conversations will appear here.</p>}
-                </div>
-                <div className="chatgpt-sidebar-bottom"><button type="button" onClick={() => { setShowSettings(true); setPage("chat"); setChatSidebarOpen(false); }}><Settings2 size={16}/>Settings</button><span>Personal Intelligence</span></div>
-              </aside>
-              <div className="chat-column">
-                <div className="chat-heading">
-                  <button type="button" className="chat-sidebar-toggle" onClick={() => setChatSidebarOpen(true)} aria-label="Open navigation"><Menu size={19}/></button>
-                  <div className="chat-title-wrap"><span className="mini-orb"><Orb compact speaking={speaking} /></span><div><h1>AURORA</h1><p>{selectedProvider === "auto" ? "Auto · Best available model" : String(selectedProvider).toUpperCase() + (selectedModel ? " · " + selectedModel : "")}</p></div></div>
-                  <div className="chat-heading-actions">
-                    <button className={"icon-button" + (providerWorkspaceOpen ? " is-active" : "")} onClick={() => setProviderWorkspaceOpen(open => !open)} aria-label="Choose AI model" aria-expanded={providerWorkspaceOpen} title="Models and provider workspaces"><Cpu size={18} /></button>
-                    <button className="icon-button" onClick={() => { setHistoryOpen((open) => !open); setChatToolsOpen(false); }} aria-label="Chat history" title="Chat history"><History size={18} /></button>
-                    <button className="icon-button" onClick={() => { const id = "chat-" + Date.now(); setActiveChatId(id); setMessages([]); setDraft(""); setHistoryOpen(false); setChatToolsOpen(false); setNotice(""); }} aria-label="New conversation" title="New conversation"><SquarePen size={18} /></button>
-                  </div>
-                </div>
-                <div className="aurora-chat-modebar" role="group" aria-label="Choose chat workflow">
-                  <div className="aurora-chat-modebar-top"><span className="aurora-mode-eyebrow">HYBRID WORKSPACE</span><span className="aurora-mode-status"><i/> {chatMode === "auto" ? "AUTO-ROUTING ON" : chatMode.toUpperCase() + " MODE"}</span></div>
-                  <div className="aurora-chat-modes">
-                    <button type="button" className={chatMode === "auto" ? "aurora-mode-chip is-active" : "aurora-mode-chip"} aria-pressed={chatMode === "auto"} onClick={() => setChatMode("auto")}><Sparkles size={15}/><span>Auto</span></button>
-                    <button type="button" className={chatMode === "research" ? "aurora-mode-chip is-active" : "aurora-mode-chip"} aria-pressed={chatMode === "research"} onClick={() => setChatMode("research")}><Search size={15}/><span>Research</span></button>
-                    <button type="button" className={chatMode === "create" ? "aurora-mode-chip is-active" : "aurora-mode-chip"} aria-pressed={chatMode === "create"} onClick={() => setChatMode("create")}><WandSparkles size={15}/><span>Create</span></button>
-                    <button type="button" className={chatMode === "analyze" ? "aurora-mode-chip is-active" : "aurora-mode-chip"} aria-pressed={chatMode === "analyze"} onClick={() => setChatMode("analyze")}><FileText size={15}/><span>Analyze</span></button>
-                    <button type="button" className={chatMode === "agents" ? "aurora-mode-chip is-active" : "aurora-mode-chip"} aria-pressed={chatMode === "agents"} onClick={() => setChatMode("agents")}><Bot size={15}/><span>Agents</span></button>
-                  </div>
-                  <p className="aurora-mode-description">{({ auto: "One chat. AURORA picks the right tools, format and workflow for each request.", research: "Source-backed answers, multi-source comparisons and structured research reports.", create: "Build apps, documents, spreadsheets and other editable work directly in chat.", analyze: "Inspect files, images and data with grounded findings and clear visual explanations.", agents: "Coordinate multi-step work with agents, progress updates and approval checkpoints." })[chatMode]}</p>
-                </div>
-                <section className="aurora-mobile-team-preview" aria-label="Your AURORA agent team">
-                  <div className="aurora-mobile-team-heading"><span><Sparkles size={13}/> TEAM INTELLIGENCE</span><button type="button" onClick={() => { setPluginDrawerOpen(true); setChatToolsOpen(false); }}>Explore team <ArrowUpRight size={12}/></button></div>
-                  <div className="aurora-mobile-team-members">
-                    <span className="aurora-mobile-team-lead"><Sparkles size={14}/> Lead</span>
-                    {auroraRuntime.agents.list().slice(0, 5).map((agent, index) => <span className="aurora-mobile-team-member" key={agent.id}><i className={"tone-" + (index % 6)}><Bot size={12}/></i>{agent.name}</span>)}
-                  </div>
-                </section>
-                {providerWorkspaceOpen && <ProviderWorkspace selectedProvider={selectedProvider} selectedModel={selectedModel} onSelect={selectProviderWorkspace} onClose={() => setProviderWorkspaceOpen(false)} />}
-                {workspaceOpen && <AuroraWorkspace onClose={() => setWorkspaceOpen(false)} initialPanel="overview" />}
-                {chatToolsOpen && <section className="chat-workspace-shortcuts" id="chat-workspace-shortcuts" aria-label="AURORA workspace shortcuts">
-                  <div className="chat-workspace-shortcuts-heading"><div><span className="panel-eyebrow">QUICK ACCESS</span><strong>Open a workspace</strong></div><button type="button" className="chat-shortcuts-close" onClick={() => setChatToolsOpen(false)} aria-label="Close workspace shortcuts"><X size={15}/></button></div>
-                  <div className="chat-workspace-shortcuts-grid">
-                    <button type="button" onClick={() => { setChatToolsOpen(false); navigate("tools"); }}><WandSparkles size={17}/><span><strong>All tools</strong><small>Utilities and creative tools</small></span><ChevronRight size={15}/></button>
-                    <button type="button" onClick={() => { setChatToolsOpen(false); navigate("maps"); }}><MapPinned size={17}/><span><strong>Maps & places</strong><small>Explore locations and routes</small></span><ChevronRight size={15}/></button>
-                    <button type="button" onClick={() => { setChatToolsOpen(false); navigate("library"); }}><BookOpen size={17}/><span><strong>Knowledge library</strong><small>Return to saved knowledge</small></span><ChevronRight size={15}/></button>
-                    <button type="button" onClick={() => { setChatToolsOpen(false); navigate("activities"); }}><Activity size={17}/><span><strong>Daily insights</strong><small>Tasks, reminders and activity</small></span><ChevronRight size={15}/></button>
-                    <button type="button" onClick={() => { setChatToolsOpen(false); setWorkspaceOpen(true); }}><FileText size={17}/><span><strong>Shared workspace</strong><small>Projects, files, editor and canvas</small></span><ChevronRight size={15}/></button>
-                    <button type="button" onClick={() => { setChatToolsOpen(false); navigate("agents"); }}><Bot size={17}/><span><strong>AI Agents</strong><small>Manage, create and coordinate agents</small></span><ChevronRight size={15}/></button>
-                  </div>
-                </section>}
-                {historyOpen && <div className="chat-history-panel"><div className="chat-history-title"><strong>Previous chats</strong><span>{chatSessions.length} saved</span></div><label className="chat-history-search"><Search size={15}/><input value={historyQuery} onChange={event => setHistoryQuery(event.target.value)} placeholder="Search conversations..." aria-label="Search previous conversations"/>{historyQuery && <button type="button" onClick={() => setHistoryQuery("")} aria-label="Clear search"><X size={13}/></button>}</label>{chatSessions.length === 0 ? <p className="chat-history-empty">Your conversations will appear here as you chat.</p> : (() => { const query = historyQuery.trim().toLowerCase(); const filtered = chatSessions.filter(session => !query || String(session.title || "").toLowerCase().includes(query) || session.messages?.some(message => String(message.content || "").toLowerCase().includes(query))).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)); return filtered.length ? filtered.map(session => <button type="button" className={"chat-history-item " + (session.id === activeChatId ? "chat-history-item-active" : "")} key={session.id} onClick={() => { setActiveChatId(session.id); setMessages(Array.isArray(session.messages) ? session.messages : []); setDraft(""); setHistoryOpen(false); setHistoryQuery(""); setNotice(""); }}>{session.title || "Conversation"}<small>{new Date(session.updatedAt || Date.now()).toLocaleDateString()}</small></button>) : <p className="chat-history-empty">No conversations match “{historyQuery}”.</p>; })()}</div>}
-                {pluginDrawerOpen && <ChatboxPluginDrawer onUse={(prompt) => setDraft(prompt)} onClose={() => setPluginDrawerOpen(false)} onNavigate={() => { setPluginDrawerOpen(false); navigate("agents"); }} />}
-                <div className="messages-area">
-                  {speaking && spokenCaption && <div className="aurora-pulse-live-caption chat-live-caption" role="status" aria-live="polite"><span>AURORA IS SPEAKING</span><p>{spokenCaption}</p></div>}
-                  {messages.length === 0 && <div className="empty-chat"><Orb compact /><span className="empty-chat-kicker">YOUR INTELLIGENT WORKSPACE</span><h2>What shall we work on?</h2><p>Ask a question, explore an idea, share a picture or bring in a document. AURORA can help you work through it.</p><div className="chat-starter-grid"><button type="button" onClick={() => setDraft("Explain a difficult topic to me step by step.")}><GraduationCap size={17}/><span><strong>Help me learn</strong><small>Understand a topic</small></span></button><button type="button" onClick={() => setDraft("Research this topic and show me reliable sources: ")}><Search size={17}/><span><strong>Research something</strong><small>Find information online</small></span></button><button type="button" onClick={() => setAttachmentOpen(true)}><ImageIcon size={17}/><span><strong>Understand an image</strong><small>Share a visual or document</small></span></button></div></div>}
-                  {Object.values(backgroundTaskUpdates).sort((a, b) => String(b.updatedAt || b.queuedAt || "").localeCompare(String(a.updatedAt || a.queuedAt || ""))).slice(0, 3).map(task => (
-                    <div key={"background-task-" + task.taskId} className="message-row message-assistant">
-                      <span className="message-avatar"><Bot size={15} /></span>
-                      <div className="message-bubble" style={{ border: "1px solid rgba(120,170,255,.24)", background: "rgba(90,130,210,.08)" }}>
-                        <div className="message-label">BACKGROUND TASK · {String(task.status || task.eventType || "updated").replace(/_/g, " ").toUpperCase()}</div>
-                        <p className="message-paragraph">{task.title || "AURORA task"}{task.persisted ? " · Interrupted history; review required" : task.stepId ? " · Step " + task.stepId : ""}{task.queuePosition ? " · Queue position " + task.queuePosition : ""}</p>
-                        {!task.persisted && ["queued", "running"].includes(task.status) && <button type="button" className="message-action" onClick={() => auroraRuntime.cancelBackgroundTask(task.taskId)}>Stop task</button>}
-                        {task.verificationStatus && <small style={{ opacity: .7 }}>Verification: {task.verificationStatus.replace(/_/g, " ")}</small>}
-                      </div>
-                    </div>
-                  ))}
-                  {queuedChatTasks.length > 0 && <div className="aurora-chat-queue" role="status" aria-live="polite"><div className="aurora-chat-queue-heading"><strong>Up next · {queuedChatTasks.length}</strong><span>Runs automatically in order</span></div>{queuedChatTasks.map((task, taskIndex) => <div className="aurora-chat-queue-item" key={task.id}><span className="aurora-chat-queue-number">{taskIndex + 1}</span><span className="aurora-chat-queue-copy"><b>{task.kind === "follow_up" ? "Follow-up" : "Separate task"}</b><small>{task.text}</small></span><button type="button" aria-label="Remove queued task" title="Remove from queue" onClick={() => setQueuedChatTasks(current => current.filter(item => item.id !== task.id))}><X size={14}/></button></div>)}</div>}
-                  {messages.map((message, index) => (
-                    <div key={index} className={`message-row ${message.role === "user" ? "message-user" : "message-assistant"}${message.role === "assistant" && message.artifact ? " message-has-artifact" : ""}`}>
-                      {message.role === "assistant" && <span className="message-avatar"><Sparkles size={15} /></span>}
-                      <div className="message-bubble"><div className="message-label">{message.role === "user" ? "YOU" : (message.provider && message.provider !== "aurora" ? "AURORA · " + String(message.provider).toUpperCase() : "AURORA")}{message.role === "assistant" && message.model ? " · " + message.model : ""}</div>{message.role === "assistant" ? (message.streaming ? <AuroraStreamingFormattedMessage content={message.content} onChoice={(choice) => sendMessage(choice)} onComplete={() => setMessages(current => current.map(item => item.id === message.id ? { ...item, streaming: false } : item))}/> : <FormattedMessage content={message.content} onChoice={(choice) => sendMessage(choice)} />) : <p className="message-paragraph">{message.content}</p>}{message.role === "assistant" && message.agentCollaboration && <AgentCollaborationReceipt collaboration={message.agentCollaboration} />}{message.role === "assistant" && message.workflow && <AuroraLiveWorkflow workflow={message.workflow}/>}{message.role === "assistant" && message.routing && <div className="aurora-routing-receipt" aria-label="AI routing receipt"><div className="aurora-routing-receipt-head"><span><ShieldCheck size={13}/> Routing receipt</span><span>{message.routing.mode === "manual" ? "Selected provider" : "Automatic routing"}</span></div><div className="aurora-routing-receipt-meta"><span>Task: <b>{String(message.routing.task || "text")}</b></span><span>Intent: <b>{String(message.routing.intent || "general")}</b></span><span>Complexity: <b>{String(message.routing.complexity || "unknown")}</b></span></div>{Array.isArray(message.routing.attemptedProviders) && message.routing.attemptedProviders.length > 0 && <div className="aurora-routing-attempts"><span>Providers tried</span><div>{message.routing.attemptedProviders.map((provider, providerIndex) => <span key={provider + "-" + providerIndex} className={"aurora-routing-provider" + (provider === message.provider ? " is-selected" : "")}>{String(provider).toUpperCase()}{provider === message.provider ? " · ANSWERED" : ""}</span>)}</div></div>}</div>}{message.role === "assistant" && message.artifact && <AuroraArtifactWorkspace artifact={message.artifact} onChange={updated => updateChatArtifact(message.artifact.id, updated)} onRepair={({ error, attempt }) => sendMessageRef.current?.("SELF-HEALING CANVAS REPAIR (attempt " + attempt + "): The live preview has failed. Diagnose the actual cause from the current project files and this runtime report: " + error.message + ". Inspect the HTML, CSS and JavaScript together; fix the root cause, preserve the existing app design and all working features, return the complete corrected aurora-artifact files, and explain what was wrong and how you verified the correction. Do not replace the app with a plain white page or a description.")} onImportProject={imported => setMessages(current => [...current, { role: "assistant", content: "I have added the imported project to this chat. Tell me what you would like changed.", artifact: imported }])} />}{message.role === "assistant" && <div className="message-actions"><button type="button" className="message-action" onClick={() => copyAssistantMessage(message.content)}><Copy size={13}/> Copy</button><button type="button" className="speak-message" onClick={() => speak(message.content.replace(/\[\[CHOICES:[\s\S]*?\]\]/g, ""))}><Volume2 size={14}/> Read aloud</button></div>}</div>
-                    </div>
-                  ))}
-                  {busy && <div className="message-row message-assistant"><span className="message-avatar"><Sparkles size={15} /></span><div className="message-bubble"><div className="message-label">AURORA</div>{liveWorkflow?.status === "working" && <AuroraLiveWorkflow workflow={liveWorkflow} onCancel={() => workflowAbortRef.current?.abort()}/>}<div className="typing-indicator"><i /><i /><i /></div></div></div>}{!busy && liveWorkflow && ["failed", "cancelled", "interrupted"].includes(liveWorkflow.status) && <div className="message-row message-assistant"><span className="message-avatar"><Sparkles size={15}/></span><div className="message-bubble"><AuroraLiveWorkflow workflow={liveWorkflow}/></div></div>}
-                  <div ref={chatEndRef} />
-                </div>
-                {notice && <div className="notice chat-notice" role="status">{notice}<button onClick={() => setNotice("")} aria-label="Dismiss message"><X size={14} /></button></div>}
-                <form className="chat-composer glass-panel" onSubmit={(e) => { e.preventDefault(); sendMessage(); }}>
-                  <button type="button" className={"composer-tool" + (pluginDrawerOpen ? " is-active" : "")} aria-label="Explore AURORA capabilities" title="Apps, tools, agents and connections" aria-expanded={pluginDrawerOpen} onClick={() => setPluginDrawerOpen(value => !value)}><Command size={18} /></button>
-                  <button type="button" className="composer-tool" aria-label="Attach a file" onClick={() => setAttachmentOpen((v) => !v)} aria-expanded={attachmentOpen}><Paperclip size={18} /></button>
-                  <div className="aurora-composer-input-wrap" style={{position:"relative",flex:1,minWidth:0}}>
-                    {agentMention.open && agentMentionMatches.length > 0 && <div role="listbox" aria-label="Agent suggestions" style={{position:"absolute",bottom:"calc(100% + 12px)",left:0,right:0,zIndex:30,maxHeight:240,overflowY:"auto",padding:8,borderRadius:14,border:"1px solid rgba(140,180,255,.28)",background:"rgba(13,20,36,.98)",boxShadow:"0 16px 45px rgba(0,0,0,.35)"}}>
-                      {agentMentionMatches.map(agent=><button key={agent.id} type="button" role="option" aria-selected="false" onClick={()=>insertAgentMention(agent)} style={{width:"100%",display:"flex",alignItems:"center",gap:10,padding:"9px 10px",border:0,borderRadius:10,background:"transparent",color:"inherit",textAlign:"left",cursor:"pointer"}}>
-                        <span style={{width:30,height:30,borderRadius:10,display:"grid",placeItems:"center",background:"rgba(130,115,240,.18)"}}><Bot size={16}/></span><span style={{minWidth:0,flex:1}}><strong style={{display:"block",fontSize:12}}>{agent.name}</strong><small style={{display:"block",opacity:.65,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>@{agent.id} · {agent.description}</small></span>
-                      </button>)}
-                    </div>}
-                    <textarea ref={chatComposerRef} value={draft} onChange={handleComposerChange} onKeyDown={handleComposerKeyDown} rows={1} placeholder="Message AURORA" aria-label="Message AURORA" style={{display:"block",width:"100%",minHeight:38,maxHeight:160,resize:"none",overflowY:"auto",border:0,outline:0,background:"transparent",color:"inherit",font:"inherit",lineHeight:1.45,padding:"8px 2px",boxSizing:"border-box"}} />
-                  </div>
-                  <button type="button" className={`composer-tool mic-tool ${listening ? "is-listening" : ""}`} onClick={toggleMic} aria-label="Use microphone"><Mic size={18} /></button>
-                  <button className="send-button" type="submit" disabled={!draft.trim()} aria-label="Send message" title={busy ? "Add to task queue" : "Send message"}><ArrowUp size={20} /></button>
-                </form>
-
-                <div className="aurora-artifact-output-picker"><span>Artifact view</span><select value={artifactOutputMode} onChange={event => setArtifactOutputMode(event.target.value)} aria-label="Default artifact view"><option value="preview">Preview only</option><option value="code">Code only</option><option value="split">Preview + Code</option></select></div>
-                <p className="composer-footnote">{busy ? "You can send another message now. AURORA will queue it and continue in order." : "AURORA can make mistakes. Check important information."}</p>
-              </div>
-              <aside className="aurora-team-rail" aria-label="AURORA coordinated intelligence team">
-                <div className="aurora-team-rail-head">
-                  <div><span className="panel-eyebrow">COORDINATED INTELLIGENCE</span><h2><Sparkles size={16}/> AURORA Agents</h2></div>
-                  <span className="aurora-team-count">{auroraRuntime.agents.list().length} registered</span>
-                </div>
-                <div className="aurora-team-lead">
-                  <span className="aurora-team-agent-icon lead"><Sparkles size={17}/></span>
-                  <span><strong>Lead Intelligence</strong><small>Coordinates the team and synthesises results</small></span>
-                  <i className={busy ? "is-working" : ""}>{busy ? "Working" : "Ready"}</i>
-                </div>
-                <div className="aurora-team-agent-list">
-                  {auroraRuntime.agents.list().slice(0, 12).map((agent, index) => (
-                    <div className="aurora-team-agent" key={agent.id}>
-                      <span className={"aurora-team-agent-icon tone-" + (index % 6)}><Bot size={15}/></span>
-                      <span className="aurora-team-agent-copy"><strong>{agent.name}</strong><small>{agent.description}</small></span>
-                      <span className="aurora-team-agent-status">{agent.status === "available" ? "Ready" : "Setup"}</span>
-                    </div>
-                  ))}
-                </div>
-                <div className="aurora-team-quick-actions">
-                  <div className="aurora-team-quick-head"><strong>Quick actions</strong><button type="button" onClick={() => { setPluginDrawerOpen(true); setChatToolsOpen(false); }}>See all <ArrowUpRight size={12}/></button></div>
-                  <div className="aurora-team-quick-grid">
-                    <button type="button" onClick={() => setDraft("Create an image of ")}><ImageIcon size={15}/>Create image</button>
-                    <button type="button" onClick={() => setDraft("Help me write a document about ")}><FileText size={15}/>Write document</button>
-                    <button type="button" onClick={() => setDraft("Research this topic and provide reliable sources: ")}><Search size={15}/>Search web</button>
-                    <button type="button" onClick={() => setDraft("Help me write, inspect or debug code for ")}><Command size={15}/>Work with code</button>
-                  </div>
-                </div>
-                <p className="aurora-team-rail-note"><ShieldCheck size={13}/> Only available, relevant specialists are selected for each request. Unconfigured adapters are identified honestly.</p>
-              </aside>
-              {showSettings && <aside className="settings-panel">
-                <div className="settings-header"><div><p className="panel-eyebrow">PERSONALISE</p><h2>Assistant settings</h2></div><button className="icon-button settings-close" onClick={() => setShowSettings(false)} aria-label="Close settings"><X size={16} /></button></div>
-                <div className="orb-status-card"><div className="status-orb"><Orb compact speaking={speaking} /></div><div><strong>{speaking ? "Speaking now" : "AURORA is online"}</strong><span>{listening ? "Listening to you" : "Ready to assist"}</span></div><span className="live-dot" /></div>
-                <div className="setting-group"><p className="setting-label">VOICE EXPERIENCE</p><button className="setting-row" onClick={() => setSoundOn((v) => !v)}><span className="setting-icon"><Volume2 size={17} /></span><span className="setting-text"><strong>Voice responses</strong><small>Spoken answers from AURORA</small></span><span className={`toggle ${soundOn ? "toggle-on" : ""}`}><i /></span></button><div style={{ margin: "10px 0 12px", padding: "12px", border: "1px solid rgba(107, 192, 255, 0.18)", borderRadius: "14px", background: "rgba(20, 48, 75, 0.28)" }}><label htmlFor="aurora-voice-choice" className="setting-label" style={{ display: "block", marginBottom: "8px" }}>AURORA VOICE</label><select id="aurora-voice-choice" value={selectedVoice} onChange={(event) => setSelectedVoice(event.target.value)} disabled={voicesLoading || availableVoices.length === 0} style={{ width: "100%", padding: "11px 12px", color: "#eaf7ff", background: "#101e30", border: "1px solid rgba(107, 192, 255, 0.3)", borderRadius: "10px", font: "inherit" }}><option value="">{voicesLoading ? "Loading voices from ElevenLabs…" : availableVoices.length ? "Choose a voice" : "No voices available"}</option>{availableVoices.map((voice) => <option key={voice.voice_id} value={voice.voice_id}>{voice.name}{voice.labels?.accent ? " · " + voice.labels.accent : ""}{voice.labels?.gender ? " · " + voice.labels.gender : ""}</option>)}</select><div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "8px" }}><button type="button" className="setting-row" style={{ flex: 1, justifyContent: "center", minHeight: "38px" }} disabled={!availableVoices.find((voice) => voice.voice_id === selectedVoice)?.preview_url} onClick={() => { const voice = availableVoices.find((item) => item.voice_id === selectedVoice); if (voice?.preview_url) { const preview = new Audio(voice.preview_url); preview.play().catch(() => setNotice("This voice preview could not be played on this device.")); } }}>Preview selected voice</button><button type="button" className="setting-row" style={{ minHeight: "38px", padding: "0 12px" }} disabled={voicesLoading} onClick={() => { setVoicesError(""); setVoicesLoading(true); fetch(auroraApiUrl("/api/voices"), { cache: "no-store" }).then(async (response) => { const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.error || "Could not refresh voices."); return Array.isArray(data.voices) ? data.voices : []; }).then(setAvailableVoices).catch((error) => setVoicesError(error.message || "Could not refresh voices.")).finally(() => setVoicesLoading(false)); }}>Refresh</button></div><small style={{ display: "block", marginTop: "7px", color: "#9fb7ca", lineHeight: 1.5 }}>{voicesError || (availableVoices.length ? "Choose a voice and AURORA will use that exact voice for spoken answers. Your selection is saved on this device." : "AURORA loads voices directly from the ElevenLabs account connected to its server.")}</small></div><button className="setting-row" onClick={toggleMic}><span className="setting-icon"><Mic size={17} /></span><span className="setting-text"><strong>Voice input</strong><small>{listening ? "Tap to stop listening" : "Speak instead of typing"}</small></span><ChevronRight size={16} className="setting-chevron" /></button></div>
-                <div className="setting-group"><p className="setting-label">SPEECH DELIVERY</p><label htmlFor="aurora-speech-pace" className="setting-row" style={{ display: "grid", gap: 7, alignItems: "stretch" }}><span className="setting-text"><strong>Speaking pace</strong><small>Adaptive changes pace with the meaning of each answer.</small></span><select id="aurora-speech-pace" value={speechPace} onChange={event => setSpeechPace(event.target.value)} style={{ width: "100%", padding: "10px 12px", borderRadius: 10, color: "#eaf7ff", background: "#101e30", border: "1px solid rgba(107,192,255,.3)", font: "inherit" }}><option value="adaptive">Adaptive</option><option value="slower">Slower</option><option value="faster">Faster</option></select></label></div>
-                 <div className="setting-group"><p className="setting-label">QUICK ACCESS</p><button className="setting-row" onClick={() => navigate("activities")}><span className="setting-icon"><CalendarDays size={17} /></span><span className="setting-text"><strong>Daily activities</strong><small>Tasks, notes and plans</small></span><ChevronRight size={16} className="setting-chevron" /></button><button className="setting-row" onClick={() => navigate("profile")}><span className="setting-icon"><UserRound size={17} /></span><span className="setting-text"><strong>Your profile</strong><small>Personalise your experience</small></span><ChevronRight size={16} className="setting-chevron" /></button></div>
-                <div className="setting-group"><p className="setting-label">ANDROID INTEGRATION</p><AndroidAssistantRoleCard /><AndroidHardwareFeaturesCard /></div>
-                <div className="setting-group"><p className="setting-label">APP UPDATES</p>              <section id="aurora-updater-settings" aria-label="AURORA app updater" className="glass-panel" style={{ width: "min(610px,100%)", marginTop: 24, padding: "16px 18px", borderRadius: 18, textAlign: "left", display: "grid", gap: 10 }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 11 }}>
-                    <div style={{ width: 38, height: 38, borderRadius: 12, display: "grid", placeItems: "center", background: "rgba(73,155,255,.12)", border: "1px solid rgba(110,231,255,.2)" }}><RotateCcw size={18} /></div>
-                    <div><strong style={{ display: "block", fontSize: 13 }}>AURORA Updater</strong><span style={{ color: "#91a8c3", fontSize: 11 }}>Installed: {installedVersionName}</span></div>
-                  </div>
-                  <button type="button" className="outline-action" disabled={appUpdateBusy} onClick={checkForAppUpdate}>{appUpdateBusy ? <span className="mini-loader" /> : <RotateCcw size={14} />} {appUpdateBusy ? "Checkingâ€¦" : "Check for updates"}</button>
-                </div>
-                <p role="status" style={{ margin: 0, color: "#a9bdd2", fontSize: 12, lineHeight: 1.5 }}>{appUpdateMessage}</p>
-                {appUpdateInfo && Number(appUpdateInfo.versionCode) > installedVersionCode && <div style={{ border: "1px solid rgba(95,185,255,.28)", background: "rgba(34,120,190,.09)", borderRadius: 12, padding: 12, display: "grid", gap: 9 }}>
-                  <strong style={{ fontSize: 13 }}>{appUpdateInfo.versionName || ("Build " + appUpdateInfo.versionCode)} is ready</strong>
-                  {appUpdateInfo.releaseNotes && <p style={{ margin: 0, color: "#a9bdd2", fontSize: 12 }}>{appUpdateInfo.releaseNotes}</p>}
-                  {Capacitor.isNativePlatform()
-                    ? <button type="button" className="primary-action" onClick={installAppUpdate} disabled={appUpdateBusy}>{appUpdateBusy ? "Preparing updateâ€¦" : "Download and install update"} <ArrowUpRight size={15}/></button>
-                    : <a className="primary-action" href={appUpdateInfo.apkUrl} target="_blank" rel="noreferrer" style={{ textDecoration: "none", textAlign: "center" }}>Get AURORA update <ArrowUpRight size={15}/></a>}
-                </div>}
-              </section></div>
-                <div className="privacy-note"><ShieldCheck size={17} /><div><strong>Your privacy matters</strong><p>Your API keys stay on the server, never in the browser.</p></div></div>
-                <div className="panel-bottom"><span>AURORA INTERFACE</span><span>V 0.2</span></div>
-              </aside>}
-            </motion.section>
-          )}
-
 
           {page === "tools" && (
             <motion.section key={toolScreen === "detail" && toolKind === "creative" ? "creative-studio" : "explore-directory"} className="utility-page aurora-explore-page" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: .22 }}>
@@ -2941,7 +2690,6 @@ export default function App() {
                 </div>
                 <ChatboxPluginDrawer
                   variant="page"
-                  onUse={prompt => { setDraft(prompt); setPage("chat"); setNotice("Ready in Chat. Add the details you want AURORA to work on."); }}
                   onClose={() => {}}
                   onNavigate={() => navigate("agents")}
                 />
@@ -3112,7 +2860,7 @@ export default function App() {
               <section className="profile-hub" aria-label="Profile shortcuts">
                 <div className="profile-hub-heading"><div><p className="panel-eyebrow">YOUR AURORA</p><h2>Manage your space</h2><p>Jump straight to the parts of AURORA you use most.</p></div></div>
                 <div className="profile-hub-grid">
-                  <button type="button" className="profile-hub-action" onClick={() => { navigate("chat"); setShowSettings(true); }}><span className="profile-hub-icon"><Settings2 size={18}/></span><span><strong>Assistant settings</strong><small>Voice, responses and app updater</small></span><ChevronRight size={16}/></button>
+                  <button type="button" className="profile-hub-action" onClick={() => setShowSettings(true)}><span className="profile-hub-icon"><Settings2 size={18}/></span><span><strong>Assistant settings</strong><small>Voice, responses and app updater</small></span><ChevronRight size={16}/></button>
                   <button type="button" className="profile-hub-action" onClick={() => navigate("tools")}><span className="profile-hub-icon"><Sparkles size={18}/></span><span><strong>Explore tools</strong><small>Open AURORA workspaces</small></span><ChevronRight size={16}/></button>
                   <button type="button" className="profile-hub-action" onClick={() => navigate("activities")}><span className="profile-hub-icon"><Activity size={18}/></span><span><strong>Daily insights</strong><small>Tasks, reminders and plans</small></span><ChevronRight size={16}/></button>
                   <button type="button" className="profile-hub-action" onClick={() => navigate("library")}><span className="profile-hub-icon"><BookOpen size={18}/></span><span><strong>Knowledge library</strong><small>Return to saved knowledge</small></span><ChevronRight size={16}/></button>
@@ -3152,13 +2900,44 @@ export default function App() {
                   <button type="button" className="outline-action" onClick={() => AuroraNative.openAccessibilitySettings().catch((error) => setScreenReadMessage(error?.message || "Could not open Accessibility settings."))} disabled={!AuroraNative.isAndroid()}>Accessibility settings <ArrowUpRight size={15}/></button>
                 </div>
                 {screenReadMessage && <p role="status" style={{ color: "#b9d9ec", fontSize: 12, lineHeight: 1.6, margin: "12px 0 0" }}>{screenReadMessage}</p>}
-                {screenReadText && <><textarea aria-label="Captured screen text" readOnly value={screenReadText} rows={5} style={{ width: "100%", marginTop: 10, resize: "vertical" }}/><button type="button" className="primary-action" style={{ marginTop: 10 }} onClick={() => { setPage("chat"); sendMessage("Please read and explain the text captured from my current Android screen. Clearly summarise what it says and help me with it.\n\nSCREEN TEXT:\n" + screenReadText); }}>Ask AURORA about this screen <ArrowUpRight size={16}/></button></>}
+                {screenReadText && <><textarea aria-label="Captured screen text" readOnly value={screenReadText} rows={5} style={{ width: "100%", marginTop: 10, resize: "vertical" }}/></>}
               </section>
-              <button className="primary-action profile-chat-action" onClick={() => navigate("chat")}>Talk to AURORA <ArrowUp size={16} /></button>
             </motion.section>
           )}
         </AnimatePresence>
       </main>
+      {showSettings && <div className="settings-global-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setShowSettings(false); }}>
+        <div onMouseDown={event => event.stopPropagation()}>
+          <aside className="settings-panel settings-global-panel">
+                <div className="settings-header"><div><p className="panel-eyebrow">PERSONALISE</p><h2>Assistant settings</h2></div><button className="icon-button settings-close" onClick={() => setShowSettings(false)} aria-label="Close settings"><X size={16} /></button></div>
+                <div className="orb-status-card"><div className="status-orb"><Orb compact speaking={speaking} /></div><div><strong>{speaking ? "Speaking now" : "AURORA is online"}</strong><span>{listening ? "Listening to you" : "Ready to assist"}</span></div><span className="live-dot" /></div>
+                <div className="setting-group"><p className="setting-label">VOICE EXPERIENCE</p><button className="setting-row" onClick={() => setSoundOn((v) => !v)}><span className="setting-icon"><Volume2 size={17} /></span><span className="setting-text"><strong>Voice responses</strong><small>Spoken answers from AURORA</small></span><span className={`toggle ${soundOn ? "toggle-on" : ""}`}><i /></span></button><div style={{ margin: "10px 0 12px", padding: "12px", border: "1px solid rgba(107, 192, 255, 0.18)", borderRadius: "14px", background: "rgba(20, 48, 75, 0.28)" }}><label htmlFor="aurora-voice-choice" className="setting-label" style={{ display: "block", marginBottom: "8px" }}>AURORA VOICE</label><select id="aurora-voice-choice" value={selectedVoice} onChange={(event) => setSelectedVoice(event.target.value)} disabled={voicesLoading || availableVoices.length === 0} style={{ width: "100%", padding: "11px 12px", color: "#eaf7ff", background: "#101e30", border: "1px solid rgba(107, 192, 255, 0.3)", borderRadius: "10px", font: "inherit" }}><option value="">{voicesLoading ? "Loading voices from ElevenLabs…" : availableVoices.length ? "Choose a voice" : "No voices available"}</option>{availableVoices.map((voice) => <option key={voice.voice_id} value={voice.voice_id}>{voice.name}{voice.labels?.accent ? " · " + voice.labels.accent : ""}{voice.labels?.gender ? " · " + voice.labels.gender : ""}</option>)}</select><div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "8px" }}><button type="button" className="setting-row" style={{ flex: 1, justifyContent: "center", minHeight: "38px" }} disabled={!availableVoices.find((voice) => voice.voice_id === selectedVoice)?.preview_url} onClick={() => { const voice = availableVoices.find((item) => item.voice_id === selectedVoice); if (voice?.preview_url) { const preview = new Audio(voice.preview_url); preview.play().catch(() => setNotice("This voice preview could not be played on this device.")); } }}>Preview selected voice</button><button type="button" className="setting-row" style={{ minHeight: "38px", padding: "0 12px" }} disabled={voicesLoading} onClick={() => { setVoicesError(""); setVoicesLoading(true); fetch(auroraApiUrl("/api/voices"), { cache: "no-store" }).then(async (response) => { const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.error || "Could not refresh voices."); return Array.isArray(data.voices) ? data.voices : []; }).then(setAvailableVoices).catch((error) => setVoicesError(error.message || "Could not refresh voices.")).finally(() => setVoicesLoading(false)); }}>Refresh</button></div><small style={{ display: "block", marginTop: "7px", color: "#9fb7ca", lineHeight: 1.5 }}>{voicesError || (availableVoices.length ? "Choose a voice and AURORA will use that exact voice for spoken answers. Your selection is saved on this device." : "AURORA loads voices directly from the ElevenLabs account connected to its server.")}</small></div><button className="setting-row" onClick={toggleMic}><span className="setting-icon"><Mic size={17} /></span><span className="setting-text"><strong>Voice input</strong><small>{listening ? "Tap to stop listening" : "Speak instead of typing"}</small></span><ChevronRight size={16} className="setting-chevron" /></button></div>
+                <div className="setting-group"><p className="setting-label">SPEECH DELIVERY</p><label htmlFor="aurora-speech-pace" className="setting-row" style={{ display: "grid", gap: 7, alignItems: "stretch" }}><span className="setting-text"><strong>Speaking pace</strong><small>Adaptive changes pace with the meaning of each answer.</small></span><select id="aurora-speech-pace" value={speechPace} onChange={event => setSpeechPace(event.target.value)} style={{ width: "100%", padding: "10px 12px", borderRadius: 10, color: "#eaf7ff", background: "#101e30", border: "1px solid rgba(107,192,255,.3)", font: "inherit" }}><option value="adaptive">Adaptive</option><option value="slower">Slower</option><option value="faster">Faster</option></select></label></div>
+                 <div className="setting-group"><p className="setting-label">QUICK ACCESS</p><button className="setting-row" onClick={() => navigate("activities")}><span className="setting-icon"><CalendarDays size={17} /></span><span className="setting-text"><strong>Daily activities</strong><small>Tasks, notes and plans</small></span><ChevronRight size={16} className="setting-chevron" /></button><button className="setting-row" onClick={() => navigate("profile")}><span className="setting-icon"><UserRound size={17} /></span><span className="setting-text"><strong>Your profile</strong><small>Personalise your experience</small></span><ChevronRight size={16} className="setting-chevron" /></button></div>
+                <div className="setting-group"><p className="setting-label">ANDROID INTEGRATION</p><AndroidAssistantRoleCard /><AndroidHardwareFeaturesCard /></div>
+                <div className="setting-group"><p className="setting-label">APP UPDATES</p>              <section id="aurora-updater-settings" aria-label="AURORA app updater" className="glass-panel" style={{ width: "min(610px,100%)", marginTop: 24, padding: "16px 18px", borderRadius: 18, textAlign: "left", display: "grid", gap: 10 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 11 }}>
+                    <div style={{ width: 38, height: 38, borderRadius: 12, display: "grid", placeItems: "center", background: "rgba(73,155,255,.12)", border: "1px solid rgba(110,231,255,.2)" }}><RotateCcw size={18} /></div>
+                    <div><strong style={{ display: "block", fontSize: 13 }}>AURORA Updater</strong><span style={{ color: "#91a8c3", fontSize: 11 }}>Installed: {installedVersionName}</span></div>
+                  </div>
+                  <button type="button" className="outline-action" disabled={appUpdateBusy} onClick={checkForAppUpdate}>{appUpdateBusy ? <span className="mini-loader" /> : <RotateCcw size={14} />} {appUpdateBusy ? "Checkingâ€¦" : "Check for updates"}</button>
+                </div>
+                <p role="status" style={{ margin: 0, color: "#a9bdd2", fontSize: 12, lineHeight: 1.5 }}>{appUpdateMessage}</p>
+                {appUpdateInfo && Number(appUpdateInfo.versionCode) > installedVersionCode && <div style={{ border: "1px solid rgba(95,185,255,.28)", background: "rgba(34,120,190,.09)", borderRadius: 12, padding: 12, display: "grid", gap: 9 }}>
+                  <strong style={{ fontSize: 13 }}>{appUpdateInfo.versionName || ("Build " + appUpdateInfo.versionCode)} is ready</strong>
+                  {appUpdateInfo.releaseNotes && <p style={{ margin: 0, color: "#a9bdd2", fontSize: 12 }}>{appUpdateInfo.releaseNotes}</p>}
+                  {Capacitor.isNativePlatform()
+                    ? <button type="button" className="primary-action" onClick={installAppUpdate} disabled={appUpdateBusy}>{appUpdateBusy ? "Preparing updateâ€¦" : "Download and install update"} <ArrowUpRight size={15}/></button>
+                    : <a className="primary-action" href={appUpdateInfo.apkUrl} target="_blank" rel="noreferrer" style={{ textDecoration: "none", textAlign: "center" }}>Get AURORA update <ArrowUpRight size={15}/></a>}
+                </div>}
+              </section></div>
+                <div className="privacy-note"><ShieldCheck size={17} /><div><strong>Your privacy matters</strong><p>Your API keys stay on the server, never in the browser.</p></div></div>
+                <div className="panel-bottom"><span>AURORA INTERFACE</span><span>V 0.2</span></div>
+              </aside>
+        </div>
+      </div>}
+
 
       {typeof document !== "undefined" && createPortal(
         <AnimatePresence>
@@ -3250,7 +3029,7 @@ export default function App() {
                   {pulseToolsOpen && <div className="aurora-pulse-tools-grid">
                     <button type="button" className="aurora-pulse-tool-card" onClick={() => { setPulseToolsOpen(false); setPulsePluginDrawerOpen(true); }}><Command size={19}/> Plugins & agents</button>
                     <button type="button" className="aurora-pulse-tool-card" onClick={() => { setPulseToolsOpen(false); setPulseOpen(false); navigate("agents"); }}><Bot size={19}/> Agent workspace</button>
-                    <button type="button" className="aurora-pulse-tool-card" onClick={() => { setPulseToolsOpen(false); setPulseOpen(false); setPage("chat"); setWorkspaceOpen(true); }}><FileText size={19}/> Shared workspace</button>
+                    <button type="button" className="aurora-pulse-tool-card" onClick={() => { setPulseToolsOpen(false); setPulseOpen(false); setPage("home"); setWorkspaceOpen(true); }}><FileText size={19}/> Shared workspace</button>
                     <button type="button" className="aurora-pulse-tool-card" onClick={() => { setPulseToolsOpen(false); setPulseOpen(false); openTool("search"); }}><Sparkles size={19}/> Web search</button>
                     <button type="button" className="aurora-pulse-tool-card" onClick={() => { setPulseToolsOpen(false); setPulseOpen(false); openTool("calculator"); }}><Calculator size={19}/> Calculator</button>
                     <button type="button" className="aurora-pulse-tool-card" onClick={() => { setPulseToolsOpen(false); setPulseOpen(false); openTool("study"); }}><GraduationCap size={19}/> Study</button>

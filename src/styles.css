@@ -2158,3 +2158,9 @@ main.page-chat .aurora-streaming-cursor { display:inline-block; width:2px; heigh
  .page-chat .chat-heading{padding:11px 12px!important}
  .page-chat .aurora-mobile-team-preview{margin:0 10px 5px!important}
 }
+
+
+/* Retired main Chat workspace: settings remain available independently. */
+.settings-global-backdrop{position:fixed;inset:0;z-index:1200;display:flex;justify-content:flex-end;align-items:flex-start;padding:82px 18px 18px;background:rgba(10,16,24,.48);backdrop-filter:blur(5px);overflow:auto}
+.settings-global-panel{position:relative!important;display:grid!important;width:min(430px,calc(100vw - 28px))!important;max-height:calc(100dvh - 104px)!important;overflow:auto!important;grid-template-columns:1fr!important;align-content:start!important;margin:0!important;border:1px solid rgba(170,185,205,.22)!important;border-radius:18px!important;box-shadow:0 22px 80px rgba(0,0,0,.28)!important}
+@media(max-width:600px){.settings-global-backdrop{padding:74px 10px 10px}.settings-global-panel{width:100%!important;max-height:calc(100dvh - 84px)!important}}
