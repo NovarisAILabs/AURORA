@@ -19,7 +19,7 @@ import AuroraNavigationDrawer from "./components/AuroraNavigationDrawer.jsx";
 import ProviderWorkspace from "./components/ProviderWorkspace.jsx";
 import AuroraWorkspace from "./components/AuroraWorkspace.jsx";
 import AuroraArtifactWorkspace, { readArtifactProjectFile } from "./components/AuroraArtifactWorkspace.jsx";
-import { inferArtifactRequest, buildArtifactFromReply, artifactFileContext, inspectArtifactHosting } from "./core/aurora-artifact-engine.js";
+import { inferArtifactRequest, isArtifactPreviewIntent, buildArtifactFromReply, artifactFileContext, inspectArtifactHosting } from "./core/aurora-artifact-engine.js";
 import AgentWorkspace from "./components/AgentWorkspace.jsx";
 import AgentWorkspaceBoundary from "./components/AgentWorkspaceBoundary.jsx";
 import AdminAgentFactoryPanel from "./components/AdminAgentFactoryPanel.jsx";
@@ -1877,10 +1877,7 @@ export default function App() {
     const artifactRequest = inferArtifactRequest(text);
     const isArtifactFollowup = Boolean(activeArtifact && /\b(inspect|explain|read|review|understand|summarize|summary|fix|debug|edit|modify|change|update|improve|add|remove|refactor|redesign|continue|project|files|codebase|the code|the app|the website)\b/i.test(text));
     const isArtifactRevision = Boolean(activeArtifact && /\b(edit|modify|fix|change|update|improve|add|remove|refactor|redesign|continue working on)\b/i.test(text));
-    const isArtifactPreviewRequest = Boolean(activeArtifact && (
-      /\b(?:show|open|view|display|render|preview)\b.{0,90}\b(?:actual\s+)?(?:app|website|project|canvas)\b/i.test(text) ||
-      /\b(?:show|open|view|display)\b.{0,55}\b(?:preview|canvas)\b/i.test(text)
-    ));
+    const isArtifactPreviewRequest = Boolean(activeArtifact && isArtifactPreviewIntent(text));
     if (isArtifactPreviewRequest && !artifactRequest) {
       setMessages([...nextMessages, {
         id: "aurora-preview-" + Date.now().toString(36),
