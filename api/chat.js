@@ -26,10 +26,18 @@ async function chatHandler(req, res) {
     return res.status(400).json({ error: "Send 1 to 20 messages." });
   }
 
+  // Accept both standard chat content and legacy text-shaped history records.
+  body.messages = body.messages.map(message => {
+    if (!message || typeof message !== "object" || Array.isArray(message)) return message;
+    const role = message.role === "model" ? "assistant" : message.role;
+    const content = typeof message.content === "string" ? message.content : typeof message.text === "string" ? message.text : message.content;
+    return { ...message, role, content };
+  });
+
   const contents = [];
   for (const m of body.messages) {
     if (!m || !["user", "assistant"].includes(m.role) || typeof m.content !== "string" || !m.content.trim() || m.content.length > 6000) {
-      return res.status(400).json({ error: "Messages must contain a valid role and text up to 6000 characters." });
+      return res.status(400).json({ error: "Each message needs role user/assistant and non-empty content of at most 6000 characters." });
     }
     const parts = [{ text: m.content }];
     if (m.role === "user" && m.document && typeof m.document === "object") {

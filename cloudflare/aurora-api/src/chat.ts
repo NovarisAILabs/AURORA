@@ -134,8 +134,10 @@ export async function handleChat(request:Request,env:ChatEnv):Promise<Response>{
  if(parsed.error)return reply({error:parsed.error},h,parsed.status||400);
  const body:any=parsed.body;
  if(!body||!Array.isArray(body.messages)||body.messages.length<1||body.messages.length>MAX_MESSAGES)return reply({error:'Send 1 to 20 messages.'},h,400);
+ // Support older chat-history records that stored assistant text under `text` or used the provider `model` role.
+ body.messages=body.messages.map((message:any)=>{if(!message||typeof message!=='object'||Array.isArray(message))return message;return {...message,role:message.role==='model'?'assistant':message.role,content:typeof message.content==='string'?message.content:typeof message.text==='string'?message.text:message.content};});
  for(const m of body.messages){
-  if(!m||!['user','assistant'].includes(m.role)||typeof m.content!=='string'||!m.content.trim()||m.content.length>MAX_TEXT)return reply({error:'Messages must contain a valid role and text up to 6000 characters.'},h,400);
+  if(!m||!['user','assistant'].includes(m.role)||typeof m.content!=='string'||!m.content.trim()||m.content.length>MAX_TEXT)return reply({error:'Each message needs role user/assistant and non-empty content of at most 6000 characters.'},h,400);
   for(const key of ['document','image','media'] as const){const issue=validateAttachment(m,key);if(issue)return reply({error:issue},h,400);}
   if(['document','image','media'].filter(key=>m[key]).length>1)return reply({error:'Send one attachment type per message.'},h,400);
  }
