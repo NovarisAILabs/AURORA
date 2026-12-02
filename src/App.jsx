@@ -2010,8 +2010,8 @@ export default function App() {
       updateWorkflowStep("route", "in_progress", "Routing the request through AURORA’s available capability tree.");
       const liveToolResult = await auroraRuntime.surfaces.route(text, { surface: "main_chat" });
       updateWorkflowStep("route", "completed", liveToolResult?.tool ? "Invoked capability: " + String(liveToolResult.tool).replace(/_/g, " ") + "." : "No direct local tool was needed; continuing with the AI provider.");
-      if (chatMode !== "agents") updateWorkflowStep("specialists", "completed", "No specialist agents were needed for this request.");
-      else if (liveToolResult?.tool === "aurora_agent_execution") updateWorkflowStep("specialists", "completed", "The explicitly selected agent was routed through its registered executor.");
+      if (liveToolResult?.tool === "aurora_agent_execution") updateWorkflowStep("specialists", "completed", "The explicitly selected agent was routed through its registered executor.");
+      else updateWorkflowStep("specialists", "in_progress", "Selecting the relevant specialists for this request.");
       let capabilityDiscoveryContext = "";
       try {
         const capabilityPlan = await auroraRuntime.capabilityDiscovery.prepare(text);
@@ -2035,9 +2035,10 @@ export default function App() {
       if (liveToolResult?.tool === "aurora_agent_execution") {
         agentExecutionContext = "AGENT EXECUTION RECEIPT (registered executor outcome; not proof of external changes):\n" + JSON.stringify({ agentId: liveToolResult.agentId, executionId: liveToolResult.executionId, status: liveToolResult.status, result: liveToolResult.agentResult }).slice(0, 7000);
       }
-      // Agents mode now runs a real bounded specialist team before model synthesis.
+      // Every chat mode uses the shared AURORA team: the router selects a small,
+      // relevant set of registered specialists before the model synthesises the answer.
       // @agent mentions are already executed by the shared surface gateway above.
-      if (chatMode === "agents" && liveToolResult?.tool !== "aurora_agent_execution") {
+      if (liveToolResult?.tool !== "aurora_agent_execution") {
         updateWorkflowStep("specialists", "in_progress", "Selecting registered specialists and requesting their actual results.");
         try {
           const registeredAgentIds = auroraRuntime.agents.list().map(agent => agent.id);
@@ -2835,6 +2836,36 @@ export default function App() {
                 <div className="aurora-artifact-output-picker"><span>Artifact view</span><select value={artifactOutputMode} onChange={event => setArtifactOutputMode(event.target.value)} aria-label="Default artifact view"><option value="preview">Preview only</option><option value="code">Code only</option><option value="split">Preview + Code</option></select></div>
                 <p className="composer-footnote">{busy ? "You can send another message now. AURORA will queue it and continue in order." : "AURORA can make mistakes. Check important information."}</p>
               </div>
+              <aside className="aurora-team-rail" aria-label="AURORA coordinated intelligence team">
+                <div className="aurora-team-rail-head">
+                  <div><span className="panel-eyebrow">COORDINATED INTELLIGENCE</span><h2><Sparkles size={16}/> AURORA Agents</h2></div>
+                  <span className="aurora-team-count">{auroraRuntime.agents.list().length} registered</span>
+                </div>
+                <div className="aurora-team-lead">
+                  <span className="aurora-team-agent-icon lead"><Sparkles size={17}/></span>
+                  <span><strong>Lead Intelligence</strong><small>Coordinates the team and synthesises results</small></span>
+                  <i className={busy ? "is-working" : ""}>{busy ? "Working" : "Ready"}</i>
+                </div>
+                <div className="aurora-team-agent-list">
+                  {auroraRuntime.agents.list().slice(0, 12).map((agent, index) => (
+                    <div className="aurora-team-agent" key={agent.id}>
+                      <span className={"aurora-team-agent-icon tone-" + (index % 6)}><Bot size={15}/></span>
+                      <span className="aurora-team-agent-copy"><strong>{agent.name}</strong><small>{agent.description}</small></span>
+                      <span className="aurora-team-agent-status">{agent.status === "available" ? "Ready" : "Setup"}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="aurora-team-quick-actions">
+                  <div className="aurora-team-quick-head"><strong>Quick actions</strong><button type="button" onClick={() => { setPluginDrawerOpen(true); setChatToolsOpen(false); }}>See all <ArrowUpRight size={12}/></button></div>
+                  <div className="aurora-team-quick-grid">
+                    <button type="button" onClick={() => setDraft("Create an image of ")}><ImageIcon size={15}/>Create image</button>
+                    <button type="button" onClick={() => setDraft("Help me write a document about ")}><FileText size={15}/>Write document</button>
+                    <button type="button" onClick={() => setDraft("Research this topic and provide reliable sources: ")}><Search size={15}/>Search web</button>
+                    <button type="button" onClick={() => setDraft("Help me write, inspect or debug code for ")}><Command size={15}/>Work with code</button>
+                  </div>
+                </div>
+                <p className="aurora-team-rail-note"><ShieldCheck size={13}/> Only available, relevant specialists are selected for each request. Unconfigured adapters are identified honestly.</p>
+              </aside>
               {showSettings && <aside className="settings-panel">
                 <div className="settings-header"><div><p className="panel-eyebrow">PERSONALISE</p><h2>Assistant settings</h2></div><button className="icon-button settings-close" onClick={() => setShowSettings(false)} aria-label="Close settings"><X size={16} /></button></div>
                 <div className="orb-status-card"><div className="status-orb"><Orb compact speaking={speaking} /></div><div><strong>{speaking ? "Speaking now" : "AURORA is online"}</strong><span>{listening ? "Listening to you" : "Ready to assist"}</span></div><span className="live-dot" /></div>
