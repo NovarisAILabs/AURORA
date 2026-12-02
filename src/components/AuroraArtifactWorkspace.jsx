@@ -373,7 +373,9 @@ export default function AuroraArtifactWorkspace({ artifact, onChange, onImportPr
     lastRepairKeyRef.current = key;
     repairAttemptsRef.current += 1;
     setRepairingPreview(true);
-    onRepair({ artifact, error: previewError, attempt: repairAttemptsRef.current });
+    Promise.resolve(onRepair({ artifact, error: previewError, attempt: repairAttemptsRef.current }))
+      .catch(error => setPreviewError(current => ({ ...current, message: current.message + "\\nRepair request failed: " + String(error?.message || error).slice(0, 500) })))
+      .finally(() => setRepairingPreview(false));
   }, [previewError, artifact, onRepair, repairingPreview]);
   const selected = files.find(file => file.path === selectedPath) || files[0];
   const preview = useMemo(() => previewHtml(artifact || { title:"AURORA artifact" }, files, previewTokenRef.current), [artifact, files]);
