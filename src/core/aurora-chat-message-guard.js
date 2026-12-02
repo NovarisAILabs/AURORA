@@ -11,17 +11,19 @@ function fitText(value, maxChars) {
 }
 
 function normaliseMessage(message) {
-  if (!message || typeof message !== "object" || Array.isArray(message) || !ALLOWED_ROLES.has(message.role)) return null;
+  if (!message || typeof message !== "object" || Array.isArray(message)) return null;
+  const role = message.role === "model" ? "assistant" : message.role;
+  if (!ALLOWED_ROLES.has(role)) return null;
   const rawContent = typeof message.content === "string" ? message.content : typeof message.text === "string" ? message.text : "";
   let content = rawContent.trim();
   if (!content) return null;
-  if (message.role === "assistant" && /<aurora-artifact>[\\s\\S]*?<\\/aurora-artifact>/i.test(content)) {
-    content = content.replace(/<aurora-artifact>[\\s\\S]*?<\\/aurora-artifact>/ig, ARTIFACT_HISTORY_NOTE).trim();
+  if (role === "assistant" && /<aurora-artifact>[\s\S]*?<\/aurora-artifact>/i.test(content)) {
+    content = content.replace(/<aurora-artifact>[\s\S]*?<\/aurora-artifact>/ig, ARTIFACT_HISTORY_NOTE).trim();
   }
   content = fitText(content, MAX_CHAT_MESSAGE_CHARS);
   if (!content) return null;
-  const result = { role: message.role, content };
-  if (message.role === "user") {
+  const result = { role, content };
+  if (role === "user") {
     for (const key of ["image", "document", "media"]) {
       const value = message[key];
       if (!value || typeof value !== "object" || Array.isArray(value)) continue;
