@@ -2043,3 +2043,61 @@ main.page-chat .aurora-streaming-cursor { display:inline-block; width:2px; heigh
 @media(max-width:1180px){.page-chat .chat-screen{grid-template-columns:224px minmax(0,1fr)!important}.page-chat .aurora-team-rail{display:none!important}}
 @media(max-width:820px){.page-chat .chat-screen{display:block!important}.page-chat .chatgpt-sidebar{background:#0b0d20!important}.page-chat .chat-column{background:radial-gradient(ellipse at 50% 0%,rgba(85,54,164,.18),transparent 48%),#080b19!important}.page-chat .chat-heading,.page-chat .aurora-chat-modebar{background:rgba(8,11,25,.92)!important}.page-chat .aurora-team-rail{display:none!important}.page-chat .settings-panel{top:8px!important;right:8px!important;bottom:8px!important;width:calc(100vw - 16px)!important;max-height:calc(100dvh - 16px)!important}}
 @media(min-width:821px) and (max-width:1180px){.page-chat .chatgpt-sidebar{width:224px!important}}
+
+
+/* Responsive AURORA home workspace — make the redesign visible on mobile and desktop */
+.page-home.main-layout{background:radial-gradient(ellipse at 50% 5%,rgba(85,65,190,.2),transparent 42%),radial-gradient(ellipse at 88% 48%,rgba(32,139,190,.1),transparent 34%),#070916!important}
+.page-home .home-screen{width:min(1180px,100%);max-width:1180px;margin:0 auto;padding:clamp(22px,4vw,54px) clamp(16px,3vw,36px) 46px;display:flex;flex-direction:column;align-items:stretch;gap:20px}
+.page-home .home-eyebrow{color:#a99aff;letter-spacing:.19em;font-size:10px;font-weight:750}
+.page-home .hero-orb{margin:2px auto -8px;filter:drop-shadow(0 0 34px rgba(133,92,255,.26))}
+.page-home .home-copy{text-align:center;max-width:760px;margin:0 auto}
+.page-home .welcome-kicker{color:#a895ff;font-size:10px;letter-spacing:.16em;font-weight:750}
+.page-home .home-copy h1{font:800 clamp(29px,5vw,49px)/1.12 'Manrope',sans-serif;letter-spacing:-.045em;color:#f5f2ff}
+.page-home .home-copy h1 span{color:#b79cff}
+.page-home .hero-subtitle{color:#aab5d3;font-size:clamp(13px,1.6vw,16px)}
+.page-home .availability{color:#7ee3c4;font-size:9px;letter-spacing:.13em}
+.page-home .home-talk-button{align-self:center;border:1px solid rgba(163,135,255,.38);border-radius:999px;padding:11px 18px;background:linear-gradient(115deg,rgba(132,73,255,.24),rgba(43,134,230,.16));color:#e9e5ff;box-shadow:0 8px 28px rgba(78,60,180,.18)}
+.page-home .home-composer{width:min(780px,100%);margin:0 auto;border:1px solid rgba(155,133,255,.4)!important;background:linear-gradient(115deg,rgba(20,23,51,.96),rgba(11,28,49,.96))!important;border-radius:20px!important;box-shadow:0 16px 45px rgba(34,28,96,.25)!important}
+.page-home .home-composer input{color:#f4f3ff!important}
+.page-home .home-overview{width:min(1040px,100%);margin:4px auto 0;display:grid;gap:15px}
+.page-home .home-section-heading,.page-home .home-today-heading{color:#f1efff}
+.page-home .home-section-heading h2,.page-home .home-today-heading h2{font:750 17px 'Manrope',sans-serif;color:#f0edff}
+.page-home .home-quick-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.page-home .home-quick-card{min-height:118px;padding:14px;border:1px solid rgba(146,133,255,.2);border-radius:16px;background:linear-gradient(145deg,rgba(24,27,58,.78),rgba(10,20,42,.88));color:#f0efff;text-align:left;box-shadow:0 12px 28px rgba(0,0,0,.12);transition:transform .18s,border-color .18s}
+.page-home .home-quick-card:hover{transform:translateY(-2px);border-color:rgba(172,143,255,.48)}
+.page-home .home-quick-card strong{display:block;margin-top:10px;font-size:12px}
+.page-home .home-quick-card small{display:block;margin-top:4px;color:#929fc2;font-size:10px;line-height:1.45}
+.page-home .home-quick-icon{border:1px solid rgba(160,137,255,.24);background:rgba(123,89,226,.15);border-radius:11px}
+.page-home .home-today-panel{padding:17px;border:1px solid rgba(145,133,255,.18);border-radius:17px;background:linear-gradient(140deg,rgba(18,22,49,.84),rgba(9,19,37,.86))}
+.page-home .home-today-stat{border:1px solid rgba(140,157,220,.13);border-radius:13px;background:rgba(255,255,255,.025);color:#f2efff}
+.page-home .home-today-stat small{color:#8f9dbd}
+.page-home .home-recent-item{border:1px solid rgba(144,135,255,.14);border-radius:12px;background:rgba(255,255,255,.025);color:#e6e8ff}
+.page-home .home-recent-item small{color:#8d9abc}
+.page-home .home-footer-note{color:#7382a8}
+.aurora-mobile-team-preview{display:none}
+@media(max-width:820px){
+ .page-home .home-screen{min-height:calc(100dvh - 62px);padding:22px 14px 32px;gap:15px}
+ .page-home .hero-orb{transform:scale(.78);margin:-15px auto -24px}
+ .page-home .home-copy h1{font-size:clamp(28px,8vw,38px)}
+ .page-home .home-overview{gap:12px}
+ .page-home .home-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .page-home .home-quick-card{min-height:102px;padding:12px}
+ .page-home .home-quick-card:last-child{grid-column:span 2}
+ .page-home .home-today-panel{padding:13px}
+ .page-home .home-today-stat{padding:10px 6px}
+ .page-chat .aurora-mobile-team-preview{display:block;margin:0 12px 5px;padding:9px 10px 10px;border:1px solid rgba(150,128,255,.22);border-radius:14px;background:linear-gradient(110deg,rgba(91,62,174,.14),rgba(27,104,153,.1));overflow:hidden}
+ .aurora-mobile-team-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+ .aurora-mobile-team-heading>span{display:flex;align-items:center;gap:6px;color:#bba9ff;font-size:8px;font-weight:800;letter-spacing:.12em}
+ .aurora-mobile-team-heading button{display:flex;align-items:center;gap:3px;border:0;background:transparent;color:#a99aff;font-size:9px}
+ .aurora-mobile-team-members{display:flex;align-items:center;gap:7px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+ .aurora-mobile-team-members::-webkit-scrollbar{display:none}
+ .aurora-mobile-team-lead,.aurora-mobile-team-member{display:flex;align-items:center;gap:5px;flex:none;padding:6px 8px;border:1px solid rgba(151,135,255,.16);border-radius:999px;background:rgba(255,255,255,.035);color:#d8d9f2;font-size:9px;white-space:nowrap}
+ .aurora-mobile-team-lead{color:#e3d7ff;border-color:rgba(163,125,255,.3);background:rgba(125,77,233,.16)}
+ .aurora-mobile-team-member i{width:19px;height:19px;display:grid;place-items:center;border-radius:7px;background:rgba(119,91,221,.19);color:#c6b7ff;font-style:normal}
+ .aurora-mobile-team-member i.tone-1{color:#8edbff;background:rgba(35,146,230,.16)}
+ .aurora-mobile-team-member i.tone-2{color:#ffd38a;background:rgba(231,151,44,.15)}
+ .aurora-mobile-team-member i.tone-3{color:#9cebd5;background:rgba(38,184,151,.14)}
+ .aurora-mobile-team-member i.tone-4{color:#ff9fca;background:rgba(218,82,152,.14)}
+ .aurora-mobile-team-member i.tone-5{color:#c4b2ff;background:rgba(130,82,227,.17)}
+ .page-chat .aurora-team-rail{display:none!important}
+}
