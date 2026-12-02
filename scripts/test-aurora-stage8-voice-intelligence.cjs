@@ -43,7 +43,7 @@ const styles = fs.readFileSync("src/styles.css", "utf8");
   assert.ok(app.includes("resolveVoiceFollowUp"));
   assert.ok(app.includes("aurora-speech-pace"));
   assert.ok(app.includes("aurora-pulse-live-caption"));
-  assert.ok(app.includes("chat-live-caption"));
+  assert.ok(!app.includes("chat-live-caption"), "the retired main Chat page must not retain its caption surface");
   assert.ok(app.includes("speechQueueRef"));
   assert.ok(app.includes("chunkPart: true"));
   assert.ok(app.includes("preserveQueue: true"));
