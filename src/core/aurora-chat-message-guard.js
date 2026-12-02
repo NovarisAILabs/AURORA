@@ -1,5 +1,7 @@
 const MAX_CHAT_MESSAGE_CHARS = 6000;
+const MAX_CHAT_MESSAGES = 20;
 const ALLOWED_ROLES = new Set(["user", "assistant"]);
+const ARTIFACT_HISTORY_NOTE = "[Previous generated artifact omitted from chat history; its editable project files are supplied separately when needed.]";
 
 function fitText(value, maxChars) {
   const content = String(value ?? "").trim();
@@ -8,26 +10,37 @@ function fitText(value, maxChars) {
   return content.slice(0, Math.max(0, maxChars - marker.length)).trimEnd() + marker;
 }
 
-export function prepareAuroraApiMessages(messages, maxChars = MAX_CHAT_MESSAGE_CHARS) {
-  const safe = (Array.isArray(messages) ? messages : [])
-    .filter(message => message && ALLOWED_ROLES.has(message.role))
-    .map(message => {
-      const content = fitText(typeof message.content === "string" ? message.content : String(message.content ?? ""), maxChars);
-      if (!content) return null;
-      const result = { role: message.role, content };
-      if (message.role === "user") {
-        for (const key of ["image", "document", "media"]) {
-          const value = message[key];
-          if (value && typeof value === "object" && !Array.isArray(value)) {
-            result[key] = { mimeType: String(value.mimeType || ""), data: String(value.data || "") };
-            break;
-          }
-        }
+function normaliseMessage(message) {
+  if (!message || typeof message !== "object" || Array.isArray(message) || !ALLOWED_ROLES.has(message.role)) return null;
+  const rawContent = typeof message.content === "string" ? message.content : typeof message.text === "string" ? message.text : "";
+  let content = rawContent.trim();
+  if (!content) return null;
+  if (message.role === "assistant" && /<aurora-artifact>[\\s\\S]*?<\\/aurora-artifact>/i.test(content)) {
+    content = content.replace(/<aurora-artifact>[\\s\\S]*?<\\/aurora-artifact>/ig, ARTIFACT_HISTORY_NOTE).trim();
+  }
+  content = fitText(content, MAX_CHAT_MESSAGE_CHARS);
+  if (!content) return null;
+  const result = { role: message.role, content };
+  if (message.role === "user") {
+    for (const key of ["image", "document", "media"]) {
+      const value = message[key];
+      if (!value || typeof value !== "object" || Array.isArray(value)) continue;
+      const mimeType = typeof value.mimeType === "string" ? value.mimeType : "";
+      const data = typeof value.data === "string" ? value.data : "";
+      if (mimeType && data && /^[A-Za-z0-9+/]+={0,2}$/.test(data)) {
+        result[key] = { mimeType, data };
+        break;
       }
-      return result;
-    })
-    .filter(Boolean);
-  return safe.slice(-20);
+    }
+  }
+  return result;
 }
 
-export { MAX_CHAT_MESSAGE_CHARS };
+export function prepareAuroraApiMessages(messages, maxChars = MAX_CHAT_MESSAGE_CHARS) {
+  const limit = Math.max(1, Math.min(MAX_CHAT_MESSAGE_CHARS, Number(maxChars) || MAX_CHAT_MESSAGE_CHARS));
+  const safe = (Array.isArray(messages) ? messages : []).map(normaliseMessage).filter(Boolean);
+  const recent = safe.slice(-MAX_CHAT_MESSAGES);
+  return recent.map(message => ({ ...message, content: fitText(message.content, limit) })).filter(message => message.content.trim());
+}
+
+export { MAX_CHAT_MESSAGE_CHARS, MAX_CHAT_MESSAGES, ARTIFACT_HISTORY_NOTE };
