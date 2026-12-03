@@ -279,3 +279,17 @@ integration probe:
 The probe tests this dedicated table only. It does not certify every
 application table's policies, and it does not change the Worker's
 `rowLevelSecurityVerified` release gate or authorize switching clients.
+
+
+## Supabase Auth on the production Worker
+
+The production Worker is `aurora-api`. The project URL is configured as the non-secret Wrangler variable `SUPABASE_URL` in `wrangler.jsonc`. The public anon/publishable key must be stored as a Worker secret; never use the Supabase `service_role` key.
+
+In Cloudflare Dashboard:
+1. Open **Workers & Pages** and select **aurora-api**.
+2. Open **Settings → Variables and Secrets**.
+3. Add `SUPABASE_ANON_KEY` as a **Secret** using the project's anon/publishable key.
+4. Save and deploy the Worker, then check `/api/health`. Supabase should report `supabaseConfigured: true`, `supabaseConnectivity: "reachable"`, and `supabaseAuth: true`.
+5. Refresh AURORA after the production health check passes.
+
+Do not put the key in source control, `wrangler.jsonc`, or frontend build-time variables. The Worker exposes only the public anon key through its existing public-config endpoint; database access must remain protected by Supabase Row Level Security.
