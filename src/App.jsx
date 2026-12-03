@@ -8,6 +8,7 @@ import { selectAuroraAgentsForMode } from "./core/aurora-agent-mode-router.js";
 import { classifyAuroraQueuedMessage } from "./core/aurora-smart-task-queue.js";
 import { runAuroraDeepWork } from "./core/aurora-deep-work-engine.js";
 import { prepareAuroraApiMessages } from "./core/aurora-chat-message-guard.js";
+import { planAuroraOutput } from "./core/aurora-output-intelligence-engine.js";
 import { connectAuroraNativeLifecycle } from "./core/aurora-native-lifecycle";
 import { createPortal } from "react-dom";
 import MapsWorkspace from "./MapsWorkspace";
@@ -33,7 +34,7 @@ import {
   Activity, ArrowDown, ArrowLeft, ArrowLeftRight, ArrowUp, AudioLines, BookOpen, CalendarDays, Calculator, Copy, Bot,
   Bell, CalendarClock, Camera, Check, ChevronRight, CircleHelp, Clock3, Command, FileText, House,
   Image as ImageIcon, Mic, MoreHorizontal, Menu, NotebookPen, Paperclip, Pause, Play, Plus, Send, Settings2, ShieldCheck, RotateCcw,
-  SlidersHorizontal, Sparkles, MessageCircle, Search, SquarePen, Timer, Trash2, UserRound, Volume2, VolumeX, WandSparkles, X, GraduationCap, ArrowUpRight, Languages, History, Mail, LockKeyhole, Eye, EyeOff, MapPinned, Maximize2, Minimize2, Cpu
+  SlidersHorizontal, Sparkles, MessageCircle, Search, Square, SquarePen, Timer, Trash2, UserRound, Volume2, VolumeX, WandSparkles, X, GraduationCap, ArrowUpRight, Languages, History, Mail, LockKeyhole, Eye, EyeOff, MapPinned, Maximize2, Minimize2, Cpu
 } from "lucide-react";
 
 
@@ -159,6 +160,7 @@ function renderInlineText(text, keyPrefix) {
   });
 }
 function FormattedMessage({ content, onChoice }) {
+  const outputPlan = planAuroraOutput(content);
   const lines = String(content || "").split("\n");
   const choiceLine = lines.find((line) => /^\s*\[\[CHOICES:\s*.*\]\]\s*$/.test(line));
   const choices = choiceLine ? (choiceLine.match(/^\s*\[\[CHOICES:\s*(.*?)\]\]\s*$/)?.[1] || "").split("|").map((item) => item.trim()).filter(Boolean).slice(0, 4) : [];
@@ -250,7 +252,7 @@ function FormattedMessage({ content, onChoice }) {
   });
   if (inCode) flushCode();
   flushList(); flushTasks(); flushTable();
-  return <div className="message-rich-content">{blocks}{choices.length > 0 && <div className="message-choice-group" aria-label="Suggested replies">{choices.map((choice, index) => <button type="button" className="message-choice" key={choice + index} onClick={() => onChoice(choice)}>{choice}<span>â†—</span></button>)}</div>}</div>;
+  return <div className={"message-rich-content output-layout-" + outputPlan.layout} data-output-kind={outputPlan.kind} data-output-density={outputPlan.density}>{blocks}{choices.length > 0 && <div className="message-choice-group" aria-label="Suggested replies">{choices.map((choice, index) => <button type="button" className="message-choice" key={choice + index} onClick={() => onChoice(choice)}>{choice}<span>â†—</span></button>)}</div>}</div>;
 }
 function AuroraStreamingFormattedMessage({ content, onChoice, onComplete }) {
   const [visibleLength, setVisibleLength] = useState(0);
@@ -550,6 +552,60 @@ function BottomNav({ active, onNavigate }) {
       </nav>
     </>
   );
+}
+
+function AuroraChatExperience({ messages, draft, setDraft, onDraftChange, onSend, busy, notice, onNewChat, renderMessage, composerRef, onAttach, onVoice, listening, onStop, workflow }) {
+  const [showHistory, setShowHistory] = useState(false);
+  const [query, setQuery] = useState("");
+  const scrollRef = useRef(null);
+  useEffect(() => { if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight; }, [messages, busy]);
+  const recent = messages.filter(item => item.role === "user").map((item,index)=>({id:item.id||index,text:item.content||"Conversation"})).slice(-12).reverse();
+  const submit = event => { event.preventDefault(); if (draft.trim() && !busy) onSend(); };
+  return <section className="aurora-chat-page" aria-label="AURORA chat">
+    <header className="aurora-chat-topline">
+      <button type="button" className="aurora-chat-brand" onClick={onNewChat} aria-label="New chat"><span className="aurora-chat-mark"><Sparkles size={17}/></span><strong>AURORA</strong><ChevronRight size={14}/><span>Chat</span></button>
+      <div className="aurora-chat-top-actions">
+        <button type="button" onClick={()=>setShowHistory(v=>!v)} aria-label="Search this conversation" title="Search this conversation"><Search size={18}/></button>
+        <button type="button" onClick={onNewChat} aria-label="New chat" title="New chat"><SquarePen size={18}/></button>
+      </div>
+    </header>
+    {showHistory && <aside className="aurora-chat-history">
+      <div className="aurora-chat-history-head"><strong>In this conversation</strong><button type="button" onClick={()=>setShowHistory(false)} aria-label="Close history"><X size={16}/></button></div>
+      <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search messages…" aria-label="Search conversation"/>
+      {recent.filter(item=>item.text.toLowerCase().includes(query.toLowerCase())).map(item=><button type="button" key={item.id} onClick={()=>setShowHistory(false)}>{item.text.slice(0,90)}</button>)}
+      {!recent.length && <p>Your recent conversations will appear here.</p>}
+    </aside>}
+    <div className={"aurora-chat-thread"+(messages.length?" has-messages":"")} ref={scrollRef}>
+      {!messages.length ? <div className="aurora-chat-welcome">
+        <div className="aurora-chat-welcome-mark"><Sparkles size={25}/></div>
+        <h1>What can I help with?</h1>
+        <p>Ask a question, explore an idea, or get something done.</p>
+        <div className="aurora-chat-prompts">
+          {["Explain a difficult topic simply","Help me plan a project","Research something for me","Create something new"].map((item,i)=><button type="button" key={item} onClick={()=>setDraft(item)}><span>{[<BookOpen size={17}/>,<NotebookPen size={17}/>,<Search size={17}/>,<WandSparkles size={17}/>][i]}</span>{item}<ArrowUpRight size={14}/></button>)}
+        </div>
+      </div> : <div className="aurora-chat-messages">
+        {messages.map((message,index)=><article className={"aurora-chat-message "+(message.role==="user"?"is-user":"is-assistant")} key={message.id||index}>
+          {message.role==="user" ? <div className="aurora-chat-user-bubble">{message.content}</div> : <div className="aurora-chat-answer"><div className="aurora-chat-answer-label"><span><Sparkles size={14}/></span><strong>AURORA</strong></div>{renderMessage(message)}</div>}
+        </article>)}
+        {busy && <div className="aurora-chat-thinking"><span/><span/><span/> <small>AURORA is working</small></div>}
+      </div>}
+    </div>
+    {notice && <div className="aurora-chat-notice" role="status">{notice}</div>}
+    <div className="aurora-chat-composer-dock">
+      {workflow?.status==="working" && <div className="aurora-chat-workline"><span className="aurora-chat-workdot"/> Working through your request</div>}
+      <form className="aurora-chat-composer" onSubmit={submit}>
+        <textarea ref={composerRef} value={draft} onChange={onDraftChange} onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();submit(event);}}} rows={1} placeholder="Message AURORA…" aria-label="Message AURORA" disabled={busy}/>
+        <div className="aurora-chat-composer-tools">
+          <button type="button" onClick={onAttach} aria-label="Add attachment" title="Add attachment"><Plus size={20}/></button>
+          <span className="aurora-chat-composer-hint">AURORA can make mistakes. Check important information.</span>
+          <div className="aurora-chat-composer-right">
+            <button type="button" className={listening?"is-listening":""} onClick={onVoice} aria-label={listening?"Stop voice input":"Voice input"}><Mic size={18}/></button>
+            {busy ? <button type="button" className="aurora-chat-send" onClick={onStop} aria-label="Stop response"><Square size={15}/></button> : <button type="submit" className="aurora-chat-send" disabled={!draft.trim()} aria-label="Send message"><ArrowUp size={19}/></button>}
+          </div>
+        </div>
+      </form>
+    </div>
+  </section>;
 }
 
 export default function App() {
@@ -1794,7 +1850,7 @@ export default function App() {
     const finishWorkflow = status => { if (!workflowSnapshot) return; workflowSnapshot = { ...workflowSnapshot, status, finishedAt: Date.now(), activities: workflowSnapshot.activities.map(item => item.status === "in_progress" ? { ...item, status: status === "failed" ? "failed" : "completed" } : item.status === "waiting" ? { ...item, status: "skipped" } : item) }; setLiveWorkflow(workflowSnapshot); };
     if (workflowSnapshot) setLiveWorkflow(workflowSnapshot);
     const workflowController = new AbortController();
-    if (workflowSnapshot) workflowAbortRef.current = workflowController;
+    workflowAbortRef.current = workflowController;
     const modeInstructions = {
       auto: "AUTO WORKSPACE MODE: Understand the goal and choose the most useful available workflow automatically. Keep the conversation in one place; use research, file analysis, visual output, artifact creation or agents only when useful. Keep the user in control.",
       research: "RESEARCH MODE: Use available web research tools when current or external facts matter. Compare credible sources, cite claims close to the text, distinguish verified facts from uncertainty, and never invent citations or pretend to browse.",
@@ -2647,36 +2703,27 @@ export default function App() {
       />      <main className={`main-layout page-${page}`}>
         <AnimatePresence mode="wait">
           {page === "home" && (
-            <motion.section key="home" className="home-screen" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.25 }}>
-              <div className="home-eyebrow"><span className="eyebrow-line" /> YOUR SPACE. YOUR INTELLIGENCE. <span className="eyebrow-line" /></div>
-              <div className="hero-orb"><Orb speaking={speaking} duration={5.5} /></div>
-              <div className="home-copy">
-                <p className="welcome-kicker">{homeGreeting.toUpperCase()} · YOUR PERSONAL SPACE</p>
-                <h1>{homeGreeting}<span>,</span> {homeDisplayName}.</h1>
-                <p className="hero-subtitle">Your day, ideas and intelligence — together.</p>
-                <div className="availability"><span className="live-dot" /> AURORA IS READY WHEN YOU ARE</div>
-              </div>
-              {notice && <div className="notice" role="status">{notice}<button onClick={() => setNotice("")} aria-label="Dismiss message"><X size={14} /></button></div>}
-              <section className="home-overview">
-                <div className="home-section-heading"><div><span className="panel-eyebrow">YOUR WORKSPACE</span><h2>Pick up where you left off</h2></div></div>
-                <div className="home-quick-grid">
-                  <button type="button" className="home-quick-card" onClick={() => navigate("tools")}><span className="home-quick-icon cyan"><Sparkles size={19}/></span><strong>Explore AURORA</strong><small>Discover apps, tools, agents and connections</small></button>
-                  <button type="button" className="home-quick-card" onClick={() => navigate("activities")}><span className="home-quick-icon blue"><Activity size={19}/></span><strong>Daily insights</strong><small>Predictive intelligence and your day</small></button>
-                  <button type="button" className="home-quick-card" onClick={() => navigate("library")}><span className="home-quick-icon blue"><BookOpen size={19}/></span><strong>Knowledge library</strong><small>Saved notes, sources and knowledge</small></button>
-                  <button type="button" className="home-quick-card" onClick={() => navigate("tools")}><span className="home-quick-icon violet"><Bot size={19}/></span><strong>Agents & apps</strong><small>Find the right capability for your task</small></button>
-                </div>
-                <div className="home-today-panel">
-                  <div className="home-today-heading"><div><span className="panel-eyebrow">TODAY AT A GLANCE</span><h2>Your day, in focus</h2></div><button type="button" className="text-action" onClick={() => navigate("activities")}>Open insights <ArrowUpRight size={14}/></button></div>
-                  <div className="home-today-grid">
-                    <button type="button" className="home-today-stat" onClick={() => { setActivityTab("tasks"); navigate("activities"); }}><span className="home-today-symbol"><Check size={16}/></span><strong>{tasks.filter(item => !item.done).length}</strong><small>Tasks remaining</small></button>
-                    <button type="button" className="home-today-stat" onClick={() => { setActivityTab("reminders"); navigate("activities"); }}><span className="home-today-symbol"><Bell size={16}/></span><strong>{reminders.filter(item => !item.done).length}</strong><small>Active reminders</small></button>
-                    <button type="button" className="home-today-stat" onClick={() => { setActivityTab("calendar"); navigate("activities"); }}><span className="home-today-symbol"><CalendarDays size={16}/></span><strong>{events.filter(item => new Date(item.at).getTime() >= Date.now()).length}</strong><small>Upcoming events</small></button>
-                  </div>
-                </div>
-              </section>
-              <div className="home-footer-note"><ShieldCheck size={13} /> PRIVATE BY DESIGN <span /> BUILT AROUND YOU</div>
-            </motion.section>
+            <motion.div key="aurora-chat" className="aurora-chat-route" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}>
+              <AuroraChatExperience
+                messages={messages}
+                draft={draft}
+                setDraft={setDraft}
+                onDraftChange={handleComposerChange}
+                onSend={() => sendMessage()}
+                busy={busy}
+                notice={notice}
+                onNewChat={() => { if (busy) return; setMessages([]); setDraft(""); setNotice(""); }}
+                renderMessage={message => <>{message.streaming ? <AuroraStreamingFormattedMessage content={String(message.content||"")} onChoice={choice=>sendMessage(choice)} onComplete={()=>setMessages(current=>current.map(item=>item.id===message.id?{...item,streaming:false}:item))}/> : <FormattedMessage content={String(message.content||"")} onChoice={choice=>sendMessage(choice)}/>}{message.artifact && <div className="aurora-chat-artifact-note">Project preview is available in the workspace.</div>}</>}
+                composerRef={chatComposerRef}
+                onAttach={() => setAttachmentOpen(true)}
+                onVoice={() => { void toggleMic(); }}
+                listening={listening}
+                onStop={() => { try { workflowAbortRef.current?.abort(); } catch {} }}
+                workflow={liveWorkflow}
+              />
+            </motion.div>
           )}
+
 
           {page === "tools" && (
             <motion.section key={toolScreen === "detail" && toolKind === "creative" ? "creative-studio" : "explore-directory"} className="utility-page aurora-explore-page" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: .22 }}>
