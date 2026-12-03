@@ -2227,3 +2227,90 @@ main.page-chat .aurora-streaming-cursor { display:inline-block; width:2px; heigh
  .aurora-chat-composer-hint{display:none}
  .aurora-chat-composer textarea{font-size:16px}
 }
+
+
+/* Chat answer readability + structured insight cards: light-surface contract */
+.aurora-chat-answer,
+.aurora-chat-answer .message-rich-content {
+  color:#26343e !important;
+  opacity:1 !important;
+  -webkit-text-fill-color:currentColor;
+}
+.aurora-chat-answer .message-rich-content .message-paragraph,
+.aurora-chat-answer .message-rich-content p,
+.aurora-chat-answer .message-rich-content .message-list,
+.aurora-chat-answer .message-rich-content .message-list li,
+.aurora-chat-answer .message-rich-content .message-quote,
+.aurora-chat-answer .message-rich-content .message-heading {
+  color:#26343e !important;
+  opacity:1 !important;
+  -webkit-text-fill-color:currentColor;
+  text-shadow:none !important;
+}
+.aurora-chat-answer .message-rich-content .message-heading {
+  color:#172a35 !important;
+  font-weight:700 !important;
+}
+.aurora-chat-answer .message-rich-content strong { color:#172a35 !important; }
+.aurora-chat-answer .message-rich-content em { color:#40515d !important; }
+.aurora-chat-answer .message-rich-content .message-list {
+  padding-left:23px;
+  margin:8px 0 15px;
+  gap:7px;
+}
+.aurora-chat-answer .message-rich-content .message-list li::marker { color:#277b75; }
+.aurora-chat-answer .message-rich-content .message-inline-link { color:#126c83 !important; }
+.aurora-chat-answer .aurora-data-card,
+.aurora-chat-answer .aurora-info-card,
+.aurora-chat-answer .aurora-flow-card,
+.aurora-chat-answer .structured-visual,
+.aurora-chat-answer .message-checklist,
+.aurora-chat-answer .message-table-wrap {
+  color:#26343e !important;
+  background:#fff !important;
+  border:1px solid #dce5e8 !important;
+  border-radius:15px !important;
+  box-shadow:0 5px 18px rgba(27,48,58,.06) !important;
+}
+.aurora-chat-answer .aurora-data-card-kind,
+.aurora-chat-answer .aurora-data-updated,
+.aurora-chat-answer .aurora-info-items,
+.aurora-chat-answer .aurora-info-items li,
+.aurora-chat-answer .aurora-data-card .message-paragraph,
+.aurora-chat-answer .aurora-data-card p {
+  color:#465761 !important;
+  opacity:1 !important;
+}
+.aurora-chat-answer .aurora-visual-title {
+  color:#172a35 !important;
+  font-size:16px !important;
+  font-weight:750 !important;
+}
+.aurora-chat-answer .aurora-data-card-icon {
+  background:#e8f3f1 !important;
+  color:#176b68 !important;
+}
+.aurora-chat-answer .aurora-info-items { padding-left:21px; gap:7px; }
+.aurora-chat-answer .aurora-info-items li::marker { color:#277b75; }
+.aurora-chat-answer .aurora-metric {
+  background:#f5f8f9 !important;
+  border-color:#e1e8eb !important;
+}
+.aurora-chat-answer .aurora-metric strong { color:#172a35 !important; }
+.aurora-chat-answer .aurora-metric span,
+.aurora-chat-answer .aurora-metric small { color:#596a74 !important; }
+.aurora-chat-answer .aurora-research-source,
+.aurora-chat-answer .aurora-action-item,
+.aurora-chat-answer .aurora-map-summary {
+  background:#f5f8f9 !important;
+  border-color:#e1e8eb !important;
+  color:#344650 !important;
+}
+.aurora-chat-answer .aurora-research-source a,
+.aurora-chat-answer .aurora-card-link { color:#126c72 !important; }
+.aurora-chat-answer .message-table { color:#26343e !important; }
+.aurora-chat-answer .message-table th { color:#172a35 !important; background:#edf3f4 !important; }
+.aurora-chat-answer .message-table td { color:#344650 !important; }
+.aurora-chat-answer .message-code-block { color:#e9f0f4 !important; -webkit-text-fill-color:initial; }
+.aurora-chat-answer .message-code-block code { color:inherit !important; -webkit-text-fill-color:inherit; }
+.aurora-chat-answer .message-divider { border-color:#e1e7eb !important; }
