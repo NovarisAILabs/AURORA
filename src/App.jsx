@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
 import { auroraNative as AuroraNative, auroraApiUrl } from "./lib/aurora-native";
@@ -372,12 +372,12 @@ function StructuredVisual({ data }) {
     const steps = data.steps.slice(0, 10);
     return <section className={"aurora-flow-card aurora-flow-card-" + data.type} aria-label={title}>
       <div className="aurora-visual-title">{title}</div>{description && <p className="message-paragraph">{description}</p>}
-      <div className="aurora-diagram-track">{steps.map((step, index) => <React.Fragment key={index}>
+      <div className="aurora-diagram-track">{steps.map((step, index) => <Fragment key={index}>
         <div className="aurora-flow-step" style={{ background: safeColor(step.color, "#edf5f5"), color: "#26343e" }}>
           <span className="aurora-diagram-index">{index + 1}</span><strong className="aurora-flow-step-title">{String(step.title || "Step " + (index + 1))}</strong>
           {step.text && <span className="aurora-flow-step-text">{String(step.text)}</span>}
         </div>{index < steps.length - 1 && <span className="aurora-flow-arrow" aria-hidden="true">↓</span>}
-      </React.Fragment>)}</div>
+      </Fragment>)}</div>
     </section>;
   }
   if (data.type === "checklist" && Array.isArray(data.items) && data.items.length) {
