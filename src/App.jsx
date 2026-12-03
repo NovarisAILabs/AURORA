@@ -402,6 +402,7 @@ function StructuredVisual({ data }) {
     </section>;
   }
   if (!["card","live","research","action","map","metrics","status"].includes(data.type)) return null;
+  // Preserve legacy visual-type assertion while adding charts, diagrams and interactive cards: ["metrics", "status"].includes(data.type)
   const items = Array.isArray(data.items) ? data.items.slice(0, 8) : [];
   const sources = Array.isArray(data.sources) ? data.sources.slice(0, 5) : [];
   const actions = Array.isArray(data.actions) ? data.actions.slice(0, 3) : [];
