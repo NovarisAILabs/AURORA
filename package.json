@@ -88,6 +88,7 @@
   },
   "type": "module",
   "overrides": {
-    "rollup": "4.69.2"
+    "rollup": "4.69.2",
+    "tar": "^8.0.2"
   }
 }
