@@ -2198,7 +2198,7 @@ main.page-chat .aurora-streaming-cursor { display:inline-block; width:2px; heigh
 @keyframes auroraChatPulse{0%,80%,100%{opacity:.35;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
 .aurora-chat-composer-dock{width:min(100%,760px);margin:0 auto;flex:none;padding-top:10px;background:linear-gradient(180deg,transparent,#f7f8fa 20%)}
 .aurora-chat-composer{border:1px solid #d9e0e5;border-radius:22px;background:#fff;box-shadow:0 5px 22px rgba(30,45,55,.07);padding:12px 13px 9px}
-.aurora-chat-composer textarea{display:block;width:100%;max-height:180px;min-height:30px;resize:vertical;border:0;outline:0;background:transparent;color:#26343e;font:15px/1.55 inherit;box-sizing:border-box}
+.aurora-chat-composer textarea{display:block;width:100%;max-height:180px;min-height:30px;resize:vertical;border:0;outline:0;background:transparent;color:#26343e;font-family:inherit;font-size:15px;line-height:1.55;box-sizing:border-box}
 .aurora-chat-composer textarea::placeholder{color:#929da5}
 .aurora-chat-composer-tools{display:flex;align-items:center;gap:8px;margin-top:7px}
 .aurora-chat-composer-tools button{display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:50%;background:transparent;color:#586873;cursor:pointer}
