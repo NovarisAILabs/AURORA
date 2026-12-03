@@ -2796,7 +2796,7 @@ export default function App() {
                         const label = (name) => name === "openrouter" ? "OpenRouter" : name === "groq" ? "Groq" : "Gemini";
                         const ready = Object.entries(data.providers || {}).filter(([, value]) => value).map(([name]) => label(name));
                         setExecutorLog((items) => [...items, { role: "assistant", text: "## System Diagnostics\n\n**Status:** Completed\n\n### Provider Configuration\n" + (ready.length ? ready.map((name) => "- **" + name + ":** Configured").join("\n") : "- No provider keys detected.") + "\n\n### What this means\nThis checks whether server credentials are configured. It does not send a live request to the AI models." }]);
-                      } else if (/(open|launch|go to|navigate to).*(tools|tool workspace|home|dashboard|activities|activity|profile|settings|chat|assistant|schedules|schedule workspace|custom schedule)/i.test(command)) {
+                      } else if (/(open|launch|go to|navigate to).*(tools|tool workspace|home|dashboard|activities|activity|profile|settings|schedules|schedule workspace|custom schedule)/i.test(command)) {
                         const target = /tools|tool workspace/i.test(command) ? "tools"
                           : /schedules|schedule workspace|custom schedule/i.test(command) ? "schedules"
                           : /activities|activity/i.test(command) ? "activities"
@@ -2867,7 +2867,7 @@ export default function App() {
                 </div>
               </section>
               <form className="profile-form" onSubmit={(event) => { event.preventDefault(); setProfileSaved(true); setTimeout(() => setProfileSaved(false), 2400); }}>
-                <div className="profile-form-heading"><div><h2>Personalise AURORA</h2><p>These details stay saved on this device and help tailor replies when you chat.</p></div></div>
+                <div className="profile-form-heading"><div><h2>Personalise AURORA</h2><p>These details stay saved on this device and help tailor your AURORA experience.</p></div></div>
                 <div className="profile-field-grid">
                   <label className="profile-field"><span>Name</span><input value={profile.name} onChange={(e) => setProfile((p) => ({ ...p, name: e.target.value }))} placeholder="Your name" autoComplete="given-name" /></label>
                   <label className="profile-field"><span>Preferred name</span><input value={profile.nickname} onChange={(e) => setProfile((p) => ({ ...p, nickname: e.target.value }))} placeholder="What should AURORA call you?" /></label>
