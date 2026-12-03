@@ -565,13 +565,13 @@ function AuroraChatExperience({ messages, draft, setDraft, onDraftChange, onSend
     <header className="aurora-chat-topline">
       <button type="button" className="aurora-chat-brand" onClick={onNewChat} aria-label="New chat"><span className="aurora-chat-mark"><Sparkles size={17}/></span><strong>AURORA</strong><ChevronRight size={14}/><span>Chat</span></button>
       <div className="aurora-chat-top-actions">
-        <button type="button" onClick={()=>setShowHistory(v=>!v)} aria-label="Search conversations" title="Search conversations"><Search size={18}/></button>
+        <button type="button" onClick={()=>setShowHistory(v=>!v)} aria-label="Search this conversation" title="Search this conversation"><Search size={18}/></button>
         <button type="button" onClick={onNewChat} aria-label="New chat" title="New chat"><SquarePen size={18}/></button>
       </div>
     </header>
     {showHistory && <aside className="aurora-chat-history">
-      <div className="aurora-chat-history-head"><strong>Recent conversations</strong><button type="button" onClick={()=>setShowHistory(false)} aria-label="Close history"><X size={16}/></button></div>
-      <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search this conversation…" aria-label="Search conversation"/>
+      <div className="aurora-chat-history-head"><strong>In this conversation</strong><button type="button" onClick={()=>setShowHistory(false)} aria-label="Close history"><X size={16}/></button></div>
+      <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search messages…" aria-label="Search conversation"/>
       {recent.filter(item=>item.text.toLowerCase().includes(query.toLowerCase())).map(item=><button type="button" key={item.id} onClick={()=>setShowHistory(false)}>{item.text.slice(0,90)}</button>)}
       {!recent.length && <p>Your recent conversations will appear here.</p>}
     </aside>}
@@ -1850,7 +1850,7 @@ export default function App() {
     const finishWorkflow = status => { if (!workflowSnapshot) return; workflowSnapshot = { ...workflowSnapshot, status, finishedAt: Date.now(), activities: workflowSnapshot.activities.map(item => item.status === "in_progress" ? { ...item, status: status === "failed" ? "failed" : "completed" } : item.status === "waiting" ? { ...item, status: "skipped" } : item) }; setLiveWorkflow(workflowSnapshot); };
     if (workflowSnapshot) setLiveWorkflow(workflowSnapshot);
     const workflowController = new AbortController();
-    if (workflowSnapshot) workflowAbortRef.current = workflowController;
+    workflowAbortRef.current = workflowController;
     const modeInstructions = {
       auto: "AUTO WORKSPACE MODE: Understand the goal and choose the most useful available workflow automatically. Keep the conversation in one place; use research, file analysis, visual output, artifact creation or agents only when useful. Keep the user in control.",
       research: "RESEARCH MODE: Use available web research tools when current or external facts matter. Compare credible sources, cite claims close to the text, distinguish verified facts from uncertainty, and never invent citations or pretend to browse.",
