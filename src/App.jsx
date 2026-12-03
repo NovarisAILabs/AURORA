@@ -228,7 +228,7 @@ function FormattedMessage({ content, onChoice }) {
     }
     if (inCode) { codeLines.push(line); return; }
     const trimmed = line.trim();
-    if (/^(?:[-*•·▪◦]|\d+[.)])\s*$/.test(trimmed)) { flushList(); continue; }
+    if (/^(?:[-*•·▪◦]|\d+[.)])\s*$/.test(trimmed)) { flushList(); return; }
     const isTableRow = trimmed.includes("|") && /^\|?.+\|.+\|?$/.test(trimmed);
     if (isTableRow) { flushList(); flushTasks(); tableRows.push(parseTableRow(trimmed)); return; }
     flushTable();
