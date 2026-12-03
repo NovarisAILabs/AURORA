@@ -2711,7 +2711,7 @@ export default function App() {
                 busy={busy}
                 notice={notice}
                 onNewChat={() => { if (busy) return; setMessages([]); setDraft(""); setNotice(""); }}
-                renderMessage={message => <>{message.streaming ? <AuroraStreamingFormattedMessage content={String(message.content||"")} onChoice={choice=>sendMessage(choice)} onComplete={()=>setMessages(current=>current.map(item=>item.id===message.id?{...item,streaming:false}:item))}/> : <FormattedMessage content={String(message.content||"")} onChoice={choice=>sendMessage(choice)}/ >}{message.artifact && <div className="aurora-chat-artifact-note">Project preview is available in the workspace.</div>}</>}
+                renderMessage={message => <>{message.streaming ? <AuroraStreamingFormattedMessage content={String(message.content||"")} onChoice={choice=>sendMessage(choice)} onComplete={()=>setMessages(current=>current.map(item=>item.id===message.id?{...item,streaming:false}:item))}/> : <FormattedMessage content={String(message.content||"")} onChoice={choice=>sendMessage(choice)}/>}{message.artifact && <div className="aurora-chat-artifact-note">Project preview is available in the workspace.</div>}</>}
                 composerRef={chatComposerRef}
                 onAttach={() => setAttachmentOpen(true)}
                 onVoice={() => { void toggleMic(); }}
