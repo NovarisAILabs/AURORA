@@ -34,7 +34,8 @@
     "enabled": true
   },
   "vars": {
-    "AURORA_BACKEND_STAGE": "stage-7-release-validation"
+    "AURORA_BACKEND_STAGE": "stage-7-release-validation",
+    "SUPABASE_URL": "https://cokyhqfgdqdwqltfwmje.supabase.co"
   },
   "assets": {
     "directory": "../../dist",
