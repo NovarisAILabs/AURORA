@@ -2314,3 +2314,23 @@ main.page-chat .aurora-streaming-cursor { display:inline-block; width:2px; heigh
 .aurora-chat-answer .message-code-block { color:#e9f0f4 !important; -webkit-text-fill-color:initial; }
 .aurora-chat-answer .message-code-block code { color:inherit !important; -webkit-text-fill-color:inherit; }
 .aurora-chat-answer .message-divider { border-color:#e1e7eb !important; }
+
+/* Native visual response components */
+.aurora-visual-chart,.aurora-interactive-card{margin:16px 0;padding:16px;border:1px solid #dce5e8;border-radius:16px;background:#fff;color:#26343e;box-shadow:0 5px 18px rgba(27,48,58,.06)}
+.aurora-chart-bars{display:grid;gap:12px;margin-top:14px}
+.aurora-chart-row{display:grid;grid-template-columns:minmax(72px,.8fr) minmax(80px,2fr) auto;align-items:center;gap:10px}
+.aurora-chart-label{font-size:12px;color:#40515d;overflow-wrap:anywhere}
+.aurora-chart-track{height:12px;border-radius:99px;background:#edf2f3;overflow:hidden}
+.aurora-chart-track span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#278f89,#66c8bc)}
+.aurora-chart-value{font-size:12px;color:#1c343c;font-variant-numeric:tabular-nums}
+.aurora-chart-note{margin:12px 0 0;color:#667780;font-size:11px;line-height:1.5}
+.aurora-diagram-track{display:grid;gap:7px;margin-top:12px}
+.aurora-flow-card-diagram .aurora-flow-step{display:grid;grid-template-columns:28px 1fr;align-items:start;gap:4px 9px;padding:12px;border:1px solid #dfe8e9;border-radius:12px;background:#f6f9f9!important;color:#26343e!important}
+.aurora-diagram-index{grid-row:span 2;display:grid;place-items:center;width:25px;height:25px;border-radius:8px;background:#e2f1ef;color:#176b68;font-size:11px;font-weight:800}
+.aurora-flow-step-title{font-size:13px;font-weight:750;color:#1d343d}
+.aurora-flow-step-text{font-size:12px;line-height:1.55;color:#52636c}
+.aurora-flow-card-diagram .aurora-flow-arrow{justify-self:center;color:#277b75;font-size:17px;line-height:1}
+.aurora-interactive-detail{margin-top:8px;border:1px solid #e1e8eb;border-radius:11px;background:#f7f9fa;color:#344650;overflow:hidden}
+.aurora-interactive-detail summary{padding:12px 14px;font-size:13px;font-weight:650;cursor:pointer;color:#203841}
+.aurora-interactive-detail>div{padding:0 14px 13px;font-size:12px;line-height:1.6;color:#52636c;white-space:pre-wrap}
+@media(max-width:480px){.aurora-visual-chart,.aurora-interactive-card{padding:13px}.aurora-chart-row{grid-template-columns:68px minmax(55px,1fr) auto;gap:7px}.aurora-chart-label,.aurora-chart-value{font-size:10px}}
