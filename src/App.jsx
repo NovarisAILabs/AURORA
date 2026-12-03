@@ -2714,7 +2714,7 @@ export default function App() {
                 renderMessage={message => <><FormattedMessage content={String(message.content||"")} onChoice={choice=>sendMessage(choice)}/>{message.artifact && <div className="aurora-chat-artifact-note">Project preview is available in the workspace.</div>}</>}
                 composerRef={chatComposerRef}
                 onAttach={() => setAttachmentOpen(true)}
-                onVoice={() => { if (listening) stopSpeechRecognition(); else startSpeechRecognition(); }}
+                onVoice={() => { void toggleMic(); }}
                 listening={listening}
                 onStop={() => { try { workflowAbortRef.current?.abort(); } catch {} }}
                 workflow={liveWorkflow}
