@@ -8,6 +8,7 @@ import { selectAuroraAgentsForMode } from "./core/aurora-agent-mode-router.js";
 import { classifyAuroraQueuedMessage } from "./core/aurora-smart-task-queue.js";
 import { runAuroraDeepWork } from "./core/aurora-deep-work-engine.js";
 import { prepareAuroraApiMessages } from "./core/aurora-chat-message-guard.js";
+import { planAuroraOutput } from "./core/aurora-output-intelligence-engine.js";
 import { connectAuroraNativeLifecycle } from "./core/aurora-native-lifecycle";
 import { createPortal } from "react-dom";
 import MapsWorkspace from "./MapsWorkspace";
@@ -159,6 +160,7 @@ function renderInlineText(text, keyPrefix) {
   });
 }
 function FormattedMessage({ content, onChoice }) {
+  const outputPlan = planAuroraOutput(content);
   const lines = String(content || "").split("\n");
   const choiceLine = lines.find((line) => /^\s*\[\[CHOICES:\s*.*\]\]\s*$/.test(line));
   const choices = choiceLine ? (choiceLine.match(/^\s*\[\[CHOICES:\s*(.*?)\]\]\s*$/)?.[1] || "").split("|").map((item) => item.trim()).filter(Boolean).slice(0, 4) : [];
@@ -250,7 +252,7 @@ function FormattedMessage({ content, onChoice }) {
   });
   if (inCode) flushCode();
   flushList(); flushTasks(); flushTable();
-  return <div className="message-rich-content">{blocks}{choices.length > 0 && <div className="message-choice-group" aria-label="Suggested replies">{choices.map((choice, index) => <button type="button" className="message-choice" key={choice + index} onClick={() => onChoice(choice)}>{choice}<span>â†—</span></button>)}</div>}</div>;
+  return <div className={"message-rich-content output-layout-" + outputPlan.layout} data-output-kind={outputPlan.kind} data-output-density={outputPlan.density}>{blocks}{choices.length > 0 && <div className="message-choice-group" aria-label="Suggested replies">{choices.map((choice, index) => <button type="button" className="message-choice" key={choice + index} onClick={() => onChoice(choice)}>{choice}<span>â†—</span></button>)}</div>}</div>;
 }
 function AuroraStreamingFormattedMessage({ content, onChoice, onComplete }) {
   const [visibleLength, setVisibleLength] = useState(0);
