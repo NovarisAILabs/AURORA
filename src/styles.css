@@ -2617,3 +2617,18 @@ html,body,#root,.app-shell{background-color:#0b0c12;color:#f0eff8}
   .aurora-chat-answer .message-image-card{flex-basis:min(78vw,250px);height:180px}
   .aurora-chat-message-actions button{width:34px;min-width:34px;height:34px}
 }
+
+
+/* Native Generative UI cards */
+.aurora-genui-card,.aurora-mcp-app-card{width:100%;max-width:100%;margin:14px 0;padding:15px;border:1px solid var(--border-color,rgba(145,160,180,.2));border-radius:16px;background:var(--surface-secondary,rgba(120,130,150,.07));overflow:hidden}
+.aurora-genui-heading,.aurora-mcp-app-heading{display:flex;align-items:center;gap:9px;font-size:14px}
+.aurora-genui-heading>span{display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:rgba(130,150,180,.13)}
+.aurora-genui-card>p,.aurora-mcp-app-card>p{margin:9px 0;color:var(--text-secondary,#9ca3af);font-size:13px;line-height:1.5}
+.aurora-genui-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;margin-top:12px}
+.aurora-genui-metric{display:flex;flex-direction:column;gap:4px;padding:12px;border-radius:11px;background:rgba(120,130,150,.1);min-width:0}
+.aurora-genui-metric strong{font-size:20px;overflow-wrap:anywhere}.aurora-genui-metric span,.aurora-genui-slider-limits{font-size:11px;color:var(--text-secondary,#9ca3af)}
+.aurora-genui-slider{margin-top:14px}.aurora-genui-slider-value,.aurora-genui-slider-limits{display:flex;justify-content:space-between;gap:12px}.aurora-genui-slider input{width:100%;margin:14px 0;accent-color:var(--accent-color,#8b9cfb)}
+.aurora-genui-choices{display:grid;gap:7px;margin-top:12px}.aurora-genui-choices button,.aurora-mcp-app-card button{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--border-color,rgba(145,160,180,.2));border-radius:10px;background:transparent;color:inherit;text-align:left}.aurora-genui-choices button.is-selected{border-color:var(--accent-color,#8b9cfb);background:rgba(130,150,230,.1)}
+.aurora-genui-chart{display:grid;gap:10px;margin-top:12px}.aurora-genui-chart-row{display:grid;grid-template-columns:minmax(70px,1fr) minmax(80px,2fr) auto;gap:9px;align-items:center;font-size:12px}.aurora-genui-chart-row>span{overflow-wrap:anywhere}.aurora-genui-chart-row>div{height:9px;border-radius:99px;background:rgba(130,140,160,.16);overflow:hidden}.aurora-genui-chart-row i{display:block;height:100%;border-radius:inherit;background:var(--accent-color,#8b9cfb)}.aurora-genui-comparison{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:12px}.aurora-genui-comparison article{padding:12px;border-radius:11px;background:rgba(120,130,150,.1)}.aurora-genui-comparison p{font-size:12px;color:var(--text-secondary,#9ca3af);line-height:1.5}
+.aurora-mcp-app-heading{justify-content:space-between;margin-bottom:10px}.aurora-mcp-app-heading span,.aurora-mcp-app-card small{font-size:11px;color:var(--text-secondary,#9ca3af)}.aurora-mcp-app-card iframe{display:block;width:100%;max-width:100%;border:0;border-radius:10px;background:#fff}.aurora-mcp-app-card small{display:block;margin-top:8px}
+.message-code-shell.is-streaming .message-code-toolbar span:after{content:" · STREAMING";color:var(--text-secondary,#9ca3af);font-size:10px}

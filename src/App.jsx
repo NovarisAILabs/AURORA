@@ -20,6 +20,8 @@ import ChatboxPluginDrawer from "./components/ChatboxPluginDrawer.jsx";
 import AuroraNavigationDrawer from "./components/AuroraNavigationDrawer.jsx";
 import AuroraWorkspace from "./components/AuroraWorkspace.jsx";
 import { readArtifactProjectFile } from "./components/AuroraArtifactWorkspace.jsx";
+import { AuroraGenerativeCard, AuroraMcpAppCard } from "./components/AuroraGenerativeUI.jsx";
+import { parseStreamingMarkdown } from "./core/aurora-stream-markdown.js";
 import { inferArtifactRequest, isArtifactPreviewIntent, buildArtifactFromReply, artifactFileContext, inspectArtifactHosting } from "./core/aurora-artifact-engine.js";
 import AgentWorkspace from "./components/AgentWorkspace.jsx";
 import AgentWorkspaceBoundary from "./components/AgentWorkspaceBoundary.jsx";
@@ -31,6 +33,8 @@ import { buildAuroraRoutineInsights } from "./core/aurora-routine-insights";
 import { buildAuroraDeviceInsights } from "./core/aurora-device-insights";
 import { AURORA_VOICE_INTELLIGENCE, applySpeechPace, inferSpeechDelivery, isImmediateInterruptionCommand, isLikelySpeechEcho, resolveVoiceFollowUp, splitSpeechIntoChunks } from "./core/aurora-voice-intelligence.js";
 import { AnimatePresence, motion } from "framer-motion";
+const AURORA_MCP_APP_ALLOWED_ORIGINS = String(import.meta.env.VITE_AURORA_MCP_APP_ORIGINS || "").split(",").map(value => value.trim()).filter(Boolean);
+
 import {
   Activity, ArrowDown, ArrowLeft, ArrowLeftRight, ArrowUp, AudioLines, BookOpen, CalendarDays, Calculator, Copy, ThumbsUp, ThumbsDown, Bot,
   Bell, CalendarClock, Camera, Check, ChevronRight, CircleHelp, Clock3, Command, FileText, House,
@@ -189,9 +193,10 @@ function renderInlineText(text, keyPrefix) {
     return part;
   });
 }
-function FormattedMessage({ content, onChoice }) {
+function FormattedMessage({ content, onChoice, isStreaming = false }) {
   const outputPlan = planAuroraOutput(content);
-  const lines = String(content || "").split("\n");
+  const markdownAst = parseStreamingMarkdown(content, { complete: !isStreaming });
+  const lines = markdownAst.source.split("\n");
   const choiceLine = lines.find((line) => /^\s*\[\[CHOICES:\s*.*\]\]\s*$/.test(line));
   const choices = choiceLine ? (choiceLine.match(/^\s*\[\[CHOICES:\s*(.*?)\]\]\s*$/)?.[1] || "").split("|").map((item) => item.trim()).filter(Boolean).slice(0, 4) : [];
   const visibleLines = [];
@@ -246,8 +251,8 @@ function FormattedMessage({ content, onChoice }) {
     if (!codeLines.length) return;
     const raw = codeLines.join("\n");
     const structured = findStructuredBlock(raw.trim());
-    if (structured) blocks.push(<StructuredVisual data={structured} key={"visual-" + blocks.length} />);
-    else blocks.push(<div className="message-code-shell" key={"code-" + blocks.length}><div className="message-code-toolbar"><span>CODE</span><button type="button" onClick={() => { try { void navigator.clipboard?.writeText(raw); } catch {} }}><Copy size={12}/> Copy</button></div><pre className="message-code-block"><code>{raw}</code></pre></div>);
+    if (structured) blocks.push(<StructuredVisual data={structured} onAction={onChoice} key={"visual-" + blocks.length} />);
+    else blocks.push(<div className={"message-code-shell" + (isStreaming && markdownAst.blocks.at(-1)?.type === "code" && !markdownAst.blocks.at(-1)?.complete ? " is-streaming" : "")} key={"code-" + blocks.length}><div className="message-code-toolbar"><span>CODE</span><button type="button" onClick={() => { try { void navigator.clipboard?.writeText(raw); } catch {} }}><Copy size={12}/> Copy</button></div><pre className="message-code-block"><code>{raw}</code></pre></div>);
     codeLines = [];
   };
   const flushTable = () => {
@@ -263,7 +268,7 @@ function FormattedMessage({ content, onChoice }) {
   visibleLines.forEach((line, index) => {
     if (inferredFlow && index === flowStart) {
       flushList(); flushTasks(); flushTable();
-      blocks.push(<StructuredVisual data={inferredFlow} key={"inferred-flow-" + index} />);
+      blocks.push(<StructuredVisual data={inferredFlow} onAction={onChoice} key={"inferred-flow-" + index} />);
       skipFlow = true;
       return;
     }
@@ -285,7 +290,7 @@ function FormattedMessage({ content, onChoice }) {
     if (task) { flushList(); taskItems.push({ text: task[2], checked: task[1].toLowerCase() === "x" }); return; }
     flushTasks();
     const structured = findStructuredBlock(trimmed);
-    if (structured) { flushList(); blocks.push(<StructuredVisual data={structured} key={"visual-" + index} />); return; }
+    if (structured) { flushList(); blocks.push(<StructuredVisual data={structured} onAction={onChoice} key={"visual-" + index} />); return; }
     const bullet = trimmed.match(/^[-*]\s+(.+)/), numbered = trimmed.match(/^\d+[.)]\s+(.+)/);
     if (bullet || numbered) {
       const nextType = numbered ? "number" : "bullet";
@@ -321,7 +326,7 @@ function FormattedMessage({ content, onChoice }) {
     } catch {}
     return groups;
   }, []);
-  return <div className={"message-rich-content output-layout-" + outputPlan.layout} data-output-kind={outputPlan.kind} data-output-density={outputPlan.density}>
+  return <div className={"message-rich-content output-layout-" + outputPlan.layout} data-output-kind={outputPlan.kind} data-output-density={outputPlan.density} data-ast-block-count={markdownAst.blocks.length}>
     {blocks}
     {sourceRecords.length > 0 && <details className="message-sources">
       <summary><span className="message-sources-label">Sources</span><span className="message-sources-count">{sourceRecords.length}</span><span className="message-sources-hosts">{sourceGroups.slice(0, 3).map(group => group.host + (group.count > 1 ? " +" + (group.count - 1) : "")).join(" · ")}</span></summary>
@@ -363,7 +368,7 @@ function AuroraStreamingFormattedMessage({ content, onChoice, onComplete }) {
     }, 24);
     return () => window.clearInterval(timer);
   }, [content]);
-  return <span className="aurora-streaming-text"><FormattedMessage content={content.slice(0, visibleLength)} onChoice={onChoice}/>{visibleLength < content.length && <span className="aurora-streaming-cursor" aria-label="AURORA is writing"/>}</span>;
+  return <span className="aurora-streaming-text"><FormattedMessage content={content.slice(0, visibleLength)} onChoice={onChoice} isStreaming={visibleLength < content.length}/>{visibleLength < content.length && <span className="aurora-streaming-cursor" aria-label="AURORA is writing"/>}</span>;
 }
 
 function InteractiveChecklist({ items }) {
@@ -443,12 +448,14 @@ function AgentCollaborationReceipt({ collaboration }) {
   </section>;
 }
 
-function StructuredVisual({ data }) {
+function StructuredVisual({ data, onAction }) {
   const safeColor = (value, fallback) => typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
   const safeUrl = (value) => { try { const url = new URL(String(value || "")); return url.protocol === "https:" || url.protocol === "http:" ? url.href : ""; } catch { return ""; } };
   const title = typeof data?.title === "string" ? data.title : "";
   const description = typeof data?.description === "string" ? data.description : "";
   if (!data || !title) return null;
+  if (data.type === "generative-ui") return <AuroraGenerativeCard data={data} onAction={onAction}/>;
+  if (data.type === "mcp-app") return <AuroraMcpAppCard data={data} allowedOrigins={AURORA_MCP_APP_ALLOWED_ORIGINS} onAction={onAction}/>;
   if ((data.type === "flow" || data.type === "diagram") && Array.isArray(data.steps) && data.steps.length) {
     const steps = data.steps.slice(0, 10);
     return <section className={"aurora-flow-card aurora-flow-card-" + data.type} aria-label={title}>
@@ -509,7 +516,7 @@ function StructuredVisual({ data }) {
 function findStructuredBlock(line) {
   const candidate = line.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
   if (!candidate.startsWith("{") || !candidate.endsWith("}")) return null;
-  try { const parsed = JSON.parse(candidate); if (parsed && ["flow", "diagram", "chart", "interactive", "card", "live", "research", "action", "map", "metrics", "status", "checklist"].includes(parsed.type)) return parsed; } catch {}
+  try { const parsed = JSON.parse(candidate); if (parsed && ["flow", "diagram", "chart", "interactive", "card", "live", "research", "action", "map", "metrics", "status", "checklist", "generative-ui", "mcp-app"].includes(parsed.type)) return parsed; } catch {}
   return null;
 }
 
