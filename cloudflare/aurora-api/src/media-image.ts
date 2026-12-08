@@ -6,7 +6,15 @@ const ALLOWED_IMAGE_HOSTS = [
   "tile.loc.gov",
   "cdn.loc.gov",
   "images-assets.nasa.gov",
-  "archive.org"
+  "archive.org",
+  "staticflickr.com",
+  "flickr.com",
+  "pexels.com",
+  "unsplash.com",
+  "wikimedia.org",
+  "nasa.gov",
+  "loc.gov",
+  "openverse.org"
 ];
 
 function isAllowedImageUrl(value: string): URL | null {
@@ -61,6 +69,8 @@ export async function handleMediaImage(request: Request): Promise<Response> {
     }
     const length = Number(upstream.headers.get("Content-Length") || 0);
     if (length > 8 * 1024 * 1024) return jsonError("The image preview is larger than the supported limit.", 413);
+    const body = request.method === "HEAD" ? null : await upstream.arrayBuffer();
+    if (body && body.byteLength > 8 * 1024 * 1024) return jsonError("The image preview is larger than the supported limit.", 413);
 
     const headers = new Headers({
       "Content-Type": contentType,
@@ -70,8 +80,9 @@ export async function handleMediaImage(request: Request): Promise<Response> {
       "Access-Control-Allow-Origin": "*",
       "Cross-Origin-Resource-Policy": "cross-origin"
     });
-    if (upstream.headers.has("Content-Length")) headers.set("Content-Length", upstream.headers.get("Content-Length")!);
-    return new Response(request.method === "HEAD" ? null : upstream.body, { status: 200, headers });
+    if (body) headers.set("Content-Length", String(body.byteLength));
+    else if (upstream.headers.has("Content-Length")) headers.set("Content-Length", upstream.headers.get("Content-Length")!);
+    return new Response(body, { status: 200, headers });
   } catch {
     return jsonError("The image preview service is temporarily unavailable.", 502);
   }
