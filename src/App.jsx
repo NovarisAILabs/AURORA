@@ -147,7 +147,7 @@ function makeSpeechFriendly(value) {
 }
 
 function renderInlineText(text, keyPrefix) {
-  const parts = String(text || "").split(/(!\[[^\]]*\]\(https?:\/\/[^)\s]+\)|\[[^\]]+\]\(https?:\/\/[^)\s]+\)|\*\*[^*]+\*\*|\x60[^\x60]+\x60|\*[^*]+\*)/g).filter(Boolean);
+  const parts = String(text || "").split(/(!\[[^\]]*\]\(https?:\/\/[^)\s]+\)|\[[^\]]+\]\(https?:\/\/[^)\s]+\)|https?:\/\/[^\s<>()]+|\*\*[^*]+\*\*|\x60[^\x60]+\x60|\*[^*]+\*)/g).filter(Boolean);
   return parts.map((part, index) => {
     const key = keyPrefix + "-" + index;
     const markdownImage = part.match(/^!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)$/);
@@ -161,6 +161,16 @@ function renderInlineText(text, keyPrefix) {
         {favicon && <img src={favicon} alt="" loading="lazy" referrerPolicy="no-referrer" onError={event => { event.currentTarget.style.visibility = "hidden"; }}/>}
         <span className="message-citation-domain">{citationHost || "Source"}</span>
         <span className="message-citation-title">{markdownLink[1]}</span>
+      </a>;
+    }
+    const rawUrl = part.match(/^(https?:\/\/[^\s<>()]+)$/);
+    if (rawUrl) {
+      let host = "";
+      try { host = new URL(rawUrl[1]).hostname.replace(/^www\./i, ""); } catch {}
+      const favicon = host ? "https://www.google.com/s2/favicons?domain=" + encodeURIComponent(host) + "&sz=32" : "";
+      return <a key={key} className="message-citation-pill" href={rawUrl[1]} target="_blank" rel="noopener noreferrer" title={rawUrl[1]}>
+        {favicon && <img src={favicon} alt="" loading="lazy" referrerPolicy="no-referrer" onError={event => { event.currentTarget.style.visibility = "hidden"; }}/>}
+        <span className="message-citation-domain">{host || "Source"}</span><span className="message-citation-title">Open source</span>
       </a>;
     }
     if (part.startsWith("**") && part.endsWith("**")) return <strong key={key}>{part.slice(2, -2)}</strong>;
@@ -263,8 +273,9 @@ function FormattedMessage({ content, onChoice }) {
   });
   if (inCode) flushCode();
   flushList(); flushTasks(); flushTable();
-  const sourceRecords = [...String(content || "").matchAll(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g)]
-    .map(match => ({ title: match[1], url: match[2] }))
+  const markdownSources = [...String(content || "").matchAll(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g)].map(match => ({ title: match[1], url: match[2] }));
+  const rawSources = [...String(content || "").matchAll(/https?:\/\/[^\s<>()]+/g)].map(match => ({ title: "Open source", url: match[0].replace(/[.,;!?]+$/, "") }));
+  const sourceRecords = [...markdownSources, ...rawSources]
     .filter((item, index, all) => all.findIndex(other => other.url === item.url) === index)
     .slice(0, 8);
   const sourceGroups = sourceRecords.reduce((groups, item) => {
