@@ -289,8 +289,8 @@ async function unsplashImageSearch(query: string, env: MediaSearchEnv): Promise<
 
 function searchTokens(query: string): string[] {
   const stop = new Set(["the", "a", "an", "and", "or", "of", "in", "on", "for", "with", "to"]);
-  return query.toLowerCase().normalize("NFKD").replace(/[^a-z0-9\\s-]/g, " ")
-    .split(/\\s+/).filter(token => token.length > 2 && !stop.has(token));
+  return query.toLowerCase().normalize("NFKD").replace(/[^a-z0-9\s-]/g, " ")
+    .split(/\s+/).filter(token => token.length > 2 && !stop.has(token));
 }
 
 const ARCHITECTURE_TERMS = new Set([
@@ -321,8 +321,8 @@ function relevanceScore(item: any, tokens: string[]): number {
   if (!tokens.length) return 1;
   const haystack = [item.title, item.description, item.attribution]
     .map((value: unknown) => String(value || "").toLowerCase())
-    .join(" ").normalize("NFKD").replace(/[^a-z0-9\\s-]/g, " ");
-  const words = new Set(haystack.split(/\\s+/).filter(Boolean));
+    .join(" ").normalize("NFKD").replace(/[^a-z0-9\s-]/g, " ");
+  const words = new Set(haystack.split(/\s+/).filter(Boolean));
   const architectureIntent = tokens.some(token => token === "architecture" || token === "architectural");
   if (architectureIntent) {
     if ([...WILDLIFE_TERMS].some(term => words.has(term))) return 0;
@@ -337,7 +337,7 @@ function relevanceScore(item: any, tokens: string[]): number {
 }
 
 function expandedQueries(query: string): string[] {
-  const normalized = query.trim().replace(/\\s+/g, " ");
+  const normalized = query.trim().replace(/\s+/g, " ");
   const tokens = searchTokens(normalized);
   const isArchitecture = tokens.some(token => token === "architecture" || token === "architectural");
   if (isArchitecture) {
