@@ -85,12 +85,12 @@ async function showProviders(options) {
   line(paint("bold", "AURORA media providers") + paint("dim", "  " + options.url));
   line("");
   for (const [label, tier] of providers) {
-    const key = ({ "NASA Images": "nasa", "Library of Congress": "libraryOfCongress" })[label] ||
-      label === "Wikimedia Commons" ? "wikimediaCommons" :
-      label === "Internet Archive" ? "internetArchive" :
-      label === "Brave Search" ? "brave" :
-      label === "Openverse" ? "openverse" :
-      label === "Pexels" ? "pexels" : "unsplash";
+    const key = ({
+      "Openverse": "openverse", "NASA Images": "nasa",
+      "Library of Congress": "libraryOfCongress", "Wikimedia Commons": "wikimediaCommons",
+      "Internet Archive": "internetArchive", "Brave Search": "brave",
+      "Pexels": "pexels", "Unsplash": "unsplash"
+    })[label];
     const enabled = Boolean(data.providers?.[key]);
     const state = enabled ? paint("green", "AVAILABLE") : paint("dim", "NOT CONFIGURED");
     line("  " + label.padEnd(24) + state + paint("dim", "  " + tier));
