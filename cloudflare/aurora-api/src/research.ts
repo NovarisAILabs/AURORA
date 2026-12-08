@@ -24,10 +24,13 @@ function searchTopic(query: string, context = ""): string {
  const topic = tokens.filter(token => !SEARCH_STOPWORDS.has(token)).join(" ").trim();
  return (topic || value).slice(0, 140);
 }
-export function shouldSearchWeb(query: string): boolean {
+export function shouldSearchWeb(query: string, context = ""): boolean {
  const value = String(query || "").trim();
  if (value.length < 3 || /^(hi|hello|hey|thanks|thank you|ok|okay)[!. ]*$/i.test(value)) return false;
- return /https?:\/\/|\b(search|research|investigate|browse|look up|find online|on the internet|online sources|sources for|latest|current|recent|today|right now|this week|breaking|headlines|news about|price today|current price|release notes|official documentation|compare sources|fact check|verify)\b/i.test(value);
+ const explicit = /https?:\/\/|\b(search|research|investigate|browse|look up|find online|on the internet|online sources|sources for|latest|current|recent|today|right now|this week|breaking|headlines|news about|price today|current price|release notes|official documentation|compare sources|fact check|verify)\b/i.test(value);
+ const followUp = /\b(what about|and|also|how about|why|when|where|which|its|their|those|that)\b/i.test(value);
+ const previousSearch = /\b(search|research|investigate|browse|latest|current|online|web)\b/i.test(context);
+ return explicit || (followUp && previousSearch);
 }
 export function planSearchIntent(query: string, context = ""): SearchPlan {
  const raw=String(query||"").trim().replace(/\s+/g," ").slice(0,500);
@@ -114,19 +117,55 @@ async function exaSearch(query:string,env:ResearchEnv):Promise<any|null>{
   return text?{source:'Exa MCP',results:[{title:'Exa research results',url:'',snippet:text}]}:null;
 }
 async function fallbackSearch(query:string):Promise<any|null>{
-  const r=await fetch('https://html.duckduckgo.com/html/?q='+encodeURIComponent(query),{headers:{'User-Agent':'Mozilla/5.0 (compatible; AURORA/1.0)','Accept':'text/html'},signal:AbortSignal.timeout(6500)});
-  if(!r.ok)return null;const html=await r.text(),results:any[]=[];
-  const re=/<a[^>]+class=[\"'][^\"']*result__a[^\"']*[\"'][^>]+href=[\"']([^\"']+)[\"'][^>]*>([\s\S]*?)<\/a>/gi;let m;
-  while((m=re.exec(html))&&results.length<8){
-    const title=m[2].replace(/<[^>]*>/g,' ').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/\s+/g,' ').trim();
-    const tail=html.slice(re.lastIndex,re.lastIndex+1800);
-    const snippetMatch=tail.match(/class=["'][^"']*result__snippet[^"']*["'][^>]*>([\s\S]*?)<\/(?:a|div)>/i);
-    const snippet=snippetMatch?snippetMatch[1].replace(/<[^>]*>/g,' ').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/\s+/g,' ').trim():'';
-    let target='';
-    try{const u=new URL(m[1],'https://duckduckgo.com');target=u.searchParams.get('uddg')||u.href;target=safeUrl(target)||'';}catch{}
-    if(target&&title&&!results.some(x=>x.url===target))results.push({title,url:target,snippet});
-  }
-  return results.length?{source:'DuckDuckGo',results}:null;
+  const jobs=[
+    (async()=>{
+      const response=await fetch('https://html.duckduckgo.com/html/?q='+encodeURIComponent(query),{
+        headers:{'User-Agent':'Mozilla/5.0 (compatible; AURORA/1.0)','Accept':'text/html'},
+        signal:AbortSignal.timeout(6500)
+      });
+      if(!response.ok)throw new Error('DuckDuckGo HTTP '+response.status);
+      const html=await response.text(),results:any[]=[];
+      const re=/<a[^>]+class=["'][^"']*result__a[^"']*["'][^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+      let match;
+      while((match=re.exec(html))&&results.length<8){
+        const title=match[2].replace(/<[^>]*>/g,' ').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/\s+/g,' ').trim();
+        const tail=html.slice(re.lastIndex,re.lastIndex+1800);
+        const snippetMatch=tail.match(/class=["'][^"']*result__snippet[^"']*["'][^>]*>([\s\S]*?)<\/(?:a|div)>/i);
+        const snippet=snippetMatch?snippetMatch[1].replace(/<[^>]*>/g,' ').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/\s+/g,' ').trim():'';
+        let target='';
+        try{const url=new URL(match[1],'https://duckduckgo.com');target=url.searchParams.get('uddg')||url.href;target=safeUrl(target)||'';}catch{}
+        if(target&&title&&!results.some(item=>item.url===target))results.push({title,url:target,snippet,provider:'DuckDuckGo'});
+      }
+      if(!results.length)throw new Error('DuckDuckGo returned no parseable results');
+      return results;
+    })(),
+    (async()=>{
+      const response=await fetch('https://www.bing.com/search?q='+encodeURIComponent(query),{
+        headers:{'User-Agent':'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36','Accept':'text/html,application/xhtml+xml'},
+        signal:AbortSignal.timeout(6500)
+      });
+      if(!response.ok)throw new Error('Bing HTTP '+response.status);
+      const html=await response.text(),results:any[]=[];
+      const blocks=/<li class=["']b_algo["'][^>]*>([\s\S]*?)<\/li>/gi;
+      let match;
+      while((match=blocks.exec(html))&&results.length<8){
+        const link=match[1].match(/<h2[^>]*>\s*<a[^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/i);
+        if(!link)continue;
+        const url=safeUrl(link[1]);
+        const title=link[2].replace(/<[^>]*>/g,' ').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/\s+/g,' ').trim();
+        const snippetMatch=match[1].match(/<p[^>]*>([\s\S]*?)<\/p>/i);
+        const snippet=snippetMatch?snippetMatch[1].replace(/<[^>]*>/g,' ').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/\s+/g,' ').trim():'';
+        if(url&&title&&!results.some(item=>item.url===url))results.push({title,url,snippet,provider:'Bing'});
+      }
+      if(!results.length)throw new Error('Bing returned no parseable results');
+      return results;
+    })()
+  ];
+  const settled=await Promise.allSettled(jobs);
+  const results:any[]=[];
+  for(const item of settled)if(item.status==='fulfilled')for(const row of item.value)if(!results.some(existing=>existing.url===row.url))results.push(row);
+  if(!results.length)throw new Error('DuckDuckGo and Bing returned no usable results');
+  return {source:'Web search',results:results.slice(0,10)};
 }
 async function readPage(url:string,env:ResearchEnv):Promise<any|null>{
   if(!env.CLOUDFLARE_ACCOUNT_ID||!env.CLOUDFLARE_API_TOKEN||env.AURORA_CLOUDFLARE_BROWSER_ENABLED==='false')return null;
