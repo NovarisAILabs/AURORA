@@ -178,7 +178,7 @@ export async function handleChat(request:Request,env:ChatEnv):Promise<Response>{
  }
  let liveMcpContext='';
  try {
-  if (!hasImages && !hasPdfs && !hasMedia && /\\b(deep research|investigate thoroughly|compare across multiple independent sources|multi-source research)\\b/i.test(query)) {
+  if (!hasImages && !hasPdfs && !hasMedia && /\b(deep research|investigate thoroughly|compare across multiple independent sources|multi-source research)\b/i.test(query)) {
    const mcpResult = await runAuroraMcpResearch(env, query);
    const rows = Array.isArray(mcpResult?.results) ? mcpResult.results : [];
    if (rows.length) {
