@@ -500,7 +500,12 @@ export async function handleMediaSearch(request: Request, env: MediaSearchEnv): 
     await runStage(selectedFallback);
     ranked = rankMediaResults(results, query);
   }
-  const unique = ranked.slice(0, 30);
+  const unique = ranked.slice(0, 30).map(item => {
+    if (item.kind !== "image" || !item.previewUrl) return item;
+    const preview = new URL("/api/media-image", request.url);
+    preview.searchParams.set("url", item.previewUrl);
+    return { ...item, previewUrl: preview.toString() };
+  });
   const failedProviders = providerErrors.map(item => item.provider);
   const providersUsed = [...new Set(unique.map((item: any) => item.provider))];
 
