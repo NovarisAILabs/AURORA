@@ -25,23 +25,23 @@ const [chat,ui,manager,app] = await Promise.all([
   readFile(new URL("../../../src/App.jsx",import.meta.url),"utf8")
 ]);
 assert.match(mcp,/export async function discoverMcpApps/);
-assert.match(mcp,/resources\\/read/);
+assert.ok(mcp.includes("resources/read"));
 assert.match(mcp,/export async function readMcpAppResource/);
 assert.match(mcp,/export async function callMcpAppTool/);
 assert.match(mcp,/ui\\.resourceUri/);
-assert.match(index,/\\/api\\/mcp\\/apps/);
-assert.match(index,/\\/api\\/mcp\\/app-resource/);
-assert.match(index,/\\/api\\/mcp\\/app-tool-call/);
-assert.match(ui,/ui\\/initialize/);
-assert.match(ui,/ui\\/notifications\\/initialized/);
-assert.match(ui,/ui\\/notifications\\/tool-input/);
-assert.match(ui,/ui\\/notifications\\/tool-result/);
+assert.ok(index.includes("/api/mcp/apps"));
+assert.ok(index.includes("/api/mcp/app-resource"));
+assert.ok(index.includes("/api/mcp/app-tool-call"));
+assert.ok(ui.includes("ui/initialize"));
+assert.ok(ui.includes("ui/notifications/initialized"));
+assert.ok(ui.includes("ui/notifications/tool-input"));
+assert.ok(ui.includes("ui/notifications/tool-result"));
 assert.match(ui,/window\\.confirm/);
 assert.match(ui,/sandbox="allow-scripts"/);
 assert.match(ui,/withMcpAppCsp/);
 assert.match(manager,/Discover MCP Apps/);
 assert.match(manager,/AuroraMcpAppCard/);
 assert.match(chat,/resourceUri beginning ui:/);
-assert.match(app,/accessToken=\\{authVerified/);
+assert.ok(app.includes("accessToken={authVerified"));
 
 console.log("AURORA MCP app-origin discovery and approval contracts passed.");
