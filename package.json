@@ -66,7 +66,7 @@
     "test:aurora-background-tasks": "node scripts/test-aurora-background-task-coordinator.cjs",
     "test:aurora-agent-execution": "node scripts/test-aurora-agent-execution-service.cjs",
     "test:aurora-agent-mode-routing": "node scripts/test-aurora-agent-mode-routing.mjs",
-    "test:aurora-artifacts": "node scripts/test-aurora-artifact-engine.mjs",
+    "test:aurora-artifacts": "node scripts/test-aurora-artifact-engine.mjs && npm run test:aurora-supabase-workspace",
     "test:aurora-smart-task-queue": "node scripts/test-aurora-smart-task-queue.mjs",
     "test:aurora-deep-work": "node scripts/test-aurora-deep-work-engine.mjs",
     "test:aurora-chat-message-guard": "node scripts/test-aurora-chat-message-guard.mjs",
