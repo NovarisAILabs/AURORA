@@ -525,9 +525,11 @@ export async function callMcpAppTool(env: Env, serverId: string, resourceUri: st
   const uri = String(resourceUri || "").trim(), name = String(toolName || "").trim();
   if (!uri.startsWith("ui://") || uri.length > 2048 || !name || name.length > 128) throw new Error("Invalid MCP app tool request.");
   const { result: listed, send } = await appRpc(server, "tools/list");
-  const tool = (Array.isArray(listed?.tools) ? listed.tools : []).find((entry: any) =>
-    entry?.name === name && entry?._meta?.ui?.resourceUri === uri
-  );
+  const tool = (Array.isArray(listed?.tools) ? listed.tools : []).find((entry: any) => {
+    if (entry?.name !== name) return false;
+    const ui = entry?._meta?.ui;
+    return ui?.resourceUri === uri || (Array.isArray(ui?.visibility) && ui.visibility.includes("app"));
+  });
   if (!tool) throw new Error("Tool is not linked to this MCP app resource.");
   if (tool?.annotations?.destructiveHint === true) throw new Error("This app tool is marked destructive and is blocked by AURORA.");
   if (!args || typeof args !== "object" || Array.isArray(args)) throw new Error("Tool arguments must be an object.");
