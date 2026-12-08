@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Activity, LockKeyhole, RefreshCw, ShieldCheck, Database } from "lucide-react";
+import { Activity, Database, LockKeyhole, RefreshCw, ShieldCheck } from "lucide-react";
 import { auroraRuntime } from "../core/aurora-runtime.js";
-
-const card = { border: "1px solid rgba(255,255,255,.12)", borderRadius: 16, background: "rgba(255,255,255,.035)", padding: 16 };
-const muted = { color: "var(--muted,#9eabc0)", fontSize: 12, lineHeight: 1.6 };
 
 export default function AdminWorkspacePanel() {
   const [status, setStatus] = useState(null);
@@ -26,7 +23,7 @@ export default function AdminWorkspacePanel() {
         setError("A verified administrator session is required.");
       } else if (!nextStatus.isAdmin) {
         setRecords([]);
-        setError("This account does not have the trusted administrator claim. The server-side database policy remains the access boundary.");
+        setError("This account does not have the trusted administrator claim. Database row-level security remains the access boundary.");
       } else {
         const rows = await auroraRuntime.workspaceCloud.list("admin");
         setRecords(rows.map(row => ({
@@ -47,37 +44,50 @@ export default function AdminWorkspacePanel() {
 
   useEffect(() => { void refresh(); }, [refresh]);
 
-  return <section aria-label="Admin cloud workspace" style={{ display: "grid", gap: 12, margin: "18px 0" }}>
-    <div style={card}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+  return (
+    <section className="admin-panel" aria-label="Admin cloud workspace" style={{ marginTop: 16 }}>
+      <div className="admin-panel-head">
         <div>
-          <span style={{ ...muted, letterSpacing: ".12em", fontWeight: 800 }}>05 / PRIVILEGED STORAGE</span>
-          <h2 style={{ margin: "5px 0", display: "flex", alignItems: "center", gap: 9 }}><Database size={20}/> Admin cloud workspace</h2>
-          <p style={{ ...muted, margin: 0 }}>Separate from every user's private workspace. Read-only inventory in this first release; no user data or secrets are displayed.</p>
+          <span className="admin-section-kicker">06 / ACCOUNT STORAGE</span>
+          <h2><Database size={19} /> Privileged workspace inventory</h2>
+          <p>Admin-owned workspace metadata, isolated from every user's private workspace. Read-only in this release; snapshot values and credentials are never displayed.</p>
         </div>
-        <button type="button" className="admin-refresh-button" onClick={() => void refresh()} disabled={loading}><RefreshCw size={14} className={loading ? "admin-spinning" : ""}/> Refresh</button>
+        <button className="admin-refresh-button" type="button" onClick={() => void refresh()} disabled={loading}>
+          <RefreshCw size={14} className={loading ? "admin-spinning" : ""} /> Refresh
+        </button>
       </div>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 14 }}>
-        <span className="admin-status-chip">{status?.configured ? "CLOUD CONFIGURED" : "CLOUD NOT CONFIGURED"}</span>
-        <span className="admin-status-chip">{status?.signedIn ? "ACCOUNT VERIFIED" : "SIGN-IN REQUIRED"}</span>
-        <span className={"admin-status-chip " + (status?.isAdmin ? "" : "is-warning")}>{status?.isAdmin ? "TRUSTED ADMIN CLAIM" : "ADMIN CLAIM NOT VERIFIED"}</span>
+      <div className="admin-service-list" style={{ marginTop: 12 }}>
+        <div className="admin-service-row">
+          <div className="admin-service-icon"><ShieldCheck size={17} /></div>
+          <div><strong>Cloud configuration</strong><small>{status?.configured ? "Supabase workspace storage is configured" : "Supabase workspace storage is not configured"}</small></div>
+          <span className={"admin-status-chip " + (status?.configured ? "" : "is-warning")}>{status?.configured ? "READY" : "SETUP NEEDED"}</span>
+        </div>
+        <div className="admin-service-row">
+          <div className="admin-service-icon"><LockKeyhole size={17} /></div>
+          <div><strong>Administrator identity</strong><small>{status?.signedIn ? "Signed-in identity checked" : "A verified session is required"}</small></div>
+          <span className={"admin-status-chip " + (status?.signedIn && status?.isAdmin ? "" : "is-warning")}>{status?.isAdmin ? "TRUSTED ADMIN" : "NOT VERIFIED"}</span>
+        </div>
       </div>
-      {error && <p role="alert" style={{ ...muted, color: "#f0b5a9", marginTop: 12 }}>{error}</p>}
-      {!error && <p style={muted}><ShieldCheck size={13} style={{ verticalAlign: "middle", marginRight: 5 }}/> Database row-level security independently enforces admin access on every request.</p>}
-    </div>
-    <div style={card}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-        <strong style={{ display: "flex", alignItems: "center", gap: 8 }}><LockKeyhole size={16}/> Workspace inventory</strong>
-        <span style={muted}>{records.length} record{records.length === 1 ? "" : "s"}</span>
+      {error && <div role="alert" className="admin-error-panel" style={{ padding: 12, borderRadius: 12, marginTop: 12 }}>{error}</div>}
+      <div style={{ marginTop: 14 }}>
+        <div className="admin-panel-head">
+          <div><span className="admin-section-kicker">INVENTORY</span><h3><Database size={16} /> Admin workspace records</h3></div>
+          <span className="admin-panel-badge">{records.length} RECORD{records.length === 1 ? "" : "S"}</span>
+        </div>
+        {loading && <p className="admin-chart-note">Checking trusted account and loading workspace metadata…</p>}
+        {!loading && !records.length && !error && <p className="admin-chart-note">No admin workspace records exist yet.</p>}
+        {records.map(record => (
+          <div key={record.key} className="admin-service-row" style={{ borderTop: "1px solid rgba(255,255,255,.09)", paddingTop: 12, marginTop: 10 }}>
+            <div className="admin-service-icon"><Database size={16} /></div>
+            <div style={{ minWidth: 0 }}>
+              <strong>{record.key}</strong>
+              <small>Revision {record.revision || 1} · Updated {record.updatedAt ? new Date(record.updatedAt).toLocaleString() : "time unavailable"}</small>
+              <small>Snapshot sections: {record.snapshotKeys.length ? record.snapshotKeys.join(", ") : "No section metadata"}</small>
+            </div>
+          </div>
+        ))}
       </div>
-      {loading && <p style={muted}>Checking trusted account and loading admin workspace metadata…</p>}
-      {!loading && !records.length && !error && <p style={muted}>No admin workspace records exist yet.</p>}
-      {records.map(record => <div key={record.key} style={{ borderTop: "1px solid rgba(255,255,255,.09)", marginTop: 12, paddingTop: 12 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}><strong>{record.key}</strong><span style={muted}>Revision {record.revision || 1}</span></div>
-        <p style={muted}>Updated {record.updatedAt ? new Date(record.updatedAt).toLocaleString() : "time unavailable"}</p>
-        <p style={muted}>Snapshot sections: {record.snapshotKeys.length ? record.snapshotKeys.join(", ") : "No section metadata"}</p>
-      </div>)}
-      {checkedAt && <p style={{ ...muted, marginBottom: 0 }}><Activity size={12} style={{ verticalAlign: "middle", marginRight: 5 }}/> Last checked {new Date(checkedAt).toLocaleString()}</p>}
-    </div>
-  </section>;
+      {checkedAt && <p className="admin-chart-note" style={{ marginBottom: 0 }}><Activity size={12} /> Last checked {new Date(checkedAt).toLocaleString()}</p>}
+    </section>
+  );
 }
