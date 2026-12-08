@@ -109,7 +109,7 @@ function CreativeProductionStudio({ authSession, projectId, onSaveBrief }) {
 
   const generateMusic = async () => {
     if (!authSession?.access_token || !creditConsent) { setNotice("Sign in and confirm provider-credit usage first."); return; }
-    const prompt = [brief.trim(), scenes.trim() ? "Arrangement: " + scenes.trim().replace(/\n/g, "; ") : ""].filter(Boolean).join("\n");
+    const prompt = [brief.trim(), "Mood: " + mood, "Genre: " + genre, scenes.trim() ? "Arrangement: " + scenes.trim().replace(/\n/g, "; ") : ""].filter(Boolean).join("\n");
     if (prompt.length < 8) { setNotice("Describe the music style, mood and instruments first."); return; }
     setMusicBusy(true); setNotice("Generating music…");
     try {
@@ -128,7 +128,7 @@ function CreativeProductionStudio({ authSession, projectId, onSaveBrief }) {
 
   const generateVideo = async () => {
     if (!authSession?.access_token || !creditConsent) { setNotice("Sign in and confirm provider-credit usage first."); return; }
-    const prompt = [brief.trim(), scenes.trim() ? "Storyboard: " + scenes.trim().replace(/\n/g, "; ") : ""].filter(Boolean).join("\n").slice(0, 1000);
+    const prompt = [brief.trim(), "Mood: " + mood, "Visual style: " + genre, scenes.trim() ? "Storyboard: " + scenes.trim().replace(/\n/g, "; ") : ""].filter(Boolean).join("\n").slice(0, 1000);
     if (prompt.length < 8) { setNotice("Describe the video and its scenes first."); return; }
     setVideoBusy(true); setVideoTaskId(""); setVideoStatus("SUBMITTING");
     try {
@@ -232,7 +232,7 @@ function CreativeProductionStudio({ authSession, projectId, onSaveBrief }) {
       <button type="button" onClick={refreshCapabilities} aria-label="Refresh creative provider status" disabled={loadingCapabilities}><RefreshCw size={15}/></button>
     </div>
     <div className="clw-tabs" role="tablist" aria-label="Creative production modes">
-      {modes.map(item => { const Icon = item.icon; return <button type="button" key={item.id} className={mode === item.id ? "active" : ""} onClick={() => setMode(item.id)}><Icon size={15}/>{item.label}</button>; })}
+      {modes.map(item => { const Icon = item.icon; return <button type="button" key={item.id} className={mode === item.id ? "active" : ""} onClick={() => { setMode(item.id); setDuration(item.id === "music" ? "30" : item.id === "video" ? "5" : "30"); }}><Icon size={15}/>{item.label}</button>; })}
     </div>
     <label className="clw-help"><input type="checkbox" checked={creditConsent} onChange={event => setCreditConsent(event.target.checked)}/> I understand that generation may use credits from a connected provider.</label>
     <div className="clw-provider-links" aria-live="polite">
@@ -266,11 +266,11 @@ function CreativeProductionStudio({ authSession, projectId, onSaveBrief }) {
     {(mode === "video" || mode === "music" || mode === "design") && <div className="clw-grid">
       <div className="clw-panel clw-wide">
         <h4>{mode === "video" ? "Video production planner" : mode === "music" ? "Music composition planner" : "Visual design planner"}</h4>
-        <p className="clw-help">{mode === "video" ? "Build a structured video brief and storyboard. Video generation is not falsely presented as active; connect a video provider adapter and credentials to enable rendering." : mode === "music" ? "Capture the musical direction, mood and arrangement for a soundtrack. Music generation will activate when a supported provider adapter is configured." : "Capture the art direction for a visual project. Use the existing AI Image Creator for image rendering when Gemini is configured."}</p>
+        <p className="clw-help">{mode === "video" ? "Build a structured video brief and storyboard, then submit a Runway text-to-video task when the provider is configured." : mode === "music" ? "Capture the musical direction, mood and arrangement, then generate a track with Eleven Music v2.5 when configured." : "Capture the art direction for a visual project. Use the existing AI Image Creator for image rendering when Gemini is configured."}</p>
         <label>Project title<input value={title} onChange={event => setTitle(event.target.value)} placeholder={mode === "video" ? "e.g. Cell biology explainer" : mode === "music" ? "e.g. Documentary soundtrack" : "e.g. Science exhibition poster"}/></label>
         <label>Creative direction<textarea rows={4} maxLength={3000} value={brief} onChange={event => setBrief(event.target.value)} placeholder="Describe the audience, purpose, style, message and intended result…"/></label>
         <div className="clw-grid">
-          <label>Target duration (seconds)<input type="number" min={mode === "music" ? 3 : 5} max={mode === "music" ? 600 : 10} step={mode === "music" ? 1 : 5} value={duration} onChange={event => setDuration(String(Math.max(mode === "music" ? 3 : 5, Math.min(mode === "music" ? 600 : 10, Number(event.target.value) || (mode === "music" ? 30 : 5))))}/></label>
+          <label>Target duration (seconds)<input type="number" min={mode === "music" ? 3 : 5} max={mode === "music" ? 600 : 10} step={mode === "music" ? 1 : 5} value={duration} onChange={event => setDuration(String(Math.max(mode === "music" ? 3 : 5, Math.min(mode === "music" ? 600 : 10, Number(event.target.value) || (mode === "music" ? 30 : 5)))))}/></label>
           <label>{mode === "music" ? "Genre" : "Style"}<select value={genre} onChange={event => setGenre(event.target.value)}>{(mode === "music" ? ["Ambient","Afrobeats","Orchestral","Electronic","Acoustic","Jazz","Hip-hop","Documentary score"] : ["Cinematic","Minimal","Editorial","Educational","Photorealistic","Illustrated","3D render","Vintage"]).map(value => <option key={value}>{value}</option>)}</select></label>
         </div>
         <label>{mode === "music" ? "Mood / energy" : "Mood"}<select value={mood} onChange={event => setMood(event.target.value)}>{["Cinematic","Calm","Energetic","Hopeful","Mysterious","Playful","Serious","Inspirational"].map(value => <option key={value}>{value}</option>)}</select></label>
