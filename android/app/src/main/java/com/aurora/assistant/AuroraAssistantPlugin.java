@@ -42,6 +42,17 @@ public class AuroraAssistantPlugin extends Plugin {
     private SpeechRecognizer speechRecognizer;
     private TextToSpeech textToSpeech;
     private boolean textToSpeechReady = false;
+    private final java.util.ArrayList<PendingTtsRequest> pendingTtsRequests = new java.util.ArrayList<>();
+
+    private static final class PendingTtsRequest {
+        final String text;
+        final PluginCall call;
+        final float rate;
+        final float pitch;
+        PendingTtsRequest(String text, PluginCall call, float rate, float pitch) {
+            this.text = text; this.call = call; this.rate = rate; this.pitch = pitch;
+        }
+    }
     private boolean isTrustedUpdateUrl(URL url) {
         if (url == null || !"https".equalsIgnoreCase(url.getProtocol())) return false;
         String host = url.getHost().toLowerCase(java.util.Locale.ROOT);
@@ -386,38 +397,69 @@ public class AuroraAssistantPlugin extends Plugin {
                     speakWithAndroidTts(utterance, call, speechRate, speechPitch);
                     return;
                 }
-                if (textToSpeech != null) {
-                    call.reject("Android speech is still initializing. Try again in a moment.");
-                    return;
-                }
-                textToSpeech = new TextToSpeech(getContext(), status -> {
+
+                // Do not reject the first utterance while Android's TTS engine is
+                // still initializing. Queue it and start playback as soon as ready.
+                pendingTtsRequests.add(new PendingTtsRequest(utterance, call, speechRate, speechPitch));
+                if (textToSpeech != null) return;
+
+                textToSpeech = new TextToSpeech(getContext(), status -> getActivity().runOnUiThread(() -> {
                     if (status != TextToSpeech.SUCCESS) {
                         textToSpeech = null;
-                        call.reject("Android text-to-speech could not initialize. Check the phone's Text-to-speech settings.");
+                        textToSpeechReady = false;
+                        rejectPendingTtsRequests("Android text-to-speech could not initialize. Check the phone's Text-to-speech settings.");
                         return;
                     }
-                    textToSpeechReady = true;
-                    int language = textToSpeech.setLanguage(java.util.Locale.UK);
-                    if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) {
-                        textToSpeech.setLanguage(java.util.Locale.US);
+                    try {
+                        int language = textToSpeech.setLanguage(java.util.Locale.UK);
+                        if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) {
+                            language = textToSpeech.setLanguage(java.util.Locale.US);
+                        }
+                        if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) {
+                            textToSpeechReady = false;
+                            rejectPendingTtsRequests("No supported English system voice is installed. Check Android Text-to-speech settings.");
+                            return;
+                        }
+                        textToSpeech.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                            @Override public void onStart(String id) {
+                                JSObject event = new JSObject(); event.put("status", "started"); notifyListeners("ttsStatus", event);
+                            }
+                            @Override public void onDone(String id) {
+                                JSObject event = new JSObject(); event.put("status", "done"); notifyListeners("ttsStatus", event);
+                            }
+                            @Override public void onError(String id) {
+                                JSObject event = new JSObject(); event.put("status", "error"); notifyListeners("ttsStatus", event);
+                            }
+                        });
+                        textToSpeechReady = true;
+                        flushPendingTtsRequests();
+                    } catch (Exception error) {
+                        textToSpeechReady = false;
+                        rejectPendingTtsRequests("Android text-to-speech could not prepare a system voice.");
                     }
-                    textToSpeech.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-                        @Override public void onStart(String id) {
-                            JSObject event = new JSObject(); event.put("status", "started"); notifyListeners("ttsStatus", event);
-                        }
-                        @Override public void onDone(String id) {
-                            JSObject event = new JSObject(); event.put("status", "done"); notifyListeners("ttsStatus", event);
-                        }
-                        @Override public void onError(String id) {
-                            JSObject event = new JSObject(); event.put("status", "error"); notifyListeners("ttsStatus", event);
-                        }
-                    });
-                    speakWithAndroidTts(utterance, call, speechRate, speechPitch);
-                });
+                }));
             } catch (Exception error) {
+                rejectPendingTtsRequests("Android text-to-speech failed: " + (error.getMessage() == null ? "unknown error" : error.getMessage()));
                 call.reject("Android text-to-speech failed: " + (error.getMessage() == null ? "unknown error" : error.getMessage()));
             }
         });
+    }
+
+    private void flushPendingTtsRequests() {
+        if (!textToSpeechReady || pendingTtsRequests.isEmpty()) return;
+        java.util.ArrayList<PendingTtsRequest> pending = new java.util.ArrayList<>(pendingTtsRequests);
+        pendingTtsRequests.clear();
+        for (PendingTtsRequest item : pending) {
+            speakWithAndroidTts(item.text, item.call, item.rate, item.pitch);
+        }
+    }
+
+    private void rejectPendingTtsRequests(String message) {
+        java.util.ArrayList<PendingTtsRequest> pending = new java.util.ArrayList<>(pendingTtsRequests);
+        pendingTtsRequests.clear();
+        for (PendingTtsRequest item : pending) {
+            try { item.call.reject(message); } catch (Exception ignored) {}
+        }
     }
 
     private void speakWithAndroidTts(String text, PluginCall call, float rate, float pitch) {
@@ -436,6 +478,7 @@ public class AuroraAssistantPlugin extends Plugin {
     @PluginMethod
     public void stopTextSpeech(PluginCall call) {
         try { if (textToSpeech != null) textToSpeech.stop(); } catch (Exception ignored) {}
+        rejectPendingTtsRequests("Speech was stopped before playback started.");
         call.resolve(new JSObject().put("stopped", true));
     }
 

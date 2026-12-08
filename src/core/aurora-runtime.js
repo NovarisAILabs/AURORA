@@ -38,6 +38,8 @@ import { createAuroraDataInventory } from "./aurora-data-inventory";
 import { createAuroraRoutineScheduler } from "./aurora-routine-scheduler";
 import { createAuroraSupabaseMemoryAdapter } from "./aurora-supabase-memory-adapter";
 import { createAuroraSupabaseEnvironmentAdapter } from "./aurora-supabase-environment-adapter.js";
+import { createAuroraSupabaseWorkspaceAdapter } from "./aurora-supabase-workspace-adapter.js";
+import { createAuroraWorkspaceCloudBridge } from "./aurora-workspace-cloud-bridge.js";
 import { auroraSecureStorage as nativeSecureStorage, auroraReminder } from "../lib/aurora-secure-storage";
 import { createAuroraSecureStore } from "./aurora-secure-store";
 import { createAuroraProtectedMemory } from "./aurora-protected-memory";
@@ -109,11 +111,46 @@ const supabaseEnvironmentAdapter = createAuroraSupabaseEnvironmentAdapter({
     } catch { return null; }
   }
 });
+const supabaseWorkspaceAdapter = createAuroraSupabaseWorkspaceAdapter({
+  url: appEnv.VITE_SUPABASE_URL || appEnv.VITE_SUPABASE_API || "",
+  anonKey: appEnv.VITE_SUPABASE_ANON_KEY || "",
+  getAccessToken: async () => {
+    try {
+      if (nativeSecureStorage.isAvailable()) {
+        const saved = await nativeSecureStorage.get("auth.session");
+        return saved.found && saved.value ? JSON.parse(saved.value)?.access_token || null : null;
+      }
+      const session = JSON.parse(globalThis.localStorage?.getItem("aurora-auth-session") || "null");
+      return session?.access_token || null;
+    } catch { return null; }
+  }
+});
 try {
   if (supabaseMemoryAdapter.isConfigured() && auroraConsents.isGranted("memory.cloud_sync", "supabase")) {
     memorySync.configure({ enabled: true, adapter: supabaseMemoryAdapter, consent: true });
   }
 } catch { /* corrupt/unavailable consent storage fails closed; keep memory local-first */ }
+async function getSupabaseWorkspaceIdentity() {
+  const url = String(appEnv.VITE_SUPABASE_URL || appEnv.VITE_SUPABASE_API || "").trim().replace(/\/$/, "").replace(/\/(?:rest\/v1|auth\/v1)$/i, "");
+  const anonKey = String(appEnv.VITE_SUPABASE_ANON_KEY || "").trim();
+  if (!url || !anonKey || !supabaseWorkspaceAdapter.isConfigured()) throw new Error("AURORA cloud workspace is not configured.");
+  const token = await (async () => {
+    try {
+      if (nativeSecureStorage.isAvailable()) {
+        const saved = await nativeSecureStorage.get("auth.session");
+        return saved.found && saved.value ? JSON.parse(saved.value)?.access_token || null : null;
+      }
+      return JSON.parse(globalThis.localStorage?.getItem("aurora-auth-session") || "null")?.access_token || null;
+    } catch { return null; }
+  })();
+  if (!token) throw new Error("Sign in before accessing your cloud workspace.");
+  const response = await globalThis.fetch(url + "/auth/v1/user", { headers: { apikey: anonKey, Authorization: "Bearer " + token } });
+  if (!response.ok) throw new Error(response.status === 401 ? "Your AURORA session expired. Sign in again." : "AURORA could not verify your signed-in account.");
+  const user = await response.json();
+  if (!user || typeof user.id !== "string" || !user.id) throw new Error("Supabase returned an invalid account identity.");
+  return user;
+}
+const workspaceCloudBridge = createAuroraWorkspaceCloudBridge({ store: workspaceStore, adapter: supabaseWorkspaceAdapter, getIdentity: getSupabaseWorkspaceIdentity });
 const secureStorage = createAuroraSecureStore({
   available: nativeSecureStorage.isAvailable(),
   adapter: nativeSecureStorage
@@ -879,6 +916,8 @@ async function routeMessage(text, options = {}) {
 
 const auroraRuntime = Object.freeze({
   workspace: workspaceStore,
+  workspaceCloud: supabaseWorkspaceAdapter,
+  workspaceCloudBridge,
   layers: auroraLayerRegistry,
   actions: actionEngine,
   approvals: approvalBroker,

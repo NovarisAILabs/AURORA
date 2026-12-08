@@ -13,6 +13,7 @@ import { handleVoices } from './voices';
 import { handleWeather } from './weather';
 import { handleVoiceText } from './voicetext';
 import { handleMediaSearch } from './media-search';
+import { handleMediaImage } from './media-image';
 import { handleAdmin, handleAdminCode, handleVersionedChat } from './admin';
 import { handleAgentFactory, handlePublishedAgentCatalog, handleAgentOutcome, runScheduledAgentFactory, AuroraAgentFactoryDurableObject } from './agent-factory';
 export { AuroraAgentFactoryDurableObject };
@@ -341,6 +342,10 @@ export default {
 
     if (url.pathname === "/api/media-search") {
       return handleMediaSearch(request, env);
+    }
+
+    if (url.pathname === "/api/media-image") {
+      return handleMediaImage(request);
     }
 
     if (url.pathname === "/api/weather") {
