@@ -3,6 +3,12 @@ import fs from "node:fs";
 
 const app = fs.readFileSync("../../src/App.jsx", "utf8");
 const css = fs.readFileSync("../../src/styles.css", "utf8");
+const chat = fs.readFileSync("src/chat.ts", "utf8");
+
+assert.match(chat, /type:"generative-ui"/, "the chat model must know the native Generative UI schema");
+assert.match(chat, /component:"slider"/, "the model prompt must advertise supported interactive controls");
+assert.match(chat, /type:"mcp-app"/, "the model prompt must advertise the guarded embedded-app surface");
+assert.match(chat, /never invent, guess or derive one/, "MCP app URLs must come from trusted tool results");
 
 assert.match(app, /const sourceText = String\(content \|\| ""\)/,
   "source extraction must normalize content before collecting citations");
