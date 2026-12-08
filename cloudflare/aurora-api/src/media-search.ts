@@ -385,7 +385,7 @@ function classifyMediaIntents(query: string, type: string): MediaIntent[] {
   if (has("space", "nasa", "planet", "planets", "galaxy", "galaxies", "nebula", "astronomy", "moon", "mars", "earth", "satellite")) intents.push("space");
   if (has("historic", "historical", "archive", "archives", "vintage", "documentary", "manuscript", "newspaper", "old", "history")) intents.push("historical");
   if (has("animal", "animals", "wildlife", "nature", "bird", "birds", "elephant", "leopard", "forest", "ocean", "flower", "flowers", "plant", "plants")) intents.push("nature");
-  if (has("video", "videos", "footage", "clip", "clips", "film", "films", "recording", "recordings")) intents.push("video");
+  if (has("video", "videos", "footage", "clip", "clips", "film", "films")) intents.push("video");
 
   return intents.length ? intents : ["general"];
 }
