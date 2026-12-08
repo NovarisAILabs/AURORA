@@ -11,6 +11,8 @@ const adapter = {
 let identity = { id: "user-1", app_metadata: {} };
 const bridge = createAuroraWorkspaceCloudBridge({ store, adapter, getIdentity: async () => identity });
 assert.deepEqual(await bridge.status(), { configured: true, signedIn: true, accountId: "user-1", isAdmin: false, automaticSync: false });
+const forged = { kind: "user", key: "main", snapshot: state, fingerprint: JSON.stringify(state) };
+await assert.rejects(bridge.pushBackup(forged, { confirmUpload: true }), /created in this session/);
 const backup = bridge.createBackup();
 await assert.rejects(bridge.pushBackup(backup), /Confirm the cloud upload/);
 state.projects.push({ id: "p2" });
