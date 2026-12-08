@@ -252,6 +252,30 @@ before contacting the provider and returns generated image data to the
 authenticated client. Keep provider credentials in Worker secrets only.
 
 
+## Federated image and media search
+
+`GET /api/media-search?q=...` aggregates image results from any configured
+providers: Brave Image Search, Pexels, Unsplash, and Wikimedia Commons. The
+`type=video` path searches Wikimedia Commons and Internet Archive. Providers
+run independently; a failed provider does not prevent successful providers
+from returning results. Results are normalized with preview/original URLs,
+source page, provider, attribution, and a rights/usage notice.
+
+Configure these optional Cloudflare Worker secrets (never frontend variables):
+
+- `BRAVE_SEARCH_API_KEY`
+- `PEXELS_API_KEY`
+- `UNSPLASH_ACCESS_KEY`
+
+Wikimedia Commons and Internet Archive work without private API keys. Check
+each asset's source terms before reuse. Brave results are not automatically
+licensed for reuse; Pexels and Unsplash attribution/API requirements still
+apply. Unsplash image URLs returned by its API must remain hotlinked.
+
+Use `GET /api/media-search?mode=providers` to inspect which providers have
+credentials configured. This reports booleans only and never exposes secrets.
+No provider key is required from individual AURORA users.
+
 ## Live Supabase authentication and RLS verification
 
 The Worker already verifies the caller's access token at `/api/auth/user`
