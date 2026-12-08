@@ -40,7 +40,7 @@ export function AuroraGenerativeCard({ data, onAction }) {
   </section>;
 }
 export function AuroraMcpAppCard({ data, allowedOrigins = [], onAction }) {
-  const url = useMemo(() => safeHttpUrl(data?.url), [data?.url]), allowed = Boolean(url && isAllowedMcpAppUrl(url.href, allowedOrigins));
+  const url = useMemo(() => safeHttpUrl(data?.url), [data?.url]), allowed = Boolean(url && isAllowedMcpAppUrl(url.href, allowedOrigins, window.location.origin));
   const [height, setHeight] = useState(360), [blocked, setBlocked] = useState(false);
   const generatedId = useId(), frameIdRef = useRef(data.frameId || "aurora-mcp-app-" + generatedId.replace(/[^a-zA-Z0-9_-]/g, "")), frameId = frameIdRef.current;
   useEffect(() => {

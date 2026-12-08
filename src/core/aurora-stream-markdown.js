@@ -5,7 +5,6 @@
  */
 const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 const FENCE = String.fromCharCode(96).repeat(3);
-
 export function repairStreamingMarkdown(input, { complete = false } = {}) {
   let source = String(input ?? "").replace(CONTROL_CHARS, "");
   if (complete) return source;
@@ -13,11 +12,15 @@ export function repairStreamingMarkdown(input, { complete = false } = {}) {
   if (open >= 0) {
     const tail = source.slice(open);
     const looksLikeLink = /^!?\[[^\]\n]{0,240}\](?:\([^\n]*)?$/.test(tail) || /^!?\[[^\]\n]{0,240}$/.test(tail);
-    const hasClose = tail.includes("](") && tail.endsWith(")");
+    const closeStart = tail.indexOf("](");
+    const hasClose = closeStart >= 0 && tail.slice(closeStart + 2).includes(")");
     if (looksLikeLink && !hasClose) source = source.slice(0, open);
   }
   const lastLine = source.slice(source.lastIndexOf("\n") + 1);
-  if (/\*{1,2}$/.test(lastLine)) source = source.slice(0, -(/\*\*$/.test(lastLine) ? 2 : 1));
+  const doubleMarkers = (lastLine.match(/\*\*/g) || []).length;
+  const singleMarkers = (lastLine.match(/(?<!\*)\*(?!\*)/g) || []).length;
+  if (lastLine.endsWith("**") && doubleMarkers % 2 === 1) source = source.slice(0, -2);
+  else if (lastLine.endsWith("*") && !lastLine.endsWith("**") && singleMarkers % 2 === 1) source = source.slice(0, -1);
   return source;
 }
 export function parseStreamingMarkdown(input, options = {}) {
