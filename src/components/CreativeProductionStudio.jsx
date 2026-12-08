@@ -1,0 +1,151 @@
+import { useEffect, useState } from "react";
+import { auroraApiUrl } from "../lib/aurora-native";
+import { AudioLines, Clapperboard, Music2, Palette, Download, Save, RefreshCw } from "lucide-react";
+
+const modes = [
+  { id: "voiceover", label: "Voiceover", icon: AudioLines, description: "Turn approved narration into downloadable speech." },
+  { id: "video", label: "Video", icon: Clapperboard, description: "Prepare a production brief and scene-by-scene storyboard." },
+  { id: "music", label: "Music", icon: Music2, description: "Prepare a soundtrack brief with mood, genre and arrangement." },
+  { id: "design", label: "Design", icon: Palette, description: "Prepare visual direction and hand it to the existing image creator." }
+];
+
+function CreativeProductionStudio({ authSession, projectId, onSaveBrief }) {
+  const [capabilities, setCapabilities] = useState(null);
+  const [loadingCapabilities, setLoadingCapabilities] = useState(true);
+  const [mode, setMode] = useState("voiceover");
+  const [voiceText, setVoiceText] = useState("");
+  const [voice, setVoice] = useState("jessica");
+  const [audioUrl, setAudioUrl] = useState("");
+  const [audioBusy, setAudioBusy] = useState(false);
+  const [title, setTitle] = useState("");
+  const [brief, setBrief] = useState("");
+  const [mood, setMood] = useState("Cinematic");
+  const [genre, setGenre] = useState("Ambient");
+  const [duration, setDuration] = useState("30");
+  const [scenes, setScenes] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const refreshCapabilities = async () => {
+    setLoadingCapabilities(true);
+    try {
+      const response = await fetch(auroraApiUrl("/api/creative-capabilities"), { cache: "no-store" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Creative provider status is unavailable.");
+      setCapabilities(data.capabilities || {});
+    } catch (error) {
+      setNotice(error?.message || "Could not check creative provider status.");
+    } finally { setLoadingCapabilities(false); }
+  };
+
+  useEffect(() => { refreshCapabilities(); }, []);
+  useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl); }, [audioUrl]);
+
+  const generateVoiceover = async () => {
+    if (!authSession?.access_token) { setNotice("Sign in before generating a voiceover."); return; }
+    if (!voiceText.trim()) { setNotice("Write or paste the narration first."); return; }
+    setAudioBusy(true); setNotice("Generating your voiceover…");
+    try {
+      const response = await fetch(auroraApiUrl("/api/voice"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + authSession.access_token },
+        body: JSON.stringify({ text: voiceText.trim(), voice, delivery: "teaching" })
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || "Voice generation is not available.");
+      }
+      const blob = await response.blob();
+      if (!blob.size || blob.size > 10 * 1024 * 1024 || (blob.type && !blob.type.includes("audio"))) {
+        throw new Error("The voice provider returned an invalid audio file.");
+      }
+      if (audioUrl) URL.revokeObjectURL(audioUrl);
+      setAudioUrl(URL.createObjectURL(blob));
+      setNotice("Voiceover generated. Preview it and download it when ready.");
+    } catch (error) { setNotice(error?.message || "Voiceover generation failed."); }
+    finally { setAudioBusy(false); }
+  };
+
+  const saveProductionBrief = () => {
+    const safeTitle = title.trim() || (mode === "video" ? "Video production brief" : mode === "music" ? "Music production brief" : "Creative design brief");
+    const sceneList = scenes.split("\n").map(line => line.trim()).filter(Boolean);
+    const content = [
+      "AURORA CREATIVE PRODUCTION BRIEF",
+      "Type: " + mode,
+      "Title: " + safeTitle,
+      "Duration target: " + duration + " seconds",
+      "Mood: " + mood,
+      "Genre / visual direction: " + genre,
+      "",
+      "Creative direction:",
+      brief.trim(),
+      "",
+      "Storyboard / arrangement / visual beats:",
+      ...(sceneList.length ? sceneList.map((line, index) => (index + 1) + ". " + line) : ["Not specified"]),
+      "",
+      "Provider status: Generation remains pending until the relevant provider adapter and credentials are configured."
+    ].join("\n");
+    if (!projectId) { setNotice("Create or select a project first, then save this production brief."); return; }
+    const saved = onSaveBrief?.({ title: safeTitle, content });
+    if (saved) setNotice("Production brief saved to your selected AURORA project.");
+  };
+
+  const downloadAudio = () => {
+    if (!audioUrl) return;
+    const anchor = document.createElement("a");
+    anchor.href = audioUrl; anchor.download = "aurora-voiceover.mp3";
+    document.body.appendChild(anchor); anchor.click(); anchor.remove();
+  };
+
+  const readiness = id => {
+    const item = capabilities?.[id];
+    if (item?.ready) return "Configured";
+    if (item?.status === "adapter-pending") return "Provider adapter pending";
+    return "Credentials needed";
+  };
+
+  return <section className="clw-panel clw-wide aurora-production-studio">
+    <div className="clw-heading">
+      <div><p className="panel-eyebrow">AURORA CREATIVE PRODUCTION</p><h3>Production Studio</h3><p>Voiceovers, video planning, music direction and visual design briefs in one workspace.</p></div>
+      <button type="button" onClick={refreshCapabilities} aria-label="Refresh creative provider status" disabled={loadingCapabilities}><RefreshCw size={15}/></button>
+    </div>
+    <div className="clw-tabs" role="tablist" aria-label="Creative production modes">
+      {modes.map(item => { const Icon = item.icon; return <button type="button" key={item.id} className={mode === item.id ? "active" : ""} onClick={() => setMode(item.id)}><Icon size={15}/>{item.label}</button>; })}
+    </div>
+    <div className="clw-provider-links" aria-live="polite">
+      <strong>Provider readiness</strong>
+      <span>Image / design: {loadingCapabilities ? "Checking…" : readiness("image")}</span>
+      <span>Voiceover: {loadingCapabilities ? "Checking…" : readiness("voiceover")}</span>
+      <span>Video generation: {loadingCapabilities ? "Checking…" : readiness("video")}</span>
+      <span>Music generation: {loadingCapabilities ? "Checking…" : readiness("music")}</span>
+    </div>
+    {notice && <p className="clw-notice" role="status">{notice}</p>}
+    {mode === "voiceover" && <div className="clw-grid">
+      <div className="clw-panel clw-wide">
+        <h4>Text-to-speech voiceover</h4>
+        <p className="clw-help">Uses AURORA's existing server-side ElevenLabs voice route. Your text is sent only after you press Generate voiceover. The generated audio is not saved automatically.</p>
+        <label>Voice<select value={voice} onChange={event => setVoice(event.target.value)}><option value="jessica">Jessica</option><option value="bella">Bella</option><option value="laura">Laura</option><option value="lucian">Lucian</option></select></label>
+        <label>Narration<textarea rows={7} maxLength={2500} value={voiceText} onChange={event => setVoiceText(event.target.value)} placeholder="Write the narration for your explainer, presentation or story…"/></label>
+        <div className="clw-actions"><button className="clw-primary" onClick={generateVoiceover} disabled={audioBusy || voiceText.trim().length < 1}>{audioBusy ? "Generating…" : "Generate voiceover"}</button><button onClick={downloadAudio} disabled={!audioUrl}><Download size={14}/> Download MP3</button></div>
+        {audioUrl && <audio controls preload="metadata" src={audioUrl} className="aurora-generated-audio">Your browser does not support audio playback.</audio>}
+      </div>
+    </div>}
+    {mode !== "voiceover" && <div className="clw-grid">
+      <div className="clw-panel clw-wide">
+        <h4>{mode === "video" ? "Video production planner" : mode === "music" ? "Music composition planner" : "Visual design planner"}</h4>
+        <p className="clw-help">{mode === "video" ? "Build a structured video brief and storyboard. Video generation is not falsely presented as active; connect a video provider adapter and credentials to enable rendering." : mode === "music" ? "Capture the musical direction, mood and arrangement for a soundtrack. Music generation will activate when a supported provider adapter is configured." : "Capture the art direction for a visual project. Use the existing AI Image Creator for image rendering when Gemini is configured."}</p>
+        <label>Project title<input value={title} onChange={event => setTitle(event.target.value)} placeholder={mode === "video" ? "e.g. Cell biology explainer" : mode === "music" ? "e.g. Documentary soundtrack" : "e.g. Science exhibition poster"}/></label>
+        <label>Creative direction<textarea rows={4} maxLength={3000} value={brief} onChange={event => setBrief(event.target.value)} placeholder="Describe the audience, purpose, style, message and intended result…"/></label>
+        <div className="clw-grid">
+          <label>Target duration (seconds)<input type="number" min="5" max="900" value={duration} onChange={event => setDuration(String(Math.max(5, Math.min(900, Number(event.target.value) || 30))))}/></label>
+          <label>{mode === "music" ? "Genre" : "Style"}<select value={genre} onChange={event => setGenre(event.target.value)}>{(mode === "music" ? ["Ambient","Afrobeats","Orchestral","Electronic","Acoustic","Jazz","Hip-hop","Documentary score"] : ["Cinematic","Minimal","Editorial","Educational","Photorealistic","Illustrated","3D render","Vintage"]).map(value => <option key={value}>{value}</option>)}</select></label>
+        </div>
+        <label>{mode === "music" ? "Mood / energy" : "Mood"}<select value={mood} onChange={event => setMood(event.target.value)}>{["Cinematic","Calm","Energetic","Hopeful","Mysterious","Playful","Serious","Inspirational"].map(value => <option key={value}>{value}</option>)}</select></label>
+        <label>{mode === "video" ? "Storyboard — one scene per line" : mode === "music" ? "Arrangement — one section per line" : "Visual elements — one per line"}<textarea rows={5} value={scenes} onChange={event => setScenes(event.target.value)} placeholder={mode === "video" ? "Opening title and establishing shot\nIntroduce the main idea\nShow the key explanation\nClosing summary" : mode === "music" ? "Intro — sparse pads\nMain theme — warm strings\nBuild — percussion enters\nOutro — gentle fade" : "Main subject and composition\nColour palette and lighting\nTypography and supporting elements"}/></label>
+        <button className="clw-primary" onClick={saveProductionBrief} disabled={!brief.trim() && !scenes.trim()}> <Save size={14}/> Save production brief to project</button>
+        {!projectId && <p className="clw-help">Select or create a project in the Projects tab to save your brief.</p>}
+      </div>
+    </div>}
+  </section>;
+}
+
+export default CreativeProductionStudio;
