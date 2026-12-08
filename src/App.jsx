@@ -151,7 +151,17 @@ function renderInlineText(text, keyPrefix) {
   return parts.map((part, index) => {
     const key = keyPrefix + "-" + index;
     const markdownImage = part.match(/^!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)$/);
-    if (markdownImage) return <a key={key} className="message-image-card" href={markdownImage[2]} target="_blank" rel="noreferrer"><img src={markdownImage[2]} alt={markdownImage[1] || "AURORA visual reference"} loading="lazy" referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.style.display = "none"; event.currentTarget.nextElementSibling?.classList.add("image-fallback"); }}/><span>{markdownImage[1] || "Open visual reference"} <ArrowUpRight size={13}/></span></a>;
+    if (markdownImage) {
+      const rawAlt = markdownImage[1] || "AURORA visual reference";
+      const creditMatch = rawAlt.match(/(?:photo(?:grapher)?(?:\s+credit)?\s*(?:by)?|image\s+credit)\s*[:\-]?\s*([^|;]+)/i) || rawAlt.match(/\bby\s+([^|;]+)/i);
+      const imageCredit = creditMatch?.[1]?.trim();
+      const imageLabel = rawAlt.split(/[|;]/)[0].trim() || "Open visual reference";
+      return <a key={key} className="message-image-card" href={markdownImage[2]} target="_blank" rel="noreferrer" aria-label={"Open image: " + imageLabel}>
+        <img src={markdownImage[2]} alt={imageLabel} loading="lazy" referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.style.display = "none"; event.currentTarget.nextElementSibling?.classList.add("image-fallback"); }}/>
+        <span>{imageLabel} <ArrowUpRight size={13}/></span>
+        {imageCredit && <small className="message-image-credit">{imageCredit}</small>}
+      </a>;
+    }
     const markdownLink = part.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/);
     if (markdownLink) {
       let citationHost = "";
@@ -184,7 +194,26 @@ function FormattedMessage({ content, onChoice }) {
   const lines = String(content || "").split("\n");
   const choiceLine = lines.find((line) => /^\s*\[\[CHOICES:\s*.*\]\]\s*$/.test(line));
   const choices = choiceLine ? (choiceLine.match(/^\s*\[\[CHOICES:\s*(.*?)\]\]\s*$/)?.[1] || "").split("|").map((item) => item.trim()).filter(Boolean).slice(0, 4) : [];
-  const visibleLines = lines.filter((line) => !/^\s*\[\[CHOICES:\s*.*\]\]\s*$/.test(line));
+  const visibleLines = [];
+  let insideFence = false;
+  for (const line of lines) {
+    if (/^\s*\x60{3}/.test(line)) { insideFence = !insideFence; visibleLines.push(line); continue; }
+    const boilerplate = /^\s*(?:unsplash\s+licen[cs]e|follow\s+(?:the\s+)?(?:api\s+)?attribution\s+and\s+hotlinking\s+requirements?)[.!;\s]*$/i.test(line.trim());
+    const filename = /^\s*[\w.-]+\.(?:jpe?g|png|webp|gif|avif)\s*$/i.test(line);
+    const photographerCredit = line.trim().match(/^(?:photo(?:grapher)?(?:\s+credit)?\s*(?:by)?\s*[:\-]?\s*|image\s+credit\s*[:\-]?\s*)(.+)$/i)
+      || line.trim().match(/^([A-Z][\p{L}'’.-]+(?:\s+[A-Z][\p{L}'’.-]+){1,3}\s*\/\s*Unsplash)$/iu);
+    if (!insideFence && (/^\s*\[\[CHOICES:\s*.*\]\]\s*$/.test(line) || boilerplate || filename)) continue;
+    if (!insideFence && photographerCredit && visibleLines.length) {
+      const previous = visibleLines[visibleLines.length - 1];
+      if (/!\[[^\]]*\]\(https?:\/\/[^)\s]+\)/.test(previous)) {
+        visibleLines[visibleLines.length - 1] = previous.replace(/!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/, (match, alt, url) => `![${alt} | Photo credit: ${photographerCredit[1]}](${url})`);
+        continue;
+      }
+    }
+    const imageOnly = /^\s*!\[[^\]]*\]\(https?:\/\/[^)\s]+\)\s*$/.test(line);
+    if (!insideFence && imageOnly && visibleLines.length && /^\s*!\[[^\]]*\]\(https?:\/\/[^)\s]+\)\s*$/.test(visibleLines[visibleLines.length - 1])) visibleLines[visibleLines.length - 1] += " " + line.trim();
+    else visibleLines.push(line);
+  }
   const flowTitleIndex = visibleLines.findIndex((line) => /AURORA AI Fallback Flow|AI Fallback Flow|Fallback Flow/i.test(line.trim()));
   const stageNames = ["Primary Provider", "Rate-Limit Detection", "Backup Providers", "Final Response"];
   let inferredFlow = null, flowStart = -1, flowEnd = -1;
@@ -269,7 +298,7 @@ function FormattedMessage({ content, onChoice }) {
     const heading = trimmed.match(/^#{1,3}\s+(.+)/);
     if (heading) blocks.push(<h4 className="message-heading" key={"heading-" + index}>{renderInlineText(heading[1], "heading-" + index)}</h4>);
     else if (/^>\s?/.test(trimmed)) blocks.push(<blockquote className="message-quote" key={"quote-" + index}>{renderInlineText(trimmed.replace(/^>\s?/, ""), "quote-" + index)}</blockquote>);
-    else blocks.push(<p className="message-paragraph" key={"paragraph-" + index}>{renderInlineText(trimmed, "p-" + index)}</p>);
+    else blocks.push(<p className={"message-paragraph" + (/!\[[^\]]*\]\(https?:\/\/[^)\s]+\)/.test(trimmed) ? " message-image-carousel" : "")} key={"paragraph-" + index}>{renderInlineText(trimmed, "p-" + index)}</p>);
   });
   if (inCode) flushCode();
   flushList(); flushTasks(); flushTable();
@@ -304,7 +333,7 @@ function FormattedMessage({ content, onChoice }) {
         </a>;
       })}</div>
     </details>}
-    {choices.length > 0 && <div className="message-choice-group" aria-label="Suggested replies">{choices.map((choice, index) => <button type="button" className="message-choice" key={choice + index} onClick={() => onChoice(choice)}>{choice}<span>â†—</span></button>)}</div>}
+    {choices.length > 0 && <div className="message-choice-group" aria-label="Suggested replies">{choices.map((choice, index) => <button type="button" className="message-choice" key={choice + index} onClick={() => onChoice(choice)}>{choice}<ArrowUpRight size={12} aria-hidden="true"/></button>)}</div>}
   </div>;
 }
 function AuroraStreamingFormattedMessage({ content, onChoice, onComplete }) {
@@ -691,12 +720,13 @@ function AuroraChatExperience({ messages, draft, setDraft, onDraftChange, onSend
         </div>
       </div> : <div className="aurora-chat-messages">
         {messages.map((message,index)=><article className={"aurora-chat-message "+(message.role==="user"?"is-user":"is-assistant")} key={message.id||index}>
-          {message.role==="user" ? <div className="aurora-chat-user-bubble">{message.content}</div> : <div className="aurora-chat-answer"><div className="aurora-chat-answer-label"><span><Sparkles size={14}/></span><strong>AURORA</strong><button type="button" className="aurora-chat-read-aloud" onClick={()=>speaking ? onStopSpeech?.() : onSpeak?.(String(message.content||""))} aria-label={speaking ? "Stop voice reply" : "Read this answer aloud"} title={speaking ? "Stop voice reply" : "Read aloud"}>{speaking ? <Square size={12}/> : <Volume2 size={14}/>}<small>{speaking ? "Stop" : "Read aloud"}</small></button></div>{renderMessage(message)}
+          {message.role==="user" ? <div className="aurora-chat-user-bubble">{message.content}</div> : <div className="aurora-chat-answer"><div className="aurora-chat-answer-label"><span><Sparkles size={14}/></span><strong>AURORA</strong></div>{renderMessage(message)}
             <div className="aurora-chat-message-actions" aria-label="Message actions">
-              <button type="button" onClick={() => copyAnswer(message)} title="Copy answer" aria-label="Copy answer"><Copy size={14}/><span>{copiedMessageId === String(message.id || index) ? "Copied" : "Copy"}</span></button>
-              <button type="button" onClick={() => onRegenerate?.(message)} disabled={busy} title="Regenerate answer" aria-label="Regenerate answer"><RotateCcw size={14}/><span>Regenerate</span></button>
-              <button type="button" className={feedback[message.id || index] === "up" ? "is-selected" : ""} onClick={() => setFeedback(current => ({ ...current, [message.id || index]: current[message.id || index] === "up" ? "" : "up" }))} aria-label="Good answer" aria-pressed={feedback[message.id || index] === "up"}><ThumbsUp size={14}/></button>
-              <button type="button" className={feedback[message.id || index] === "down" ? "is-selected" : ""} onClick={() => setFeedback(current => ({ ...current, [message.id || index]: current[message.id || index] === "down" ? "" : "down" }))} aria-label="Bad answer" aria-pressed={feedback[message.id || index] === "down"}><ThumbsDown size={14}/></button>
+              <button type="button" onClick={()=>speaking ? onStopSpeech?.() : onSpeak?.(String(message.content||""))} title={speaking ? "Stop voice reply" : "Read aloud"} aria-label={speaking ? "Stop voice reply" : "Read aloud"}>{speaking ? <Square size={14}/> : <Volume2 size={14}/>}</button>
+              <button type="button" onClick={() => copyAnswer(message)} title={copiedMessageId === String(message.id || index) ? "Copied" : "Copy answer"} aria-label={copiedMessageId === String(message.id || index) ? "Copied answer" : "Copy answer"}><Copy size={14}/></button>
+              <button type="button" onClick={() => onRegenerate?.(message)} disabled={busy} title="Regenerate answer" aria-label="Regenerate answer"><RotateCcw size={14}/></button>
+              <button type="button" className={feedback[message.id || index] === "up" ? "is-selected" : ""} onClick={() => setFeedback(current => ({ ...current, [message.id || index]: current[message.id || index] === "up" ? "" : "up" }))} title="Good answer" aria-label="Good answer" aria-pressed={feedback[message.id || index] === "up"}><ThumbsUp size={14}/></button>
+              <button type="button" className={feedback[message.id || index] === "down" ? "is-selected" : ""} onClick={() => setFeedback(current => ({ ...current, [message.id || index]: current[message.id || index] === "down" ? "" : "down" }))} title="Bad answer" aria-label="Bad answer" aria-pressed={feedback[message.id || index] === "down"}><ThumbsDown size={14}/></button>
             </div>
           </div>}
         </article>)}
@@ -3061,7 +3091,7 @@ export default function App() {
             <motion.section key="profile" className="utility-page profile-page" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}>
               <WorkspaceContextNav active="profile" onNavigate={navigate}/>
               <p className="panel-eyebrow">MADE TO WORK WITH YOU</p><h1>Your space<span>.</span></h1><p className="utility-intro">Your AURORA experience will grow around your preferences.</p>
-              <button type="button" className="pulse-launch-card" onClick={() => setPulseOpen(true)}><span className="pulse-launch-orb" /><span className="pulse-launch-copy"><strong>Open AURORA Pulse</strong><small>Your in-app AI assistant panel</small></span><span className="pulse-launch-arrow">â†—</span></button>
+              <button type="button" className="pulse-launch-card" onClick={() => setPulseOpen(true)}><span className="pulse-launch-orb" /><span className="pulse-launch-copy"><strong>Open AURORA Pulse</strong><small>Your in-app AI assistant panel</small></span><span className="pulse-launch-arrow"><ArrowUpRight size={13} aria-hidden="true"/></span></button>
 
               <div className="profile-card"><div className="profile-avatar"><UserRound size={30} /></div><div><h2>{profile.nickname || profile.name || "Your profile"}</h2><p>Personal details and preferences</p></div><span className="coming-pill">ON THIS DEVICE</span></div>
               <section className="profile-hub" aria-label="Profile shortcuts">
