@@ -74,7 +74,7 @@ function withMcpAppCsp(html, csp = {}) {
     "object-src 'none'"
   ].join("; ");
   const meta = '<meta http-equiv="Content-Security-Policy" content="' + policy.replace(/&/g, "&amp;").replace(/"/g, "&quot;") + '">';
-  return /<head(?:\\s[^>]*)?>/i.test(html) ? html.replace(/<head(?:\\s[^>]*)?>/i, match => match + meta) : meta + html;
+  return /<head(?:\s[^>]*)?>/i.test(html) ? html.replace(/<head(?:\s[^>]*)?>/i, match => match + meta) : meta + html;
 }
 export function AuroraMcpAppCard({ data, allowedOrigins = [], accessToken = "", onAction }) {
   const [deviceApprovedOrigins, setDeviceApprovedOrigins] = useState(() => getApprovedAuroraMcpOrigins());
