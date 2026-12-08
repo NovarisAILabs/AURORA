@@ -7,8 +7,8 @@ const [mcp,index,component,policy] = await Promise.all([
   readFile(new URL("../../../src/core/aurora-mcp-app-origins.js",import.meta.url),"utf8")
 ]);
 assert.match(mcp,/export async function discoverMcpAppOrigins/);
-assert.match(mcp,/tools\\/list/);
-assert.match(mcp,/resources\\/list/);
+assert.ok(mcp.includes("tools/list"));
+assert.ok(mcp.includes("resources/list"));
 assert.match(mcp,/MCP UI metadata/);
 assert.match(mcp,/requiresApproval: true/);
 assert.match(mcp,/url\\.protocol !== "https:"/);
