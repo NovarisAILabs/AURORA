@@ -2469,3 +2469,110 @@ html,body,#root,.app-shell{background-color:#0b0c12;color:#f0eff8}
  .aurora-chat-route,.aurora-chat-page{background:#0b0c12!important}
  .aurora-chat-page{padding-bottom:max(10px,env(safe-area-inset-bottom))}
 }
+
+
+/* Dark-mode visual response surfaces: prevent legacy light cards from
+   introducing white blocks inside the otherwise dark conversation. */
+.aurora-chat-answer .aurora-data-card,
+.aurora-chat-answer .aurora-info-card,
+.aurora-chat-answer .aurora-flow-card,
+.aurora-chat-answer .structured-visual,
+.aurora-chat-answer .message-checklist,
+.aurora-chat-answer .message-table-wrap,
+.aurora-chat-answer .aurora-visual-chart,
+.aurora-chat-answer .aurora-interactive-card {
+  color:#e8eaf4!important;
+  background:linear-gradient(145deg,#171a28,#111521)!important;
+  border-color:rgba(190,194,220,.15)!important;
+  box-shadow:0 8px 28px rgba(0,0,0,.22)!important;
+}
+.aurora-chat-answer .aurora-data-card-kind,
+.aurora-chat-answer .aurora-data-updated,
+.aurora-chat-answer .aurora-info-items,
+.aurora-chat-answer .aurora-info-items li,
+.aurora-chat-answer .aurora-data-card .message-paragraph,
+.aurora-chat-answer .aurora-data-card p,
+.aurora-chat-answer .aurora-visual-title,
+.aurora-chat-answer .aurora-chart-label,
+.aurora-chat-answer .aurora-chart-note,
+.aurora-chat-answer .aurora-flow-step-title,
+.aurora-chat-answer .aurora-flow-step-text,
+.aurora-chat-answer .aurora-interactive-detail,
+.aurora-chat-answer .aurora-interactive-detail summary,
+.aurora-chat-answer .aurora-interactive-detail>div {
+  color:#d8deed!important;
+}
+.aurora-chat-answer .aurora-metric,
+.aurora-chat-answer .aurora-research-source,
+.aurora-chat-answer .aurora-action-item,
+.aurora-chat-answer .aurora-map-summary,
+.aurora-chat-answer .aurora-flow-step,
+.aurora-chat-answer .aurora-interactive-detail {
+  background:#202436!important;
+  border-color:rgba(190,194,220,.13)!important;
+  color:#e1e5f0!important;
+}
+.aurora-chat-answer .aurora-metric strong,
+.aurora-chat-answer .aurora-visual-title,
+.aurora-chat-answer .message-table th,
+.aurora-chat-answer .message-table td {color:#f0eff8!important}
+.aurora-chat-answer .aurora-chart-track{background:#30364a!important}
+.aurora-chat-answer .aurora-chat-answer .message-inline-link,
+.aurora-chat-answer .message-inline-link{color:#8bdcf2!important}
+.aurora-chat-answer .message-image-card{
+  display:inline-flex;flex-direction:column;vertical-align:top;max-width:min(100%,560px);
+  margin:12px 12px 12px 0;overflow:hidden;border:1px solid rgba(190,194,220,.16);
+  border-radius:16px;background:#151a29;color:#dce7f7;text-decoration:none;
+}
+.aurora-chat-answer .message-image-card img{display:block;max-width:100%;max-height:420px;object-fit:contain;background:#0b0c12}
+.aurora-chat-answer .message-image-card span{display:flex;align-items:center;gap:6px;padding:9px 12px;font-size:11px;color:#aebbd2}
+
+
+/* Compact inline source citations and source previews */
+.message-rich-content .message-citation-pill{display:inline-flex;align-items:center;gap:6px;max-width:min(100%,330px);vertical-align:middle;margin:2px 3px;padding:3px 9px 3px 5px;border:1px solid rgba(100,140,170,.22);border-radius:999px;background:rgba(112,145,170,.09);color:inherit;text-decoration:none!important;font-size:.78em;line-height:1.45;white-space:nowrap;overflow:hidden;transition:background .16s,border-color .16s}
+.message-rich-content .message-citation-pill:hover{background:rgba(65,145,180,.16);border-color:rgba(65,145,180,.4)}
+.message-citation-pill img{width:15px;height:15px;flex:none;border-radius:50%;object-fit:contain;background:#fff}
+.message-citation-domain{font-weight:650;color:#6d8b9d;flex:none}
+.message-citation-title{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.message-sources{margin:12px 0 4px;border:1px solid rgba(125,160,185,.18);border-radius:12px;background:rgba(120,150,170,.045);overflow:hidden}
+.message-sources summary{display:flex;align-items:center;gap:8px;padding:9px 11px;cursor:pointer;list-style:none;font-size:11px;color:inherit}
+.message-sources summary::-webkit-details-marker{display:none}
+.message-sources-label{font-weight:700}
+.message-sources-count{display:grid;place-items:center;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:rgba(95,150,180,.16);font-size:10px}
+.message-sources-hosts{margin-left:auto;color:#80919b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.message-source-preview-list{display:grid;gap:6px;padding:0 8px 8px}
+.message-source-preview{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 10px;border-radius:9px;background:rgba(125,160,185,.07);color:inherit;text-decoration:none}
+.message-source-preview:hover{background:rgba(65,145,180,.13)}
+.message-source-preview-title{font-size:11px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.message-source-preview-domain{display:flex;align-items:center;gap:3px;flex:none;color:#7c929f;font-size:10px}
+
+/* Useful actions beneath assistant responses */
+.aurora-chat-message-actions{display:flex;align-items:center;gap:5px;margin-top:9px;opacity:.78;transition:opacity .18s}
+.aurora-chat-message-actions:hover{opacity:1}
+.aurora-chat-message-actions button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:29px;height:29px;padding:0 7px;border:0;border-radius:8px;background:transparent;color:#7c8b95;font-size:10px;cursor:pointer}
+.aurora-chat-message-actions button:hover,.aurora-chat-message-actions button.is-selected{background:rgba(90,145,170,.13);color:#287d88}
+.aurora-chat-message-actions button:disabled{opacity:.35;cursor:not-allowed}
+.aurora-chat-jump-bottom{position:absolute;z-index:5;left:50%;bottom:94px;transform:translateX(-50%);display:flex;align-items:center;gap:7px;padding:8px 13px;border:1px solid rgba(110,150,175,.28);border-radius:999px;background:rgba(255,255,255,.96);color:#344b59;box-shadow:0 5px 22px rgba(20,40,55,.12);font-size:11px;cursor:pointer}
+.aurora-chat-jump-bottom:hover{background:#edf7f8}
+@media(max-width:600px){.message-citation-domain{display:none}.message-rich-content .message-citation-pill{max-width:230px}.message-sources-hosts{max-width:42vw}.aurora-chat-message-actions{opacity:1}}
+
+.message-code-shell{margin:14px 0;border:1px solid rgba(120,155,180,.2);border-radius:13px;overflow:hidden;background:#17232d}
+.message-code-toolbar{display:flex;align-items:center;justify-content:space-between;padding:7px 11px;border-bottom:1px solid rgba(210,230,245,.1);color:#9eb2c1;font-size:9px;letter-spacing:.12em}
+.message-code-toolbar button{display:inline-flex;align-items:center;gap:5px;padding:5px 8px;border:0;border-radius:7px;background:rgba(255,255,255,.07);color:#d6e6f1;font-size:10px;cursor:pointer}
+.message-code-toolbar button:hover{background:rgba(255,255,255,.14)}
+.message-code-shell .message-code-block{margin:0;border-radius:0}
+/* Mobile chat regression hardening: keep rich responses inside the viewport. */
+@media(max-width:600px){
+  .aurora-chat-thread,.aurora-chat-messages,.aurora-chat-message,.aurora-chat-answer,.message-rich-content{min-width:0;max-width:100%}
+  .aurora-chat-thread{overflow-x:hidden}
+  .aurora-chat-messages{width:100%;padding-inline:0}
+  .aurora-chat-answer,.message-rich-content{overflow-wrap:anywhere}
+  .message-table-wrap{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+  .message-table{min-width:420px;max-width:none}
+  .message-code-shell{max-width:100%;min-width:0}
+  .message-code-shell .message-code-block{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;font-size:12px}
+  .message-sources summary{min-width:0;flex-wrap:wrap}
+  .message-sources-hosts{max-width:100%;margin-left:0}
+  .aurora-visual-chart,.aurora-interactive-card,.structured-visual{min-width:0;max-width:100%}
+  .aurora-chat-composer-dock{padding-bottom:max(8px,env(safe-area-inset-bottom))}
+}

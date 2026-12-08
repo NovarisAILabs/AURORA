@@ -32,7 +32,7 @@ import { buildAuroraDeviceInsights } from "./core/aurora-device-insights";
 import { AURORA_VOICE_INTELLIGENCE, applySpeechPace, inferSpeechDelivery, isImmediateInterruptionCommand, isLikelySpeechEcho, resolveVoiceFollowUp, splitSpeechIntoChunks } from "./core/aurora-voice-intelligence.js";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  Activity, ArrowDown, ArrowLeft, ArrowLeftRight, ArrowUp, AudioLines, BookOpen, CalendarDays, Calculator, Copy, Bot,
+  Activity, ArrowDown, ArrowLeft, ArrowLeftRight, ArrowUp, AudioLines, BookOpen, CalendarDays, Calculator, Copy, ThumbsUp, ThumbsDown, Bot,
   Bell, CalendarClock, Camera, Check, ChevronRight, CircleHelp, Clock3, Command, FileText, House,
   Image as ImageIcon, Mic, MoreHorizontal, Menu, NotebookPen, Paperclip, Pause, Play, Plus, Send, Settings2, ShieldCheck, RotateCcw,
   SlidersHorizontal, Sparkles, MessageCircle, Search, Square, SquarePen, Timer, Trash2, UserRound, Volume2, VolumeX, WandSparkles, X, GraduationCap, ArrowUpRight, Languages, History, Mail, LockKeyhole, Eye, EyeOff, MapPinned, Maximize2, Minimize2, Cpu
@@ -147,13 +147,32 @@ function makeSpeechFriendly(value) {
 }
 
 function renderInlineText(text, keyPrefix) {
-  const parts = String(text || "").split(/(!\[[^\]]*\]\(https?:\/\/[^)\s]+\)|\[[^\]]+\]\(https?:\/\/[^)\s]+\)|\*\*[^*]+\*\*|\x60[^\x60]+\x60|\*[^*]+\*)/g).filter(Boolean);
+  const parts = String(text || "").split(/(!\[[^\]]*\]\(https?:\/\/[^)\s]+\)|\[[^\]]+\]\(https?:\/\/[^)\s]+\)|https?:\/\/[^\s<>()]+|\*\*[^*]+\*\*|\x60[^\x60]+\x60|\*[^*]+\*)/g).filter(Boolean);
   return parts.map((part, index) => {
     const key = keyPrefix + "-" + index;
     const markdownImage = part.match(/^!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)$/);
     if (markdownImage) return <a key={key} className="message-image-card" href={markdownImage[2]} target="_blank" rel="noreferrer"><img src={markdownImage[2]} alt={markdownImage[1] || "AURORA visual reference"} loading="lazy" referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.style.display = "none"; event.currentTarget.nextElementSibling?.classList.add("image-fallback"); }}/><span>{markdownImage[1] || "Open visual reference"} <ArrowUpRight size={13}/></span></a>;
     const markdownLink = part.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/);
-    if (markdownLink) return <a key={key} className="message-inline-link" href={markdownLink[2]} target="_blank" rel="noreferrer">{renderInlineText(markdownLink[1], key + "-label")}</a>;
+    if (markdownLink) {
+      let citationHost = "";
+      try { citationHost = new URL(markdownLink[2]).hostname.replace(/^www\./i, ""); } catch {}
+      const favicon = citationHost ? "https://www.google.com/s2/favicons?domain=" + encodeURIComponent(citationHost) + "&sz=32" : "";
+      return <a key={key} className="message-citation-pill" href={markdownLink[2]} target="_blank" rel="noopener noreferrer" title={markdownLink[2]}>
+        {favicon && <img src={favicon} alt="" loading="lazy" referrerPolicy="no-referrer" onError={event => { event.currentTarget.style.visibility = "hidden"; }}/>}
+        <span className="message-citation-domain">{citationHost || "Source"}</span>
+        <span className="message-citation-title">{markdownLink[1]}</span>
+      </a>;
+    }
+    const rawUrl = part.match(/^(https?:\/\/[^\s<>()]+)$/);
+    if (rawUrl) {
+      let host = "";
+      try { host = new URL(rawUrl[1]).hostname.replace(/^www\./i, ""); } catch {}
+      const favicon = host ? "https://www.google.com/s2/favicons?domain=" + encodeURIComponent(host) + "&sz=32" : "";
+      return <a key={key} className="message-citation-pill" href={rawUrl[1]} target="_blank" rel="noopener noreferrer" title={rawUrl[1]}>
+        {favicon && <img src={favicon} alt="" loading="lazy" referrerPolicy="no-referrer" onError={event => { event.currentTarget.style.visibility = "hidden"; }}/>}
+        <span className="message-citation-domain">{host || "Source"}</span><span className="message-citation-title">Open source</span>
+      </a>;
+    }
     if (part.startsWith("**") && part.endsWith("**")) return <strong key={key}>{part.slice(2, -2)}</strong>;
     if (part.startsWith("\x60") && part.endsWith("\x60")) return <code key={key}>{part.slice(1, -1)}</code>;
     if (part.startsWith("*") && part.endsWith("*")) return <em key={key}>{part.slice(1, -1)}</em>;
@@ -199,7 +218,7 @@ function FormattedMessage({ content, onChoice }) {
     const raw = codeLines.join("\n");
     const structured = findStructuredBlock(raw.trim());
     if (structured) blocks.push(<StructuredVisual data={structured} key={"visual-" + blocks.length} />);
-    else blocks.push(<pre className="message-code-block" key={"code-" + blocks.length}><code>{raw}</code></pre>);
+    else blocks.push(<div className="message-code-shell" key={"code-" + blocks.length}><div className="message-code-toolbar"><span>CODE</span><button type="button" onClick={() => { try { void navigator.clipboard?.writeText(raw); } catch {} }}><Copy size={12}/> Copy</button></div><pre className="message-code-block"><code>{raw}</code></pre></div>);
     codeLines = [];
   };
   const flushTable = () => {
@@ -254,7 +273,39 @@ function FormattedMessage({ content, onChoice }) {
   });
   if (inCode) flushCode();
   flushList(); flushTasks(); flushTable();
-  return <div className={"message-rich-content output-layout-" + outputPlan.layout} data-output-kind={outputPlan.kind} data-output-density={outputPlan.density}>{blocks}{choices.length > 0 && <div className="message-choice-group" aria-label="Suggested replies">{choices.map((choice, index) => <button type="button" className="message-choice" key={choice + index} onClick={() => onChoice(choice)}>{choice}<span>â†—</span></button>)}</div>}</div>;
+  // Images and fenced code examples are content, not citations. Exclude them
+  // before collecting links so the Sources drawer only lists actual references.
+  const sourceText = String(content || "")
+    .replace(/!\[[^\]]*\]\(https?:\/\/[^)\s]+\)/g, "")
+    .replace(/```[\s\S]*?```/g, "");
+  const markdownSources = [...sourceText.matchAll(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g)].map(match => ({ title: match[1], url: match[2] }));
+  const rawSources = [...sourceText.matchAll(/https?:\/\/[^\s<>()]+/g)].map(match => ({ title: "Open source", url: match[0].replace(/[.,;!?]+$/, "") }));
+  const sourceRecords = [...markdownSources, ...rawSources]
+    .filter((item, index, all) => all.findIndex(other => other.url === item.url) === index)
+    .slice(0, 8);
+  const sourceGroups = sourceRecords.reduce((groups, item) => {
+    try {
+      const host = new URL(item.url).hostname.replace(/^www\./i, "");
+      const current = groups.find(group => group.host === host);
+      if (current) current.count += 1;
+      else groups.push({ host, count: 1 });
+    } catch {}
+    return groups;
+  }, []);
+  return <div className={"message-rich-content output-layout-" + outputPlan.layout} data-output-kind={outputPlan.kind} data-output-density={outputPlan.density}>
+    {blocks}
+    {sourceRecords.length > 0 && <details className="message-sources">
+      <summary><span className="message-sources-label">Sources</span><span className="message-sources-count">{sourceRecords.length}</span><span className="message-sources-hosts">{sourceGroups.slice(0, 3).map(group => group.host + (group.count > 1 ? " +" + (group.count - 1) : "")).join(" · ")}</span></summary>
+      <div className="message-source-preview-list">{sourceRecords.map((source, index) => {
+        let host = "Source";
+        try { host = new URL(source.url).hostname.replace(/^www\./i, ""); } catch {}
+        return <a key={source.url + index} href={source.url} target="_blank" rel="noopener noreferrer" className="message-source-preview">
+          <span className="message-source-preview-title">{source.title}</span><span className="message-source-preview-domain">{host} <ArrowUpRight size={12}/></span>
+        </a>;
+      })}</div>
+    </details>}
+    {choices.length > 0 && <div className="message-choice-group" aria-label="Suggested replies">{choices.map((choice, index) => <button type="button" className="message-choice" key={choice + index} onClick={() => onChoice(choice)}>{choice}<span>â†—</span></button>)}</div>}
+  </div>;
 }
 function AuroraStreamingFormattedMessage({ content, onChoice, onComplete }) {
   const [visibleLength, setVisibleLength] = useState(0);
@@ -579,12 +630,40 @@ function BottomNav({ active, onNavigate }) {
   );
 }
 
-function AuroraChatExperience({ messages, draft, setDraft, onDraftChange, onSend, busy, notice, onNewChat, renderMessage, composerRef, onAttach, onVoice, listening, onStop, workflow, onNavigate, onSpeak, onStopSpeech, soundOn, speaking, onToggleSound }) {
+function AuroraChatExperience({ messages, draft, setDraft, onDraftChange, onSend, busy, notice, onNewChat, renderMessage, composerRef, onAttach, onVoice, listening, onStop, workflow, onNavigate, onSpeak, onStopSpeech, soundOn, speaking, onToggleSound, onRegenerate }) {
   const [showHistory, setShowHistory] = useState(false);
   const [showCapabilities, setShowCapabilities] = useState(false);
   const [query, setQuery] = useState("");
+  const [feedback, setFeedback] = useState({});
+  const [copiedMessageId, setCopiedMessageId] = useState("");
+  const [showJumpToBottom, setShowJumpToBottom] = useState(false);
   const scrollRef = useRef(null);
-  useEffect(() => { if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight; }, [messages, busy]);
+  const nearBottomRef = useRef(true);
+  useEffect(() => {
+    if (scrollRef.current && nearBottomRef.current) scrollRef.current.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+  }, [messages, busy]);
+  const handleThreadScroll = () => {
+    const element = scrollRef.current;
+    if (!element) return;
+    const distance = element.scrollHeight - element.scrollTop - element.clientHeight;
+    nearBottomRef.current = distance < 120;
+    setShowJumpToBottom(distance >= 120);
+  };
+  const jumpToBottom = () => {
+    const element = scrollRef.current;
+    if (!element) return;
+    nearBottomRef.current = true;
+    element.scrollTo({ top: element.scrollHeight, behavior: "smooth" });
+    setShowJumpToBottom(false);
+  };
+  const copyAnswer = async (message) => {
+    try {
+      await navigator.clipboard.writeText(String(message.content || ""));
+      setCopiedMessageId(String(message.id || messages.indexOf(message)));
+    } catch {
+      setCopiedMessageId("");
+    }
+  };
   const recent = messages.filter(item => item.role === "user").map((item,index)=>({id:item.id||index,text:item.content||"Conversation"})).slice(-12).reverse();
   const submit = event => { event.preventDefault(); if (draft.trim() && !busy) onSend(); };
   return <section className="aurora-chat-page" aria-label="AURORA chat">
@@ -602,7 +681,7 @@ function AuroraChatExperience({ messages, draft, setDraft, onDraftChange, onSend
       {recent.filter(item=>item.text.toLowerCase().includes(query.toLowerCase())).map(item=><button type="button" key={item.id} onClick={()=>setShowHistory(false)}>{item.text.slice(0,90)}</button>)}
       {!recent.length && <p>Your recent conversations will appear here.</p>}
     </aside>}
-    <div className={"aurora-chat-thread"+(messages.length?" has-messages":"")} ref={scrollRef}>
+    <div className={"aurora-chat-thread"+(messages.length?" has-messages":"")} ref={scrollRef} onScroll={handleThreadScroll}>
       {!messages.length ? <div className="aurora-chat-welcome">
         <div className="aurora-chat-welcome-mark"><Sparkles size={25}/></div>
         <h1>What can I help with?</h1>
@@ -612,12 +691,20 @@ function AuroraChatExperience({ messages, draft, setDraft, onDraftChange, onSend
         </div>
       </div> : <div className="aurora-chat-messages">
         {messages.map((message,index)=><article className={"aurora-chat-message "+(message.role==="user"?"is-user":"is-assistant")} key={message.id||index}>
-          {message.role==="user" ? <div className="aurora-chat-user-bubble">{message.content}</div> : <div className="aurora-chat-answer"><div className="aurora-chat-answer-label"><span><Sparkles size={14}/></span><strong>AURORA</strong><button type="button" className="aurora-chat-read-aloud" onClick={()=>speaking ? onStopSpeech?.() : onSpeak?.(String(message.content||""))} aria-label={speaking ? "Stop voice reply" : "Read this answer aloud"} title={speaking ? "Stop voice reply" : "Read aloud"}>{speaking ? <Square size={12}/> : <Volume2 size={14}/>}<small>{speaking ? "Stop" : "Read aloud"}</small></button></div>{renderMessage(message)}</div>}
+          {message.role==="user" ? <div className="aurora-chat-user-bubble">{message.content}</div> : <div className="aurora-chat-answer"><div className="aurora-chat-answer-label"><span><Sparkles size={14}/></span><strong>AURORA</strong><button type="button" className="aurora-chat-read-aloud" onClick={()=>speaking ? onStopSpeech?.() : onSpeak?.(String(message.content||""))} aria-label={speaking ? "Stop voice reply" : "Read this answer aloud"} title={speaking ? "Stop voice reply" : "Read aloud"}>{speaking ? <Square size={12}/> : <Volume2 size={14}/>}<small>{speaking ? "Stop" : "Read aloud"}</small></button></div>{renderMessage(message)}
+            <div className="aurora-chat-message-actions" aria-label="Message actions">
+              <button type="button" onClick={() => copyAnswer(message)} title="Copy answer" aria-label="Copy answer"><Copy size={14}/><span>{copiedMessageId === String(message.id || index) ? "Copied" : "Copy"}</span></button>
+              <button type="button" onClick={() => onRegenerate?.(message)} disabled={busy} title="Regenerate answer" aria-label="Regenerate answer"><RotateCcw size={14}/><span>Regenerate</span></button>
+              <button type="button" className={feedback[message.id || index] === "up" ? "is-selected" : ""} onClick={() => setFeedback(current => ({ ...current, [message.id || index]: current[message.id || index] === "up" ? "" : "up" }))} aria-label="Good answer" aria-pressed={feedback[message.id || index] === "up"}><ThumbsUp size={14}/></button>
+              <button type="button" className={feedback[message.id || index] === "down" ? "is-selected" : ""} onClick={() => setFeedback(current => ({ ...current, [message.id || index]: current[message.id || index] === "down" ? "" : "down" }))} aria-label="Bad answer" aria-pressed={feedback[message.id || index] === "down"}><ThumbsDown size={14}/></button>
+            </div>
+          </div>}
         </article>)}
         {busy && <div className="aurora-chat-thinking"><span/><span/><span/> <small>AURORA is working</small></div>}
       </div>}
     </div>
     {notice && <div className="aurora-chat-notice" role="status">{notice}</div>}
+    {showJumpToBottom && <button type="button" className="aurora-chat-jump-bottom" onClick={jumpToBottom}><ArrowDown size={15}/> Jump to latest</button>}
     <div className="aurora-chat-composer-dock">
       {workflow?.status==="working" && <div className="aurora-chat-workline"><span className="aurora-chat-workdot"/> Working through your request</div>}
       {showCapabilities && <ChatboxPluginDrawer variant="drawer" onClose={() => setShowCapabilities(false)} onUse={value => { setDraft(value); setShowCapabilities(false); requestAnimationFrame(() => composerRef?.current?.focus()); }} onNavigate={() => { setShowCapabilities(false); onNavigate?.("agents"); }} />}
@@ -2778,6 +2865,7 @@ export default function App() {
                 busy={busy}
                 notice={notice}
                 onNewChat={() => { if (busy) return; setMessages([]); setDraft(""); setNotice(""); }}
+                onRegenerate={message => { const index = messages.indexOf(message); const previousUserIndex = messages.slice(0, index).map((item, i) => ({ item, i })).reverse().find(entry => entry.item.role === "user")?.i; if (previousUserIndex == null) return; const prompt = messages[previousUserIndex].content; setMessages(current => current.slice(0, previousUserIndex)); sendMessageRef.current?.(prompt); }}
                 renderMessage={message => <>{message.streaming ? <AuroraStreamingFormattedMessage content={String(message.content||"")} onChoice={choice=>sendMessage(choice)} onComplete={()=>setMessages(current=>current.map(item=>item.id===message.id?{...item,streaming:false}:item))}/> : <FormattedMessage content={String(message.content||"")} onChoice={choice=>sendMessage(choice)}/>}{message.artifact && <div className="aurora-chat-artifact-note">Project preview is available in the workspace.</div>}</>}
                 composerRef={chatComposerRef}
                 onAttach={() => setAttachmentOpen(true)}

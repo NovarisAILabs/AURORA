@@ -307,6 +307,17 @@ const WILDLIFE_TERMS = new Set([
   "birds", "animal", "animals", "wildlife", "fish", "snake", "snakes", "insect",
   "insects", "mammal", "mammals"
 ]);
+const BIOLOGY_TERMS = new Set([
+  "amoeba", "amoebae", "proteus", "microorganism", "microorganisms", "protozoa", "protozoan",
+  "microscopy", "microscope", "microscopic", "pseudopod", "pseudopodia", "cytoplasm",
+  "vacuole", "nucleus", "unicellular", "single-celled", "cell", "cells", "organism",
+  "organisms", "bacteria", "bacterium", "paramecium", "euglena", "protist", "protists",
+  "biology", "biological", "microbe", "microbes", "flagellum", "flagella"
+]);
+const BIOLOGY_EXCLUSIONS = new Set([
+  "music", "store", "stores", "shop", "record", "records", "facade", "people", "car",
+  "concert", "album", "vinyl", "retail", "shopping"
+]);
 const AFRICA_TERMS = new Set([
   "africa", "african", "nigeria", "ghana", "togo", "kenya", "senegal", "mali",
   "ethiopia", "morocco", "egypt", "algeria", "tunisia", "niger", "chad",
@@ -323,6 +334,17 @@ function relevanceScore(item: any, tokens: string[]): number {
     .map((value: unknown) => String(value || "").toLowerCase())
     .join(" ").normalize("NFKD").replace(/[^a-z0-9\s-]/g, " ");
   const words = new Set(haystack.split(/\s+/).filter(Boolean));
+  const biologyIntent = tokens.some(token => BIOLOGY_TERMS.has(token));
+  if (biologyIntent) {
+    const hasBiologyContext = [...BIOLOGY_TERMS].some(term => words.has(term));
+    const hasOffTopicContext = [...BIOLOGY_EXCLUSIONS].some(term => words.has(term));
+    // "Amoeba" is also a music-store name. Reject commercial results unless
+    // they independently contain clear biological/scientific context.
+    if (hasOffTopicContext && ![...BIOLOGY_TERMS].some(term => term !== "amoeba" && words.has(term))) return 0;
+    if (!hasBiologyContext) return 0;
+    const matched = tokens.filter(token => words.has(token) || haystack.includes(token)).length;
+    return Math.max(0.72, matched / tokens.length);
+  }
   const architectureIntent = tokens.some(token => token === "architecture" || token === "architectural");
   if (architectureIntent) {
     if ([...WILDLIFE_TERMS].some(term => words.has(term))) return 0;
@@ -339,6 +361,16 @@ function relevanceScore(item: any, tokens: string[]): number {
 function expandedQueries(query: string): string[] {
   const normalized = query.trim().replace(/\s+/g, " ");
   const tokens = searchTokens(normalized);
+  const isBiology = tokens.some(token => BIOLOGY_TERMS.has(token));
+  if (isBiology) {
+    const variants = [
+      normalized,
+      normalized + " microorganism",
+      normalized + " microscopy",
+      normalized + " scientific illustration"
+    ];
+    return [...new Set(variants)].filter(value => value.length >= 2);
+  }
   const isArchitecture = tokens.some(token => token === "architecture" || token === "architectural");
   if (isArchitecture) {
     const region = tokens.filter(token => AFRICA_TERMS.has(token)).join(" ");
@@ -373,7 +405,7 @@ function providerStatus(env: MediaSearchEnv) {
   };
 }
 
-type MediaIntent = "architecture" | "nature" | "space" | "historical" | "video" | "general";
+type MediaIntent = "biology" | "architecture" | "nature" | "space" | "historical" | "video" | "general";
 
 function classifyMediaIntents(query: string, type: string): MediaIntent[] {
   if (type === "video") return ["video"];
@@ -381,6 +413,7 @@ function classifyMediaIntents(query: string, type: string): MediaIntent[] {
   const intents: MediaIntent[] = [];
   const has = (...terms: string[]) => terms.some(term => tokens.has(term));
 
+  if (has(...BIOLOGY_TERMS)) intents.push("biology");
   if (has("architecture", "architectural", "building", "buildings", "mosque", "palace", "house", "heritage")) intents.push("architecture");
   if (has("space", "nasa", "planet", "planets", "galaxy", "galaxies", "nebula", "astronomy", "moon", "mars", "earth", "satellite")) intents.push("space");
   if (has("historic", "historical", "archive", "archives", "vintage", "documentary", "manuscript", "newspaper", "old", "history")) intents.push("historical");
@@ -392,6 +425,7 @@ function classifyMediaIntents(query: string, type: string): MediaIntent[] {
 
 function providerPlan(intents: MediaIntent[]): { primary: string[]; fallback: string[]; target: number } {
   const plans: Record<MediaIntent, { primary: string[]; fallback: string[]; target: number }> = {
+    biology: { primary: ["wikimediaCommons", "openverse"], fallback: ["libraryOfCongress", "internetArchive", "brave"], target: 6 },
     architecture: { primary: ["wikimediaCommons", "openverse", "unsplash"], fallback: ["libraryOfCongress", "pexels", "internetArchive", "brave"], target: 7 },
     nature: { primary: ["unsplash", "pexels", "openverse"], fallback: ["wikimediaCommons", "nasa", "internetArchive", "brave"], target: 8 },
     space: { primary: ["nasa", "wikimediaCommons", "openverse"], fallback: ["unsplash", "libraryOfCongress", "internetArchive", "brave"], target: 7 },
@@ -431,7 +465,8 @@ function providerJobRegistry(query: string, type: string, env: MediaSearchEnv): 
 
 function rankMediaResults(results: any[], query: string): any[] {
   const tokens = searchTokens(query);
-  const threshold = tokens.some(token => token === "architecture" || token === "architectural") ? 0.7 : (tokens.length > 1 ? 0.5 : 1);
+  const biologyIntent = tokens.some(token => BIOLOGY_TERMS.has(token));
+  const threshold = biologyIntent ? 0.65 : tokens.some(token => token === "architecture" || token === "architectural") ? 0.7 : (tokens.length > 1 ? 0.5 : 1);
   const seen = new Set<string>();
   return results
     .map((item: any) => ({ ...item, relevanceScore: relevanceScore(item, tokens) }))
