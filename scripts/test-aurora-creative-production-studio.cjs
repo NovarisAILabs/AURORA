@@ -1,0 +1,29 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+
+const worker = fs.readFileSync("cloudflare/aurora-api/src/index.ts", "utf8");
+const studio = fs.readFileSync("src/components/CreativeProductionStudio.jsx", "utf8");
+const workspace = fs.readFileSync("src/components/CreativeLearningWorkspace.jsx", "utf8");
+
+assert.match(worker, /\/api\/creative-capabilities/);
+assert.match(worker, /credentialValuesExposed: false/);
+assert.match(worker, /accountServiceReady: authReady/);
+assert.match(worker, /imageReady = authReady && Boolean\(env\.GEMINI_API_KEY\)/);
+assert.match(worker, /voiceReady = authReady && voiceKeyReady && voiceIdReady/);
+assert.match(worker, /status: "adapter-pending"/);
+assert.match(worker, /status: imageReady \? "configured" : "credentials-needed"/);
+
+for (const token of [
+  "AI image creator", "/api/media-generate", "Generate image", "Download image",
+  "Text-to-speech voiceover", "/api/voice", "Generate voiceover", "audio/mpeg",
+  "Video production planner", "Music composition planner", "Storyboard",
+  "Save production brief to project", "Provider status", "adapter-pending"
+]) assert.ok(studio.includes(token), "Creative Production Studio contract missing: " + token);
+
+assert.ok(workspace.includes("CreativeProductionStudio"));
+assert.ok(workspace.includes('tab==="studio"'));
+assert.ok(workspace.includes("saveCreativeDraft"));
+assert.ok(!studio.includes("GEMINI_API_KEY"));
+assert.ok(!studio.includes("ELEVENLABS_API_KEY"));
+assert.ok(!studio.includes("RUNWAY_API_KEY"));
+console.log("AURORA Creative Production Studio contracts passed.");
