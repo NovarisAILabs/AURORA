@@ -10,7 +10,7 @@ type MediaKind = "image" | "video";
 type ProviderJob = { id: string; run: () => Promise<any[]> };
 
 const clean = (value: unknown, max = 180): string =>
-  String(value || "").replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim().slice(0, max);
+  String(value || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 
 function safeHttpsUrl(value: unknown): string {
   try {
@@ -22,7 +22,7 @@ function safeHttpsUrl(value: unknown): string {
 function corsHeaders(request: Request, env: MediaSearchEnv): Headers {
   const origin = request.headers.get("Origin") || "";
   const configured = (env.AURORA_ALLOWED_ORIGIN || "").split(",")
-    .map((value: string) => value.trim().replace(/\\/+$/, "")).filter(Boolean);
+    .map((value: string) => value.trim().replace(/\/+$/, "")).filter(Boolean);
   const allowed = new Set([
     new URL(request.url).origin, "https://localhost", "http://localhost",
     "capacitor://localhost", "ionic://localhost", "https://aurora-ten-gold.vercel.app", ...configured
@@ -31,7 +31,7 @@ function corsHeaders(request: Request, env: MediaSearchEnv): Headers {
   try {
     const parsed = new URL(origin);
     preview = parsed.protocol === "https:" &&
-      /^aurora-[a-z0-9-]+-smart-bm\\.vercel\\.app$/i.test(parsed.hostname);
+      /^aurora-[a-z0-9-]+-smart-bm\.vercel\.app$/i.test(parsed.hostname);
   } catch {}
   const headers = new Headers({
     "Vary": "Origin", "Cache-Control": "no-store",
@@ -85,7 +85,7 @@ async function commonsSearch(query: string, type: string): Promise<any[]> {
   return Object.values(data?.query?.pages || {}).map((page: any) => {
     const info = page.imageinfo?.[0] || {};
     const mime = String(info.mime || "").toLowerCase();
-    if (!/^(image|video)\\//.test(mime) ||
+    if (!/^(image|video)\//.test(mime) ||
         (type === "video" && !mime.startsWith("video/")) ||
         (type === "image" && !mime.startsWith("image/"))) return null;
     const downloadUrl = safeHttpsUrl(info.url);
@@ -208,7 +208,7 @@ async function archiveVideoSearch(query: string): Promise<any[]> {
       if (!metadataResponse.ok) return null;
       const metadata: any = await metadataResponse.json();
       const files = Array.isArray(metadata.files) ? metadata.files : [];
-      const file = files.find((entry: any) => /\\.(mp4|webm|mov)$/i.test(String(entry.name || "")) &&
+      const file = files.find((entry: any) => /\.(mp4|webm|mov)$/i.test(String(entry.name || "")) &&
         !String(entry.source || "").includes("derivative"));
       if (!file || typeof file.name !== "string" || file.name.length > 500 ||
           file.name.startsWith("/") || file.name.split("/").some((part: string) => part === "." || part === "..")) return null;
@@ -217,7 +217,7 @@ async function archiveVideoSearch(query: string): Promise<any[]> {
       if (!downloadUrl) return null;
       return {
         id: "archive:" + id, title: clean(doc.title) || id, kind: "video",
-        mimeType: /\\.webm$/i.test(file.name) ? "video/webm" : "video/mp4",
+        mimeType: /\.webm$/i.test(file.name) ? "video/webm" : "video/mp4",
         previewUrl: "https://archive.org/services/img/" + encodeURIComponent(id), downloadUrl,
         pageUrl: "https://archive.org/details/" + encodeURIComponent(id),
         provider: "Internet Archive",
