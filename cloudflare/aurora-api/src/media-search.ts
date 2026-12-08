@@ -102,6 +102,7 @@ async function commonsSearch(query: string, type: string): Promise<any[]> {
       license: metadataText(meta.LicenseShortName) || "Check source licence",
       licenseUrl: safeHttpsUrl(meta.LicenseUrl?.value || ""),
       attribution: metadataText(meta.Artist) || "See original file page",
+      description: metadataText(meta.ImageDescription) || metadataText(meta.ObjectName),
       downloadable: true
     };
   }).filter(Boolean);
@@ -286,6 +287,82 @@ async function unsplashImageSearch(query: string, env: MediaSearchEnv): Promise<
   )).filter(Boolean);
 }
 
+function searchTokens(query: string): string[] {
+  const stop = new Set(["the", "a", "an", "and", "or", "of", "in", "on", "for", "with", "to"]);
+  return query.toLowerCase().normalize("NFKD").replace(/[^a-z0-9\\s-]/g, " ")
+    .split(/\\s+/).filter(token => token.length > 2 && !stop.has(token));
+}
+
+const ARCHITECTURE_TERMS = new Set([
+  "architecture", "architectural", "building", "buildings", "structure", "structures",
+  "house", "houses", "mosque", "palace", "chapel", "settlement", "village", "hut",
+  "compound", "monument", "heritage", "vernacular", "tower", "fort", "temple",
+  "cathedral", "street", "waterfront", "gallery", "ruins", "pyramid", "castle",
+  "urban", "historic", "traditional", "adobe", "mudbrick", "ksar", "medina",
+  "koutammakou", "lamu"
+]);
+const WILDLIFE_TERMS = new Set([
+  "penguin", "penguins", "elephant", "elephants", "leopard", "leopards", "buffalo",
+  "spoonbill", "toad", "toads", "turtle", "turtles", "daisy", "daisies", "bird",
+  "birds", "animal", "animals", "wildlife", "fish", "snake", "snakes", "insect",
+  "insects", "mammal", "mammals"
+]);
+const AFRICA_TERMS = new Set([
+  "africa", "african", "nigeria", "ghana", "togo", "kenya", "senegal", "mali",
+  "ethiopia", "morocco", "egypt", "algeria", "tunisia", "niger", "chad",
+  "cameroon", "congo", "uganda", "tanzania", "zambia", "zimbabwe", "botswana",
+  "namibia", "angola", "mozambique", "rwanda", "burundi", "gambia", "guinea",
+  "sierra", "liberia", "ivory", "coast", "benin", "burkina", "mauritania",
+  "sudan", "somalia", "eritrea", "djibouti", "malawi", "lesotho", "eswatini",
+  "cape", "verde", "madagascar", "south", "african"
+]);
+
+function relevanceScore(item: any, tokens: string[]): number {
+  if (!tokens.length) return 1;
+  const haystack = [item.title, item.description, item.attribution]
+    .map((value: unknown) => String(value || "").toLowerCase())
+    .join(" ").normalize("NFKD").replace(/[^a-z0-9\\s-]/g, " ");
+  const words = new Set(haystack.split(/\\s+/).filter(Boolean));
+  const architectureIntent = tokens.some(token => token === "architecture" || token === "architectural");
+  if (architectureIntent) {
+    if ([...WILDLIFE_TERMS].some(term => words.has(term))) return 0;
+    const builtEnvironmentMatch = [...ARCHITECTURE_TERMS].some(term => words.has(term));
+    if (!builtEnvironmentMatch) return 0;
+    const geographyIntent = tokens.some(token => AFRICA_TERMS.has(token));
+    const geographyMatch = [...AFRICA_TERMS].some(term => words.has(term));
+    return geographyIntent && geographyMatch ? 1 : geographyIntent ? 0.72 : 0.9;
+  }
+  const matched = tokens.filter(token => words.has(token) || haystack.includes(token)).length;
+  return matched / tokens.length;
+}
+
+function expandedQueries(query: string): string[] {
+  const normalized = query.trim().replace(/\\s+/g, " ");
+  const tokens = searchTokens(normalized);
+  const isArchitecture = tokens.some(token => token === "architecture" || token === "architectural");
+  if (isArchitecture) {
+    const region = tokens.filter(token => AFRICA_TERMS.has(token)).join(" ");
+    const variants = [
+      normalized,
+      [region, "buildings"].filter(Boolean).join(" "),
+      [region, "traditional architecture"].filter(Boolean).join(" ")
+    ];
+    return [...new Set(variants)].filter(value => value.length >= 2);
+  }
+  return [normalized];
+}
+
+async function searchProviderVariants(query: string, search: (term: string) => Promise<any[]>): Promise<any[]> {
+  const variants = expandedQueries(query);
+  const settled = await Promise.allSettled(variants.map(term => search(term)));
+  const results = settled.flatMap(result => result.status === "fulfilled" ? result.value : []);
+  if (!results.length) {
+    const failure = settled.find(result => result.status === "rejected") as PromiseRejectedResult | undefined;
+    if (failure) throw failure.reason;
+  }
+  return results;
+}
+
 function providerStatus(env: MediaSearchEnv) {
   return {
     openverse: true, nasa: true, libraryOfCongress: true,
@@ -316,17 +393,17 @@ export async function handleMediaSearch(request: Request, env: MediaSearchEnv): 
   if (query.length < 2) return json({ error: "Describe the image or video you need." }, headers, 400);
 
   const jobs: ProviderJob[] = type === "video" ? [
-    { id: "wikimediaCommons", run: () => commonsSearch(query, type) },
-    { id: "internetArchive", run: () => archiveVideoSearch(query) }
+    { id: "wikimediaCommons", run: () => searchProviderVariants(query, term => commonsSearch(term, type)) },
+    { id: "internetArchive", run: () => searchProviderVariants(query, archiveVideoSearch) }
   ] : [
-    { id: "wikimediaCommons", run: () => commonsSearch(query, "image") },
-    { id: "openverse", run: () => openverseImageSearch(query) },
-    { id: "nasa", run: () => nasaImageSearch(query) },
-    { id: "libraryOfCongress", run: () => libraryOfCongressImageSearch(query) },
-    { id: "internetArchive", run: () => archiveImageSearch(query) },
-    { id: "brave", run: () => braveImageSearch(query, env) },
-    { id: "pexels", run: () => pexelsImageSearch(query, env) },
-    { id: "unsplash", run: () => unsplashImageSearch(query, env) }
+    { id: "wikimediaCommons", run: () => searchProviderVariants(query, term => commonsSearch(term, "image")) },
+    { id: "openverse", run: () => searchProviderVariants(query, openverseImageSearch) },
+    { id: "nasa", run: () => searchProviderVariants(query, nasaImageSearch) },
+    { id: "libraryOfCongress", run: () => searchProviderVariants(query, libraryOfCongressImageSearch) },
+    { id: "internetArchive", run: () => searchProviderVariants(query, archiveImageSearch) },
+    { id: "brave", run: () => searchProviderVariants(query, term => braveImageSearch(term, env)) },
+    { id: "pexels", run: () => searchProviderVariants(query, term => pexelsImageSearch(term, env)) },
+    { id: "unsplash", run: () => searchProviderVariants(query, term => unsplashImageSearch(term, env)) }
   ];
   if (type === "all") jobs.push({ id: "internetArchiveVideos", run: () => archiveVideoSearch(query) });
 
@@ -334,18 +411,29 @@ export async function handleMediaSearch(request: Request, env: MediaSearchEnv): 
   const results = settled.flatMap(result => result.status === "fulfilled" ? result.value : []);
   const failedProviders = settled.flatMap((result, index) =>
     result.status === "rejected" ? [jobs[index].id] : []);
+  const providerErrors = settled.flatMap((result, index) => {
+    if (result.status !== "rejected") return [];
+    const reason: any = result.reason;
+    return [{ provider: jobs[index].id,
+      error: clean(reason?.message || reason || "Provider request failed", 240) }];
+  });
+  const tokens = searchTokens(query);
   const seen = new Set<string>();
-  const unique = results.filter((item: any) => {
-    const key = item.downloadUrl || item.pageUrl || item.id;
-    if (!key || seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  }).slice(0, 30);
+  const unique = results
+    .map((item: any) => ({ ...item, relevanceScore: relevanceScore(item, tokens) }))
+    .filter((item: any) => item.relevanceScore >= (tokens.some(token => token === "architecture" || token === "architectural") ? 0.7 : (tokens.length > 1 ? 0.5 : 1)))
+    .sort((a: any, b: any) => b.relevanceScore - a.relevanceScore)
+    .filter((item: any) => {
+      const key = item.downloadUrl || item.pageUrl || item.id;
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }).slice(0, 30);
 
   return json({
-    query, type, strategy: "free-first",
+    query, type, searchQueries: expandedQueries(query), strategy: "free-first",
     source: [...new Set(unique.map((item: any) => item.provider))],
-    providers: providerStatus(env), failedProviders, results: unique,
+    providers: providerStatus(env), failedProviders, providerErrors, results: unique,
     rightsNotice: "Check each item's licence, attribution and usage terms before reusing or publishing it. AURORA does not bypass restrictions."
   }, headers);
 }
