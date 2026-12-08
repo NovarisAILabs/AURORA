@@ -373,6 +373,62 @@ function providerStatus(env: MediaSearchEnv) {
   };
 }
 
+type MediaIntent = "architecture" | "nature" | "space" | "historical" | "video" | "general";
+
+function classifyMediaIntent(query: string, type: string): MediaIntent {
+  if (type === "video") return "video";
+  const tokens = new Set(searchTokens(query));
+  if ([...tokens].some(token => ["architecture", "architectural", "building", "buildings", "mosque", "palace", "house", "heritage"].includes(token))) return "architecture";
+  if ([...tokens].some(token => ["space", "nasa", "planet", "planets", "galaxy", "galaxies", "nebula", "astronomy", "moon", "mars", "earth", "satellite"].includes(token))) return "space";
+  if ([...tokens].some(token => ["historic", "historical", "archive", "archives", "vintage", "documentary", "manuscript", "newspaper", "old", "history"].includes(token))) return "historical";
+  if ([...tokens].some(token => ["animal", "animals", "wildlife", "nature", "bird", "birds", "elephant", "leopard", "forest", "ocean", "flower", "flowers", "plant", "plants"].includes(token))) return "nature";
+  return "general";
+}
+
+function providerPlan(intent: MediaIntent): { primary: string[]; fallback: string[]; target: number } {
+  const plans: Record<MediaIntent, { primary: string[]; fallback: string[]; target: number }> = {
+    architecture: { primary: ["wikimediaCommons", "openverse", "unsplash"], fallback: ["libraryOfCongress", "pexels", "internetArchive", "brave"], target: 7 },
+    nature: { primary: ["unsplash", "pexels", "openverse"], fallback: ["wikimediaCommons", "nasa", "internetArchive", "brave"], target: 8 },
+    space: { primary: ["nasa", "wikimediaCommons", "openverse"], fallback: ["unsplash", "libraryOfCongress", "internetArchive", "brave"], target: 7 },
+    historical: { primary: ["libraryOfCongress", "wikimediaCommons", "internetArchive"], fallback: ["openverse", "unsplash", "brave", "pexels"], target: 7 },
+    video: { primary: ["wikimediaCommons", "internetArchiveVideos"], fallback: [], target: 4 },
+    general: { primary: ["unsplash", "pexels", "openverse", "wikimediaCommons"], fallback: ["libraryOfCongress", "internetArchive", "brave"], target: 8 }
+  };
+  return plans[intent];
+}
+
+function providerJobRegistry(query: string, type: string, env: MediaSearchEnv): ProviderJob[] {
+  const jobs: ProviderJob[] = [
+    { id: "wikimediaCommons", run: () => searchProviderVariants(query, term => commonsSearch(term, type === "video" ? "video" : "image")) },
+    { id: "openverse", run: () => searchProviderVariants(query, openverseImageSearch) },
+    { id: "nasa", run: () => searchProviderVariants(query, nasaImageSearch) },
+    { id: "libraryOfCongress", run: () => searchProviderVariants(query, libraryOfCongressImageSearch) },
+    { id: "internetArchive", run: () => searchProviderVariants(query, archiveImageSearch) }
+  ];
+  if (env.BRAVE_SEARCH_API_KEY) jobs.push({ id: "brave", run: () => searchProviderVariants(query, term => braveImageSearch(term, env)) });
+  if (env.PEXELS_API_KEY) jobs.push({ id: "pexels", run: () => searchProviderVariants(query, term => pexelsImageSearch(term, env)) });
+  if (env.UNSPLASH_ACCESS_KEY) jobs.push({ id: "unsplash", run: () => searchProviderVariants(query, term => unsplashImageSearch(term, env)) });
+  if (type === "video" || type === "all") jobs.push({ id: "internetArchiveVideos", run: () => archiveVideoSearch(query) });
+  return jobs;
+}
+
+function rankMediaResults(results: any[], query: string): any[] {
+  const tokens = searchTokens(query);
+  const threshold = tokens.some(token => token === "architecture" || token === "architectural") ? 0.7 : (tokens.length > 1 ? 0.5 : 1);
+  const seen = new Set<string>();
+  return results
+    .map((item: any) => ({ ...item, relevanceScore: relevanceScore(item, tokens) }))
+    .filter((item: any) => item.relevanceScore >= threshold)
+    .sort((a: any, b: any) => b.relevanceScore - a.relevanceScore)
+    .filter((item: any) => {
+      const key = item.downloadUrl || item.pageUrl || item.id;
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+}
+
+
 export async function handleMediaSearch(request: Request, env: MediaSearchEnv): Promise<Response> {
   const headers = corsHeaders(request, env);
   const origin = request.headers.get("Origin") || "";
@@ -385,55 +441,56 @@ export async function handleMediaSearch(request: Request, env: MediaSearchEnv): 
   const url = new URL(request.url);
   if (url.searchParams.get("mode") === "providers") {
     return json({ providers: providerStatus(env), keyHandling: "server-side-only",
-      strategy: "free-first", fallback: "parallel-provider-aggregation" }, headers);
+      strategy: "free-first", fallback: "intent-routed-adaptive" }, headers);
   }
   const query = (url.searchParams.get("q") || "").trim().slice(0, 140);
   const requestedType = url.searchParams.get("type") || "all";
   const type = (["all", "image", "video"].includes(requestedType) ? requestedType : "all") as "all" | MediaKind;
   if (query.length < 2) return json({ error: "Describe the image or video you need." }, headers, 400);
 
-  const jobs: ProviderJob[] = type === "video" ? [
-    { id: "wikimediaCommons", run: () => searchProviderVariants(query, term => commonsSearch(term, type)) },
-    { id: "internetArchive", run: () => searchProviderVariants(query, archiveVideoSearch) }
-  ] : [
-    { id: "wikimediaCommons", run: () => searchProviderVariants(query, term => commonsSearch(term, "image")) },
-    { id: "openverse", run: () => searchProviderVariants(query, openverseImageSearch) },
-    { id: "nasa", run: () => searchProviderVariants(query, nasaImageSearch) },
-    { id: "libraryOfCongress", run: () => searchProviderVariants(query, libraryOfCongressImageSearch) },
-    { id: "internetArchive", run: () => searchProviderVariants(query, archiveImageSearch) },
-    { id: "brave", run: () => searchProviderVariants(query, term => braveImageSearch(term, env)) },
-    { id: "pexels", run: () => searchProviderVariants(query, term => pexelsImageSearch(term, env)) },
-    { id: "unsplash", run: () => searchProviderVariants(query, term => unsplashImageSearch(term, env)) }
-  ];
-  if (type === "all") jobs.push({ id: "internetArchiveVideos", run: () => archiveVideoSearch(query) });
+  const intent = classifyMediaIntent(query, type);
+  const plan = providerPlan(intent);
+  const registry = new Map(providerJobRegistry(query, type, env).map(job => [job.id, job]));
+  const selectedPrimary = plan.primary.filter(id => registry.has(id));
+  const selectedFallback = plan.fallback.filter(id => registry.has(id));
+  const attempted: string[] = [];
+  const providerErrors: Array<{ provider: string; error: string }> = [];
+  let results: any[] = [];
 
-  const settled = await Promise.allSettled(jobs.map(job => job.run()));
-  const results = settled.flatMap(result => result.status === "fulfilled" ? result.value : []);
-  const failedProviders = settled.flatMap((result, index) =>
-    result.status === "rejected" ? [jobs[index].id] : []);
-  const providerErrors = settled.flatMap((result, index) => {
-    if (result.status !== "rejected") return [];
-    const reason: any = result.reason;
-    return [{ provider: jobs[index].id,
-      error: clean(reason?.message || reason || "Provider request failed", 240) }];
-  });
-  const tokens = searchTokens(query);
-  const seen = new Set<string>();
-  const unique = results
-    .map((item: any) => ({ ...item, relevanceScore: relevanceScore(item, tokens) }))
-    .filter((item: any) => item.relevanceScore >= (tokens.some(token => token === "architecture" || token === "architectural") ? 0.7 : (tokens.length > 1 ? 0.5 : 1)))
-    .sort((a: any, b: any) => b.relevanceScore - a.relevanceScore)
-    .filter((item: any) => {
-      const key = item.downloadUrl || item.pageUrl || item.id;
-      if (!key || seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    }).slice(0, 30);
+  const runStage = async (ids: string[]) => {
+    const stageJobs = ids.map(id => registry.get(id)!).filter(Boolean);
+    attempted.push(...stageJobs.map(job => job.id));
+    const settled = await Promise.allSettled(stageJobs.map(job => job.run()));
+    settled.forEach((result, index) => {
+      if (result.status === "fulfilled") results.push(...result.value);
+      else {
+        const reason: any = result.reason;
+        providerErrors.push({
+          provider: stageJobs[index].id,
+          error: clean(reason?.message || reason || "Provider request failed", 240)
+        });
+      }
+    });
+  };
+
+  // Start with the providers best suited to the user's intent. Only fan out
+  // when the first pass does not produce enough distinct, relevant material.
+  await runStage(selectedPrimary);
+  let ranked = rankMediaResults(results, query);
+  const strongCount = ranked.filter(item => item.relevanceScore >= 0.75).length;
+  if (strongCount < plan.target && selectedFallback.length) {
+    await runStage(selectedFallback);
+    ranked = rankMediaResults(results, query);
+  }
+  const unique = ranked.slice(0, 30);
+  const failedProviders = providerErrors.map(item => item.provider);
+  const providersUsed = [...new Set(unique.map((item: any) => item.provider))];
 
   return json({
-    query, type, searchQueries: expandedQueries(query), strategy: "free-first",
-    source: [...new Set(unique.map((item: any) => item.provider))],
-    providers: providerStatus(env), failedProviders, providerErrors, results: unique,
+    query, type, intent, searchQueries: expandedQueries(query), strategy: "intent-routed-adaptive",
+    providerPlan: { primary: selectedPrimary, fallback: selectedFallback, attempted, used: providersUsed,
+      fallbackTriggered: attempted.some(id => selectedFallback.includes(id)) },
+    source: providersUsed, providers: providerStatus(env), failedProviders, providerErrors, results: unique,
     rightsNotice: "Check each item's licence, attribution and usage terms before reusing or publishing it. AURORA does not bypass restrictions."
   }, headers);
 }
