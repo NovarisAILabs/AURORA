@@ -738,6 +738,27 @@ export default function App() {
   const [selectedModel, setSelectedModel] = useState(() => { try { return localStorage.getItem("aurora-selected-model-id") || ""; } catch { return ""; } });
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const [messages, setMessages] = useState([]);
+  const chatStorageKey = "aurora-chat-messages:" + String(authSession?.user?.id || "guest");
+  const [chatStorageOwner, setChatStorageOwner] = useState("");
+  useEffect(() => {
+    let restored = [];
+    try {
+      const saved = JSON.parse(localStorage.getItem(chatStorageKey) || "[]");
+      if (Array.isArray(saved)) restored = saved.filter(item => item && (item.role === "user" || item.role === "assistant") && typeof item.content === "string").slice(-80);
+    } catch {}
+    setMessages(restored);
+    setChatStorageOwner(chatStorageKey);
+  }, [chatStorageKey]);
+  useEffect(() => {
+    if (chatStorageOwner !== chatStorageKey) return;
+    try {
+      const safeMessages = messages.filter(item => !item.pending).slice(-80).map(item => {
+        const { artifact, ...rest } = item;
+        return rest;
+      });
+      localStorage.setItem(chatStorageKey, JSON.stringify(safeMessages));
+    } catch {}
+  }, [messages, chatStorageKey, chatStorageOwner]);
   const [busy, setBusy] = useState(false);
   const [queuedChatTasks, setQueuedChatTasks] = useState([]);
   const activeChatPromptRef = useRef("");
@@ -1228,7 +1249,6 @@ export default function App() {
     try { localStorage.setItem("aurora-profile", JSON.stringify(profile)); } catch {}
   }, [profile]);
 
-  useEffect(() => { ["aurora-chat-history", "aurora-chat-sessions", "aurora-active-chat-id", "aurora-chat-mode", "aurora-live-workflow"].forEach(key => { try { localStorage.removeItem(key); } catch {} }); }, []);
   useEffect(() => { try { localStorage.setItem("aurora-tasks", JSON.stringify(tasks)); } catch {} }, [tasks]);
   useEffect(() => { try { localStorage.setItem("aurora-notes", JSON.stringify(notes)); } catch {} }, [notes]);
   useEffect(() => { try { localStorage.setItem("aurora-reminders", JSON.stringify(reminders)); } catch {} }, [reminders]);
