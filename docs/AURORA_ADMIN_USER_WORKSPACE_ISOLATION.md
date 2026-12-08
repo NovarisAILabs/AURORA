@@ -27,3 +27,7 @@ Both tables enable RLS, revoke anonymous access, and derive ownership from the a
 
 ## Honest delivery boundary
 This commit provides the isolated database schema, tested adapter contract, and activation documentation. It does not claim that the existing browser-local project editor has already been migrated to cloud storage, that an admin role has been assigned, or that live RLS tests have run. Those require the Supabase migration and trusted admin provisioning.
+
+
+## Backup-first client bridge
+`src/core/aurora-workspace-cloud-bridge.js` is exposed as `auroraRuntime.workspaceCloudBridge`. It provides account status, a local backup snapshot, a confirmed upload operation, and read-only remote retrieval. Upload is rejected unless the caller explicitly confirms and the local workspace still exactly matches the reviewed backup. Remote retrieval never overwrites local projects. Admin reads require identity verification through Supabase Auth's `/auth/v1/user` endpoint and the trusted `app_metadata.aurora_role=admin` claim; database RLS remains the final enforcement layer. Automatic sync and destructive restore are deliberately not enabled.
