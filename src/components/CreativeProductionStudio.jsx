@@ -96,6 +96,16 @@ function CreativeProductionStudio({ authSession, projectId, onSaveBrief }) {
     finally { setAudioBusy(false); }
   };
 
+  const saveNarration = () => {
+    const saved = onSaveBrief?.({ title: "Voiceover narration", content: "VOICEOVER NARRATION\n\nVoice: " + voice + "\n\n" + voiceText.trim() });
+    if (saved) setNotice("Narration saved to your selected AURORA project.");
+  };
+
+  const saveImagePrompt = () => {
+    const saved = onSaveBrief?.({ title: "Image generation brief", content: "IMAGE GENERATION BRIEF\n\nAspect ratio: " + imageAspect + "\n\n" + imagePrompt.trim() });
+    if (saved) setNotice("Image brief saved to your selected AURORA project.");
+  };
+
   const saveProductionBrief = () => {
     const safeTitle = title.trim() || (mode === "video" ? "Video production brief" : mode === "music" ? "Music production brief" : "Creative design brief");
     const sceneList = scenes.split("\n").map(line => line.trim()).filter(Boolean);
@@ -156,7 +166,7 @@ function CreativeProductionStudio({ authSession, projectId, onSaveBrief }) {
         <p className="clw-help">Uses the existing Gemini image-generation endpoint. Credentials remain server-side; generated images are previewed here and downloaded only when you choose.</p>
         <label>Describe the image<textarea rows={5} maxLength={1800} value={imagePrompt} onChange={event => setImagePrompt(event.target.value)} placeholder="Describe the subject, composition, lighting, style and details…"/></label>
         <label>Image shape<select value={imageAspect} onChange={event => setImageAspect(event.target.value)}><option value="1:1">Square</option><option value="16:9">Landscape</option><option value="9:16">Portrait</option><option value="4:3">Classic landscape</option><option value="3:4">Classic portrait</option></select></label>
-        <div className="clw-actions"><button className="clw-primary" onClick={generateImage} disabled={imageBusy || imagePrompt.trim().length < 8}>{imageBusy ? "Generating…" : "Generate image"}</button><button onClick={downloadImage} disabled={!generatedImage}><Download size={14}/> Download image</button></div>
+        <div className="clw-actions"><button className="clw-primary" onClick={generateImage} disabled={imageBusy || imagePrompt.trim().length < 8}>{imageBusy ? "Generating…" : "Generate image"}</button><button onClick={downloadImage} disabled={!generatedImage}><Download size={14}/> Download image</button><button onClick={saveImagePrompt} disabled={!imagePrompt.trim() || !projectId}><Save size={14}/> Save brief</button></div>
         {generatedImage && <div className="clw-generated-image"><img src={"data:" + generatedImage.mimeType + ";base64," + generatedImage.data} alt="AURORA generated image preview"/><small>Preview only. Save or download after review.</small></div>}
       </div>
     </div>}
@@ -166,7 +176,7 @@ function CreativeProductionStudio({ authSession, projectId, onSaveBrief }) {
         <p className="clw-help">Uses AURORA's existing server-side ElevenLabs voice route. Your text is sent only after you press Generate voiceover. The generated audio is not saved automatically.</p>
         <label>Voice<select value={voice} onChange={event => setVoice(event.target.value)}><option value="jessica">Jessica</option><option value="bella">Bella</option><option value="laura">Laura</option><option value="lucian">Lucian</option></select></label>
         <label>Narration<textarea rows={7} maxLength={2500} value={voiceText} onChange={event => setVoiceText(event.target.value)} placeholder="Write the narration for your explainer, presentation or story…"/></label>
-        <div className="clw-actions"><button className="clw-primary" onClick={generateVoiceover} disabled={audioBusy || voiceText.trim().length < 1}>{audioBusy ? "Generating…" : "Generate voiceover"}</button><button onClick={downloadAudio} disabled={!audioUrl}><Download size={14}/> Download MP3</button></div>
+        <div className="clw-actions"><button className="clw-primary" onClick={generateVoiceover} disabled={audioBusy || voiceText.trim().length < 1}>{audioBusy ? "Generating…" : "Generate voiceover"}</button><button onClick={downloadAudio} disabled={!audioUrl}><Download size={14}/> Download MP3</button><button onClick={saveNarration} disabled={!voiceText.trim() || !projectId}><Save size={14}/> Save narration</button></div>
         {audioUrl && <audio controls preload="metadata" src={audioUrl} className="aurora-generated-audio">Your browser does not support audio playback.</audio>}
       </div>
     </div>}
