@@ -4,6 +4,7 @@
  */
 function createAuroraWorkspaceCloudBridge({ store, adapter, getIdentity } = {}) {
   if (!store || !adapter || typeof getIdentity !== "function") throw new Error("Workspace store, cloud adapter and verified identity resolver are required.");
+  const issuedBackups = new WeakMap();
   function snapshotFingerprint(snapshot) { return JSON.stringify(snapshot); }
   async function identity() {
     const value = await getIdentity();
@@ -20,12 +21,14 @@ function createAuroraWorkspaceCloudBridge({ store, adapter, getIdentity } = {}) 
   }
   function createBackup() {
     const snapshot = store.getState();
-    return Object.freeze({ kind: "user", key: "main", snapshot, fingerprint: snapshotFingerprint(snapshot), createdAt: new Date().toISOString() });
+    const backup = Object.freeze({ kind: "user", key: "main", snapshot, fingerprint: snapshotFingerprint(snapshot), createdAt: new Date().toISOString() });
+    issuedBackups.set(backup, backup.fingerprint);
+    return backup;
   }
   async function pushBackup(backup, { confirmUpload = false } = {}) {
     if (confirmUpload !== true) throw new Error("Confirm the cloud upload after reviewing and keeping this backup.");
-    if (!backup || backup.kind !== "user" || backup.key !== "main" || !backup.snapshot || typeof backup.fingerprint !== "string") throw new Error("A valid local workspace backup is required.");
-    const user = await identity();
+    if (!backup || backup.kind !== "user" || backup.key !== "main" || !backup.snapshot || typeof backup.fingerprint !== "string" || issuedBackups.get(backup) !== backup.fingerprint) throw new Error("A valid local workspace backup created in this session is required.");
+    await identity();
     const current = store.getState();
     if (snapshotFingerprint(current) !== backup.fingerprint || snapshotFingerprint(backup.snapshot) !== backup.fingerprint) {
       const error = new Error("The local workspace changed after this backup. Create a fresh backup before uploading.");
