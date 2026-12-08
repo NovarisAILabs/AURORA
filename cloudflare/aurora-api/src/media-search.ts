@@ -421,7 +421,7 @@ function providerJobRegistry(query: string, type: string, env: MediaSearchEnv): 
     { id: "nasa", run: () => searchProviderVariants(query, nasaImageSearch) },
     { id: "libraryOfCongress", run: () => searchProviderVariants(query, libraryOfCongressImageSearch) },
     { id: "internetArchive", run: () => searchProviderVariants(query, archiveImageSearch) }
-  ];
+  );
   if (env.BRAVE_SEARCH_API_KEY) jobs.push({ id: "brave", run: () => searchProviderVariants(query, term => braveImageSearch(term, env)) });
   if (env.PEXELS_API_KEY) jobs.push({ id: "pexels", run: () => searchProviderVariants(query, term => pexelsImageSearch(term, env)) });
   if (env.UNSPLASH_ACCESS_KEY) jobs.push({ id: "unsplash", run: () => searchProviderVariants(query, term => unsplashImageSearch(term, env)) });
