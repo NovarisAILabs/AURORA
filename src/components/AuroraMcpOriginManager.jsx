@@ -3,7 +3,7 @@ import { Check, ExternalLink, RefreshCw, ShieldCheck, Trash2 } from "lucide-reac
 import { auroraApiUrl } from "../lib/aurora-native";
 import { approveAuroraMcpOrigin, getApprovedAuroraMcpOrigins, revokeAuroraMcpOrigin } from "../core/aurora-mcp-app-origins.js";
 
-export default function AuroraMcpOriginManager() {
+export default function AuroraMcpOriginManager({ accessToken = "" }) {
   const [approved, setApproved] = useState(() => getApprovedAuroraMcpOrigins());
   const [candidates, setCandidates] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -16,7 +16,7 @@ export default function AuroraMcpOriginManager() {
   async function discover() {
     setBusy(true); setMessage("Checking connected MCP servers for declared app UI origins…");
     try {
-      const response = await fetch(auroraApiUrl("/api/mcp/app-origins"), { cache: "no-store" });
+      const response = await fetch(auroraApiUrl("/api/mcp/app-origins"), { headers: accessToken ? { Authorization: "Bearer " + accessToken } : {}, cache: "no-store" });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Origin discovery failed.");
       setCandidates(Array.isArray(data.candidates) ? data.candidates : []);
