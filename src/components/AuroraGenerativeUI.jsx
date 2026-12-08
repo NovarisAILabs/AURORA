@@ -86,6 +86,9 @@ export function AuroraMcpAppCard({ data, allowedOrigins = [], accessToken = "", 
   const [initialized, setInitialized] = useState(false);
   const frameRef = useRef(null);
   const initializedRef = useRef(false);
+  const dataRef = useRef(data); dataRef.current = data;
+  const accessTokenRef = useRef(accessToken); accessTokenRef.current = accessToken;
+  const onActionRef = useRef(onAction); onActionRef.current = onAction;
   const standardApp = Boolean(data?.serverId && typeof data?.resourceUri === "string" && data.resourceUri.startsWith("ui://"));
   useEffect(() => { const sync = () => setDeviceApprovedOrigins(getApprovedAuroraMcpOrigins()); window.addEventListener("aurora-mcp-origins-updated", sync); return () => window.removeEventListener("aurora-mcp-origins-updated", sync); }, []);
   useEffect(() => { setApprovedApp(readAppApproval(data)); setHtml(""); setError(""); setInitialized(false); initializedRef.current = false; }, [data?.serverId, data?.resourceUri]);
@@ -126,8 +129,8 @@ export function AuroraMcpAppCard({ data, allowedOrigins = [], accessToken = "", 
       }
       if (message.method === "ui/notifications/initialized") {
         initializedRef.current = true; setInitialized(true);
-        notify("ui/notifications/tool-input", { arguments: data.arguments || {} });
-        if (data.toolResult) notify("ui/notifications/tool-result", { content: data.toolResult.content || [], structuredContent: data.toolResult.structuredContent || undefined, isError: Boolean(data.toolResult.isError) });
+        notify("ui/notifications/tool-input", { arguments: dataRef.current.arguments || {} });
+        if (dataRef.current.toolResult) notify("ui/notifications/tool-result", { content: dataRef.current.toolResult.content || [], structuredContent: dataRef.current.toolResult.structuredContent || undefined, isError: Boolean(dataRef.current.toolResult.isError) });
         return;
       }
       if (message.method === "ui/notifications/size-changed") {
@@ -139,12 +142,12 @@ export function AuroraMcpAppCard({ data, allowedOrigins = [], accessToken = "", 
       if (!initializedRef.current && message.method !== "ui/initialize" && message.method !== "ui/notifications/initialized") { if (id !== undefined) fail(id, "The MCP app host handshake is not complete."); return; }
       if (message.method === "ui/update-model-context" && id !== undefined) {
         const contextText = message.params?.content?.filter?.(part => part?.type === "text").map(part => part.text).join("\\n");
-        if (typeof contextText === "string" && contextText.trim()) onAction?.("App context: " + boundedText(contextText.trim(), 1000));
+        if (typeof contextText === "string" && contextText.trim()) onActionRef.current?.("App context: " + boundedText(contextText.trim(), 1000));
         respond(id, {}); return;
       }
       if (message.method === "ui/message") {
         const text = message.params?.content?.filter?.(part => part?.type === "text").map(part => part.text).join("\\n") || message.params?.message;
-        if (typeof text === "string" && text.trim()) onAction?.(boundedText(text.trim(), 1200));
+        if (typeof text === "string" && text.trim()) onActionRef.current?.(boundedText(text.trim(), 1200));
         if (id !== undefined) respond(id, {});
         return;
       }
@@ -160,8 +163,8 @@ export function AuroraMcpAppCard({ data, allowedOrigins = [], accessToken = "", 
         if (!name || !window.confirm("Connected app requests permission to run the MCP tool '" + name.slice(0, 100) + "'. Allow this action?")) { fail(id, "Tool call was not approved."); return; }
         try {
           const response = await fetch(auroraApiUrl("/api/mcp/app-tool-call"), {
-            method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + accessToken },
-            body: JSON.stringify({ serverId: data.serverId, resourceUri: data.resourceUri, toolName: name, arguments: message.params?.arguments || {} })
+            method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + accessTokenRef.current },
+            body: JSON.stringify({ serverId: dataRef.current.serverId, resourceUri: dataRef.current.resourceUri, toolName: name, arguments: message.params?.arguments || {} })
           });
           const result = await response.json().catch(() => ({}));
           if (!response.ok) throw new Error(result.error || "MCP tool call failed.");
@@ -175,13 +178,13 @@ export function AuroraMcpAppCard({ data, allowedOrigins = [], accessToken = "", 
     };
     window.addEventListener("message", handle);
     return () => { window.removeEventListener("message", handle); if (initializedRef.current) notify("ui/resource-teardown", {}); initializedRef.current = false; };
-  }, [standardApp, html, accessToken, data?.serverId, data?.resourceUri, data?.arguments, data?.toolResult, onAction]);
+  }, [standardApp, html, accessToken, data?.serverId, data?.resourceUri]);
   if (standardApp) {
     if (!approvedApp) return <section className="aurora-mcp-app-card"><strong>{boundedText(data.title || "Connected app", 100)}</strong><p>This MCP server declares an interactive UI resource: <code>{boundedText(data.resourceUri, 180)}</code>. Approve this app on this device before loading it.</p><button type="button" className="setting-row" onClick={() => { writeAppApproval(data, true); setApprovedApp(true); }}>Approve and load app</button></section>;
     if (!accessToken) return <section className="aurora-mcp-app-card"><strong>{boundedText(data.title || "Connected app", 100)}</strong><p>Sign in to load this connected app.</p></section>;
     if (loading) return <section className="aurora-mcp-app-card"><strong>{boundedText(data.title || "Connected app", 100)}</strong><p>Loading the approved MCP UI resource…</p></section>;
     if (error) return <section className="aurora-mcp-app-card"><strong>{boundedText(data.title || "Connected app", 100)}</strong><p>{error}</p><button type="button" onClick={() => { writeAppApproval(data, false); setApprovedApp(false); }}>Revoke app approval</button></section>;
-    return <section className="aurora-mcp-app-card"><div className="aurora-mcp-app-heading"><strong>{boundedText(data.title || "Connected app", 100)}</strong><span>{initialized ? "Connected MCP App" : "Starting secure app…"}</span></div><iframe ref={frameRef} title={boundedText(data.title || "MCP app", 100)} srcDoc={html} height={height} loading="lazy" referrerPolicy="no-referrer" sandbox="allow-scripts" onLoad={() => setInitialized(false)}/><small>Sandboxed MCP App · every tool call requires your approval</small><button type="button" onClick={() => { writeAppApproval(data, false); setApprovedApp(false); setHtml(""); }}>Revoke app approval</button></section>;
+    return <section className="aurora-mcp-app-card"><div className="aurora-mcp-app-heading"><strong>{boundedText(data.title || "Connected app", 100)}</strong><span>{initialized ? "Connected MCP App" : "Starting secure app…"}</span></div><iframe ref={frameRef} title={boundedText(data.title || "MCP app", 100)} srcDoc={html} height={height} loading="lazy" referrerPolicy="no-referrer" sandbox="allow-scripts"/><small>Sandboxed MCP App · every tool call requires your approval</small><button type="button" onClick={() => { writeAppApproval(data, false); setApprovedApp(false); setHtml(""); }}>Revoke app approval</button></section>;
   }
   const effectiveAllowedOrigins = useMemo(() => [...new Set([...allowedOrigins, ...deviceApprovedOrigins])], [allowedOrigins, deviceApprovedOrigins]);
   const url = useMemo(() => safeHttpUrl(data?.url), [data?.url]), allowed = Boolean(url && isAllowedMcpAppUrl(url.href, effectiveAllowedOrigins, window.location.origin));
