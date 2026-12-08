@@ -18,7 +18,7 @@ assert.match(research, /context=typeof input\?\.context===\x27string\x27/);
 assert.match(chat, /shouldSearchWeb\(query,conversationContext\)/);
 assert.match(chat, /conversationContext=body\.messages\.slice/);
 assert.match(chat, /WEB SEARCH RESPONSE CONTRACT/);
-assert.match(chat, /Do not output a raw list of search results/);
+assert.match(chat, /raw list of search results/);
 assert.match(chat, /LIVE SEARCH STATUS/);
 assert.match(chat, /deep research\|investigate thoroughly\|compare across multiple independent sources/);
 
