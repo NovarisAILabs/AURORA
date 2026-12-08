@@ -7,6 +7,11 @@ for (const type of ["flow", "diagram", "chart", "interactive", "checklist", "car
   assert.ok(app.includes('"'+type+'"') || app.includes(type), "renderer should support "+type+" cards");
 }
 assert.match(app, /function StructuredVisual\(\{ data \}\)/);
+assert.match(app, /\/api\/media-search\?type=image&q=/, "visual requests should use the federated Cloudflare media-search endpoint");
+assert.match(app, /item\.previewUrl \|\| item\.image/, "visual cards should support federated preview URLs and legacy image results");
+assert.match(app, /item\.pageUrl \|\| item\.url/, "visual cards should link to the original source page");
+assert.match(app, /item\.attribution/, "visual cards should preserve image attribution");
+assert.match(app, /item\.license/, "visual cards should show usage-rights guidance");
 assert.match(app, /function findStructuredBlock\(line\)/);
 assert.ok(!app.includes('{page === "chat" && ('), "the retired main Chat page must not be rendered");
 assert.ok(!app.includes("HYBRID WORKSPACE"), "the retired main Chat mode rail must not remain in the UI");
