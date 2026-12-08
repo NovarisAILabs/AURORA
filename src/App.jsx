@@ -2860,7 +2860,7 @@ export default function App() {
                 busy={busy}
                 notice={notice}
                 onNewChat={() => { if (busy) return; setMessages([]); setDraft(""); setNotice(""); }}
-                onRegenerate={message => { const index = messages.findIndex(item => item.id === message.id); const previousUserIndex = messages.slice(0, index).map((item, i) => ({ item, i })).reverse().find(entry => entry.item.role === "user")?.i; if (previousUserIndex == null) return; const prompt = messages[previousUserIndex].content; setMessages(current => current.slice(0, previousUserIndex)); sendMessageRef.current?.(prompt); }}
+                onRegenerate={message => { const index = messages.indexOf(message); const previousUserIndex = messages.slice(0, index).map((item, i) => ({ item, i })).reverse().find(entry => entry.item.role === "user")?.i; if (previousUserIndex == null) return; const prompt = messages[previousUserIndex].content; setMessages(current => current.slice(0, previousUserIndex)); sendMessageRef.current?.(prompt); }}
                 renderMessage={message => <>{message.streaming ? <AuroraStreamingFormattedMessage content={String(message.content||"")} onChoice={choice=>sendMessage(choice)} onComplete={()=>setMessages(current=>current.map(item=>item.id===message.id?{...item,streaming:false}:item))}/> : <FormattedMessage content={String(message.content||"")} onChoice={choice=>sendMessage(choice)}/>}{message.artifact && <div className="aurora-chat-artifact-note">Project preview is available in the workspace.</div>}</>}
                 composerRef={chatComposerRef}
                 onAttach={() => setAttachmentOpen(true)}
