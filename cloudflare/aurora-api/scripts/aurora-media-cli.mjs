@@ -4,29 +4,29 @@ import process from "node:process";
 const VERSION = "1.0.0";
 const DEFAULT_URL = "https://aurora-api.schoolershubit5.workers.dev";
 const palette = process.stdout.isTTY ? {
-  reset: "\\u001b[0m", bold: "\\u001b[1m", dim: "\\u001b[2m",
-  green: "\\u001b[32m", yellow: "\\u001b[33m", red: "\\u001b[31m", cyan: "\\u001b[36m"
+  reset: "\u001b[0m", bold: "\u001b[1m", dim: "\u001b[2m",
+  green: "\u001b[32m", yellow: "\u001b[33m", red: "\u001b[31m", cyan: "\u001b[36m"
 } : Object.fromEntries(["reset","bold","dim","green","yellow","red","cyan"].map(key => [key, ""]));
 
 function paint(color, value) { return palette[color] + value + palette.reset; }
-function line(value = "") { process.stdout.write(value + "\\n"); }
+function line(value = "") { process.stdout.write(value + "\n"); }
 function help() {
   line(paint("bold", "AURORA Media CLI") + paint("dim", " v" + VERSION));
-  line("Free-first federated image and media discovery for AURORA.\\n");
+  line("Free-first federated image and media discovery for AURORA.\n");
   line(paint("bold", "Usage"));
-  line("  npm run aurora:media -- <command> [options]\\n");
+  line("  npm run aurora:media -- <command> [options]\n");
   line(paint("bold", "Commands"));
   line("  providers                 Show configured and free providers");
   line("  search <query>            Search images (default)");
   line("  search <query> --type video");
   line("  doctor                    Check Worker health and media route");
-  line("  help                      Show this help\\n");
+  line("  help                      Show this help\n");
   line(paint("bold", "Options"));
   line("  --url <https://...>       Worker origin (or AURORA_WORKER_URL)");
   line("  --type <image|video|all>  Media type (default: image)");
   line("  --limit <1-30>            Maximum results (default: 12)");
   line("  --json                    Print raw JSON response");
-  line("  --version                 Print CLI version\\n");
+  line("  --version                 Print CLI version\n");
   line(paint("dim", "No paid API keys are required for the free provider set."));
 }
 
@@ -134,7 +134,7 @@ async function search(query, options) {
     if (item.pageUrl) line("    Source:   " + item.pageUrl);
     if (item.previewUrl) line("    Preview:  " + item.previewUrl);
   });
-  if (data.rightsNotice) line("\\n" + paint("dim", data.rightsNotice));
+  if (data.rightsNotice) line("\n" + paint("dim", data.rightsNotice));
 }
 
 async function main() {
