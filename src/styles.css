@@ -2555,3 +2555,9 @@ html,body,#root,.app-shell{background-color:#0b0c12;color:#f0eff8}
 .aurora-chat-jump-bottom{position:absolute;z-index:5;left:50%;bottom:94px;transform:translateX(-50%);display:flex;align-items:center;gap:7px;padding:8px 13px;border:1px solid rgba(110,150,175,.28);border-radius:999px;background:rgba(255,255,255,.96);color:#344b59;box-shadow:0 5px 22px rgba(20,40,55,.12);font-size:11px;cursor:pointer}
 .aurora-chat-jump-bottom:hover{background:#edf7f8}
 @media(max-width:600px){.message-citation-domain{display:none}.message-rich-content .message-citation-pill{max-width:230px}.message-sources-hosts{max-width:42vw}.aurora-chat-message-actions{opacity:1}}
+
+.message-code-shell{margin:14px 0;border:1px solid rgba(120,155,180,.2);border-radius:13px;overflow:hidden;background:#17232d}
+.message-code-toolbar{display:flex;align-items:center;justify-content:space-between;padding:7px 11px;border-bottom:1px solid rgba(210,230,245,.1);color:#9eb2c1;font-size:9px;letter-spacing:.12em}
+.message-code-toolbar button{display:inline-flex;align-items:center;gap:5px;padding:5px 8px;border:0;border-radius:7px;background:rgba(255,255,255,.07);color:#d6e6f1;font-size:10px;cursor:pointer}
+.message-code-toolbar button:hover{background:rgba(255,255,255,.14)}
+.message-code-shell .message-code-block{margin:0;border-radius:0}
