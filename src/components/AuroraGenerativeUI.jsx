@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState, useId } from "react";
 import { ArrowUpRight, Check, ExternalLink, SlidersHorizontal } from "lucide-react";
 import { isAllowedMcpAppUrl } from "./aurora-mcp-app-policy.js";
+import { getApprovedAuroraMcpOrigins } from "../core/aurora-mcp-app-origins.js";
 const boundedText = (value, limit = 180) => String(value ?? "").slice(0, limit);
 const safeHttpUrl = (value) => { try { const url = new URL(String(value || "")); return url.protocol === "https:" ? url : null; } catch { return null; } };
 function MetricCard({ data }) {
@@ -40,7 +41,10 @@ export function AuroraGenerativeCard({ data, onAction }) {
   </section>;
 }
 export function AuroraMcpAppCard({ data, allowedOrigins = [], onAction }) {
-  const url = useMemo(() => safeHttpUrl(data?.url), [data?.url]), allowed = Boolean(url && isAllowedMcpAppUrl(url.href, allowedOrigins, window.location.origin));
+  const [deviceApprovedOrigins, setDeviceApprovedOrigins] = useState(() => getApprovedAuroraMcpOrigins());
+  useEffect(() => { const sync = () => setDeviceApprovedOrigins(getApprovedAuroraMcpOrigins()); window.addEventListener("aurora-mcp-origins-updated", sync); return () => window.removeEventListener("aurora-mcp-origins-updated", sync); }, []);
+  const effectiveAllowedOrigins = useMemo(() => [...new Set([...allowedOrigins, ...deviceApprovedOrigins])], [allowedOrigins, deviceApprovedOrigins]);
+  const url = useMemo(() => safeHttpUrl(data?.url), [data?.url]), allowed = Boolean(url && isAllowedMcpAppUrl(url.href, effectiveAllowedOrigins, window.location.origin));
   const [height, setHeight] = useState(360), [blocked, setBlocked] = useState(false);
   const generatedId = useId(), frameIdRef = useRef(data.frameId || "aurora-mcp-app-" + generatedId.replace(/[^a-zA-Z0-9_-]/g, "")), frameId = frameIdRef.current;
   useEffect(() => {

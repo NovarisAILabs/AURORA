@@ -102,6 +102,92 @@ export function getMcpStatus(env: Env) {
   };
 }
 
+
+function normalizeMcpAppOrigin(raw: unknown): string {
+  try {
+    const url = new URL(String(raw || "").trim());
+    if (url.protocol !== "https:" || url.username || url.password) return "";
+    if (url.hostname === "localhost" || url.hostname.endsWith(".local") || url.hostname.endsWith(".localhost")) return "";
+    return url.origin;
+  } catch { return ""; }
+}
+
+function uiMetadataCandidates(value: any, server: Connector, toolName: string, output: Map<string, any>) {
+  if (!value || typeof value !== "object") return;
+  const ui = value?._meta?.ui || value?.meta?.ui || value?.ui;
+  if (!ui || typeof ui !== "object") return;
+  for (const key of ["domain", "url", "origin", "appUrl", "iframeUrl", "resourceUrl"]) {
+    const origin = normalizeMcpAppOrigin(ui[key]);
+    if (!origin) continue;
+    output.set(origin, { origin, serverId: server.id, serverLabel: server.label,
+      tool: toolName || undefined, title: String(ui.title || value.name || toolName || server.label).slice(0, 100),
+      evidence: "MCP UI metadata", requiresApproval: true });
+  }
+}
+
+async function discoverConnectorAppOrigins(server: Connector): Promise<any[]> {
+  if (!server.enabled || !server.url) return [];
+  let endpoint: URL;
+  try { endpoint = new URL(server.url); } catch { return []; }
+  if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password) return [];
+  let sessionId = "", protocolVersion = MCP_PROTOCOL_VERSION, requestId = 0;
+  const headers: Record<string, string> = { "Content-Type": "application/json", "Accept": "application/json, text/event-stream" };
+  if (server.token) headers.Authorization = "Bearer " + server.token;
+  const rpc = async (method: string, params: Record<string, unknown> = {}) => {
+    const id = ++requestId;
+    const response = await fetch(endpoint.href, {
+      method: "POST",
+      headers: { ...headers, ...(method === "initialize" ? {} : { "MCP-Protocol-Version": protocolVersion }), ...(sessionId ? { "Mcp-Session-Id": sessionId } : {}) },
+      body: JSON.stringify({ jsonrpc: "2.0", id, method, params }), signal: AbortSignal.timeout(3000)
+    });
+    const nextSession = response.headers.get("mcp-session-id");
+    if (nextSession) sessionId = nextSession;
+    if (!response.ok) throw new Error("MCP discovery HTTP " + response.status);
+    const payload = await parseMcpResponse(response, id);
+    if (payload?.error) throw new Error(String(payload.error.message || "MCP discovery failed"));
+    return payload?.result ?? null;
+  };
+  const initialized = await rpc("initialize", { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: {},
+    clientInfo: { name: "AURORA-MCP-App-Origin-Discovery", version: "1.0.0" } });
+  if (typeof initialized?.protocolVersion === "string") protocolVersion = initialized.protocolVersion;
+  const notify = await fetch(endpoint.href, { method: "POST",
+    headers: { ...headers, "MCP-Protocol-Version": protocolVersion, ...(sessionId ? { "Mcp-Session-Id": sessionId } : {}) },
+    body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized", params: {} }),
+    signal: AbortSignal.timeout(3000) });
+  if (!notify.ok && notify.status !== 202) throw new Error("MCP discovery initialization failed");
+  const discovered = new Map<string, any>();
+  const listedTools = await rpc("tools/list").catch(() => null);
+  for (const tool of Array.isArray(listedTools?.tools) ? listedTools.tools : []) uiMetadataCandidates(tool, server, String(tool.name || ""), discovered);
+  const listedResources = await rpc("resources/list").catch(() => null);
+  for (const resource of Array.isArray(listedResources?.resources) ? listedResources.resources : []) {
+    uiMetadataCandidates(resource, server, "", discovered);
+    const mime = String(resource.mimeType || "").toLowerCase(), uri = String(resource.uri || "");
+    if (mime.includes("text/html") && resource?._meta?.ui) {
+      const origin = normalizeMcpAppOrigin(uri);
+      if (origin) discovered.set(origin, { origin, serverId: server.id, serverLabel: server.label,
+        title: String(resource.name || server.label).slice(0, 100),
+        evidence: "HTTPS HTML MCP resource metadata", requiresApproval: true });
+    }
+  }
+  return [...discovered.values()];
+}
+
+export async function discoverMcpAppOrigins(env: Env) {
+  const configured = connectors(env).filter(server => server.enabled && Boolean(server.url));
+  const results = await Promise.allSettled(configured.map(discoverConnectorAppOrigins));
+  const candidates = new Map<string, any>();
+  results.forEach(result => {
+    if (result.status !== "fulfilled") return;
+    for (const candidate of result.value) {
+      const previous = candidates.get(candidate.origin);
+      candidates.set(candidate.origin, previous ? { ...previous,
+        sources: [...new Set([...(previous.sources || [previous.serverLabel]), candidate.serverLabel])] }
+        : { ...candidate, sources: [candidate.serverLabel] });
+    }
+  });
+  return { discoveredAt: new Date().toISOString(), scannedConnectors: configured.length, candidates: [...candidates.values()].slice(0, 30) };
+}
+
 function safeTargetUrl(raw: string): string {
   try {
     const url = new URL(raw);
