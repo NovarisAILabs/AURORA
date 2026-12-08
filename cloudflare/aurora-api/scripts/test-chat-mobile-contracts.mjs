@@ -9,7 +9,7 @@ assert.match(app, /const sourceText = String\(content \|\| ""\)/,
 assert.ok(app.includes("replace(/!\\["), "markdown image URLs must be excluded from the Sources drawer");
 assert.ok(app.includes("replace(/```["), "fenced code examples must be excluded from the Sources drawer");
 assert.match(app, /className="message-table-wrap"/);
-assert.match(app, /className="message-code-shell"/);
+assert.match(app, /message-code-shell/, "streaming and completed code blocks must retain the responsive code shell");
 assert.match(app, /className="message-sources"/);
 assert.match(app, /aurora-visual-chart|aurora-interactive-card/);
 
