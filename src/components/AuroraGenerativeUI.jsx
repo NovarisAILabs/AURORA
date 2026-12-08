@@ -40,12 +40,144 @@ export function AuroraGenerativeCard({ data, onAction }) {
     {!["metrics", "slider", "choices", "bar-chart", "comparison"].includes(type) && <p>This interactive component type is not supported yet.</p>}
   </section>;
 }
-export function AuroraMcpAppCard({ data, allowedOrigins = [], onAction }) {
+const MCP_APP_APPROVAL_KEY = "aurora-mcp-approved-apps-v1";
+function appApprovalKey(data) { return String(data?.serverId || "") + "::" + String(data?.resourceUri || ""); }
+function readAppApproval(data) { try { return JSON.parse(localStorage.getItem(MCP_APP_APPROVAL_KEY) || "[]").includes(appApprovalKey(data)); } catch { return false; } }
+function writeAppApproval(data, approved) {
+  try {
+    const current = JSON.parse(localStorage.getItem(MCP_APP_APPROVAL_KEY) || "[]");
+    const key = appApprovalKey(data), next = Array.isArray(current) ? current.filter(item => item !== key) : [];
+    if (approved) next.push(key);
+    localStorage.setItem(MCP_APP_APPROVAL_KEY, JSON.stringify(next.slice(-40)));
+  } catch {}
+}
+function cspOrigins(values) {
+  return (Array.isArray(values) ? values : []).map(value => {
+    try { const url = new URL(String(value)); return url.protocol === "https:" ? url.origin : ""; } catch { return ""; }
+  }).filter(Boolean).filter((value, index, list) => list.indexOf(value) === index).slice(0, 12);
+}
+function withMcpAppCsp(html, csp = {}) {
+  const scripts = cspOrigins(csp.resourceDomains), connects = cspOrigins(csp.connectDomains);
+  const frames = cspOrigins(csp.frameDomains), bases = cspOrigins(csp.baseUriDomains);
+  const policy = [
+    "default-src 'none'",
+    "script-src 'unsafe-inline' " + scripts.join(" "),
+    "style-src 'unsafe-inline' " + scripts.join(" "),
+    "img-src data: blob: " + scripts.join(" "),
+    "font-src data: " + scripts.join(" "),
+    "media-src blob: " + scripts.join(" "),
+    "connect-src " + connects.join(" "),
+    "frame-src " + (frames.length ? frames.join(" ") : "'none'"),
+    "base-uri " + (bases.length ? bases.join(" ") : "'none'"),
+    "form-action 'none'",
+    "object-src 'none'"
+  ].join("; ");
+  const meta = '<meta http-equiv="Content-Security-Policy" content="' + policy.replace(/&/g, "&amp;").replace(/"/g, "&quot;") + '">';
+  return /<head(?:\\s[^>]*)?>/i.test(html) ? html.replace(/<head(?:\\s[^>]*)?>/i, match => match + meta) : meta + html;
+}
+export function AuroraMcpAppCard({ data, allowedOrigins = [], accessToken = "", onAction }) {
   const [deviceApprovedOrigins, setDeviceApprovedOrigins] = useState(() => getApprovedAuroraMcpOrigins());
+  const [approvedApp, setApprovedApp] = useState(() => readAppApproval(data));
+  const [html, setHtml] = useState("");
+  const [appCsp, setAppCsp] = useState({});
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [height, setHeight] = useState(360);
+  const [initialized, setInitialized] = useState(false);
+  const frameRef = useRef(null);
+  const standardApp = Boolean(data?.serverId && typeof data?.resourceUri === "string" && data.resourceUri.startsWith("ui://"));
   useEffect(() => { const sync = () => setDeviceApprovedOrigins(getApprovedAuroraMcpOrigins()); window.addEventListener("aurora-mcp-origins-updated", sync); return () => window.removeEventListener("aurora-mcp-origins-updated", sync); }, []);
+  useEffect(() => { setApprovedApp(readAppApproval(data)); setHtml(""); setError(""); setInitialized(false); }, [data?.serverId, data?.resourceUri]);
+  useEffect(() => {
+    if (!standardApp || !approvedApp || !accessToken) return undefined;
+    let cancelled = false;
+    setLoading(true); setError("");
+    fetch(auroraApiUrl("/api/mcp/app-resource"), {
+      method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + accessToken },
+      body: JSON.stringify({ serverId: data.serverId, resourceUri: data.resourceUri }), cache: "no-store"
+    }).then(async response => {
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Could not load this MCP app.");
+      return result;
+    }).then(result => {
+      if (!cancelled) { setHtml(withMcpAppCsp(String(result.html || ""), result.csp || {})); setAppCsp(result.csp || {}); }
+    }).catch(reason => { if (!cancelled) setError(reason.message || "MCP app resource could not be loaded."); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [standardApp, approvedApp, accessToken, data?.serverId, data?.resourceUri]);
+  useEffect(() => {
+    if (!standardApp || !html) return undefined;
+    const frame = frameRef.current;
+    const send = message => frame?.contentWindow?.postMessage(message, "*");
+    const notify = (method, params = {}) => send({ jsonrpc: "2.0", method, params });
+    const respond = (id, result) => send({ jsonrpc: "2.0", id, result });
+    const fail = (id, message) => send({ jsonrpc: "2.0", id, error: { code: -32000, message: boundedText(message, 240) } });
+    const handle = async event => {
+      if (event.source !== frame?.contentWindow) return;
+      const message = event.data;
+      if (!message || message.jsonrpc !== "2.0" || typeof message.method !== "string") return;
+      const id = message.id;
+      if (message.method === "ui/initialize" && id !== undefined) {
+        respond(id, { protocolVersion: "2025-11-25", hostInfo: { name: "AURORA", version: "1.0.0" },
+          hostCapabilities: {}, hostContext: { theme: "dark", displayMode: "inline", platform: "web",
+            locale: navigator.language || "en", containerDimensions: { width: frame?.clientWidth || 640, height } } });
+        return;
+      }
+      if (message.method === "ui/notifications/initialized") {
+        setInitialized(true);
+        notify("ui/notifications/tool-input", { arguments: data.arguments || {} });
+        if (data.toolResult) notify("ui/notifications/tool-result", { content: data.toolResult.content || [], structuredContent: data.toolResult.structuredContent || undefined, isError: Boolean(data.toolResult.isError) });
+        return;
+      }
+      if (message.method === "ui/notifications/size-changed") {
+        const next = Number(message.params?.height || message.params?.size?.height);
+        if (Number.isFinite(next)) setHeight(Math.max(180, Math.min(1000, Math.round(next))));
+        return;
+      }
+      if (message.method === "notifications/message") return;
+      if (message.method === "ui/message") {
+        const text = message.params?.content?.filter?.(part => part?.type === "text").map(part => part.text).join("\\n") || message.params?.message;
+        if (typeof text === "string" && text.trim()) onAction?.(boundedText(text.trim(), 1200));
+        if (id !== undefined) respond(id, {});
+        return;
+      }
+      if (message.method === "ui/open-link" && id !== undefined) {
+        let target = "";
+        try { const url = new URL(String(message.params?.url || "")); if (url.protocol === "https:") target = url.href; } catch {}
+        if (!target || !window.confirm("This connected app wants to open an external link. Continue?")) { fail(id, "Opening this link was cancelled."); return; }
+        window.open(target, "_blank", "noopener,noreferrer"); respond(id, {});
+        return;
+      }
+      if (message.method === "tools/call" && id !== undefined) {
+        const name = String(message.params?.name || "");
+        if (!name || !window.confirm("Connected app requests permission to run the MCP tool '" + name.slice(0, 100) + "'. Allow this action?")) { fail(id, "Tool call was not approved."); return; }
+        try {
+          const response = await fetch(auroraApiUrl("/api/mcp/app-tool-call"), {
+            method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + accessToken },
+            body: JSON.stringify({ serverId: data.serverId, resourceUri: data.resourceUri, toolName: name, arguments: message.params?.arguments || {} })
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(result.error || "MCP tool call failed.");
+          respond(id, result.result || {});
+          const content = Array.isArray(result.result?.content) ? result.result.content : [];
+          notify("ui/notifications/tool-result", { content, structuredContent: result.result?.structuredContent, isError: false });
+        } catch (reason) { fail(id, reason.message || "MCP tool call failed."); }
+        return;
+      }
+      if (id !== undefined) fail(id, "This MCP Apps host method is not supported.");
+    };
+    window.addEventListener("message", handle);
+    return () => { window.removeEventListener("message", handle); notify("ui/resource-teardown", {}); };
+  }, [standardApp, html, accessToken, data?.serverId, data?.resourceUri, data?.arguments, data?.toolResult, onAction, height]);
+  if (standardApp) {
+    if (!approvedApp) return <section className="aurora-mcp-app-card"><strong>{boundedText(data.title || "Connected app", 100)}</strong><p>This MCP server declares an interactive UI resource: <code>{boundedText(data.resourceUri, 180)}</code>. Approve this app on this device before loading it.</p><button type="button" className="setting-row" onClick={() => { writeAppApproval(data, true); setApprovedApp(true); }}>Approve and load app</button></section>;
+    if (!accessToken) return <section className="aurora-mcp-app-card"><strong>{boundedText(data.title || "Connected app", 100)}</strong><p>Sign in to load this connected app.</p></section>;
+    if (loading) return <section className="aurora-mcp-app-card"><strong>{boundedText(data.title || "Connected app", 100)}</strong><p>Loading the approved MCP UI resource…</p></section>;
+    if (error) return <section className="aurora-mcp-app-card"><strong>{boundedText(data.title || "Connected app", 100)}</strong><p>{error}</p><button type="button" onClick={() => { writeAppApproval(data, false); setApprovedApp(false); }}>Revoke app approval</button></section>;
+    return <section className="aurora-mcp-app-card"><div className="aurora-mcp-app-heading"><strong>{boundedText(data.title || "Connected app", 100)}</strong><span>{initialized ? "Connected MCP App" : "Starting secure app…"}</span></div><iframe ref={frameRef} title={boundedText(data.title || "MCP app", 100)} srcDoc={html} height={height} loading="lazy" referrerPolicy="no-referrer" sandbox="allow-scripts" onLoad={() => setInitialized(false)}/><small>Sandboxed MCP App · every tool call requires your approval</small><button type="button" onClick={() => { writeAppApproval(data, false); setApprovedApp(false); setHtml(""); }}>Revoke app approval</button></section>;
+  }
   const effectiveAllowedOrigins = useMemo(() => [...new Set([...allowedOrigins, ...deviceApprovedOrigins])], [allowedOrigins, deviceApprovedOrigins]);
   const url = useMemo(() => safeHttpUrl(data?.url), [data?.url]), allowed = Boolean(url && isAllowedMcpAppUrl(url.href, effectiveAllowedOrigins, window.location.origin));
-  const [height, setHeight] = useState(360), [blocked, setBlocked] = useState(false);
   const generatedId = useId(), frameIdRef = useRef(data.frameId || "aurora-mcp-app-" + generatedId.replace(/[^a-zA-Z0-9_-]/g, "")), frameId = frameIdRef.current;
   useEffect(() => {
     if (!allowed) return undefined;
@@ -59,6 +191,6 @@ export function AuroraMcpAppCard({ data, allowedOrigins = [], onAction }) {
     window.addEventListener("message", handleMessage);
     return () => window.removeEventListener("message", handleMessage);
   }, [allowed, frameId, onAction, url]);
-  if (!allowed) return <section className="aurora-mcp-app-card"><strong>{boundedText(data?.title || "Connected app", 100)}</strong><p>{blocked ? "The embedded app could not be loaded." : "This app is unavailable until its HTTPS origin is explicitly approved in AURORA configuration."}</p>{url && <button type="button" onClick={() => window.open(url.href, "_blank", "noopener,noreferrer")}>Open app separately <ExternalLink size={13}/></button>}</section>;
-  return <section className="aurora-mcp-app-card"><div className="aurora-mcp-app-heading"><strong>{boundedText(data.title || "Connected app", 100)}</strong><span>Sandboxed app</span></div><iframe id={frameId} title={boundedText(data.title || "MCP app", 100)} src={url.href} height={height} loading="lazy" referrerPolicy="no-referrer" sandbox="allow-scripts allow-forms allow-same-origin" onError={() => setBlocked(true)}/><small>External app · isolated from AURORA's page and account data</small></section>;
+  if (!allowed) return <section className="aurora-mcp-app-card"><strong>{boundedText(data?.title || "Connected app", 100)}</strong><p>{error || "This app is unavailable until its HTTPS origin is explicitly approved in AURORA configuration."}</p>{url && <button type="button" onClick={() => window.open(url.href, "_blank", "noopener,noreferrer")}>Open app separately <ExternalLink size={13}/></button>}</section>;
+  return <section className="aurora-mcp-app-card"><div className="aurora-mcp-app-heading"><strong>{boundedText(data.title || "Connected app", 100)}</strong><span>Sandboxed app</span></div><iframe id={frameId} title={boundedText(data.title || "MCP app", 100)} src={url.href} height={height} loading="lazy" referrerPolicy="no-referrer" sandbox="allow-scripts" onError={() => setError("The embedded app could not be loaded.")}/><small>External app · isolated from AURORA's page and account data</small></section>;
 }
