@@ -18,12 +18,14 @@ Never put provider credentials in browser code, app configuration files, commits
 | Account authentication | `SUPABASE_URL`, `SUPABASE_ANON_KEY` |
 | Image generation | `GEMINI_API_KEY` |
 | Voiceover generation | `ELEVENLABS_API_KEY` and a supported voice ID such as `ELEVENLABS_VOICE_ID` or a named voice ID |
+| Music generation | `ELEVENLABS_API_KEY` (Eleven Music v2.5 access) |
+| Video generation | `RUNWAY_API_KEY` (Runway Dev API access) |
 
 The Worker endpoint `GET /api/creative-capabilities` reports only boolean readiness and public provider labels. It never returns secret values.
 
 ## Not yet activated
 
-Video and music generation are not represented as live generation in this release. Their planner, project persistence and capability-status contracts are present, but provider adapters, job polling, result delivery, cancellation and media export still need to be implemented before credentials can activate those modes. Do not add a video/music key and assume generation will work until the matching adapter exists.
+Video and music generation adapters are implemented. Video uses Runway text-to-video task submission, status polling and a server-side download proxy. Music uses ElevenLabs Music v2.5 and returns MP3 audio for preview/download. These routes remain inactive until the account service and provider credentials are configured. Runway output URLs are not exposed to the client because they are temporary; AURORA proxies the completed output through an authenticated download route.
 
 ## User consent and data handling
 
