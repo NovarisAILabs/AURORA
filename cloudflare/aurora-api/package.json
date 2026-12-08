@@ -7,10 +7,13 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "typecheck": "tsc --noEmit",
-    "test:contracts": "node scripts/test-agent-factory-contracts.mjs && node scripts/test-mcp-architecture.mjs && node scripts/test-worker-contracts.mjs && node scripts/test-provider-registry.mjs",
+    "test:contracts": "node scripts/test-agent-factory-contracts.mjs && node scripts/test-mcp-architecture.mjs && node scripts/test-worker-contracts.mjs && node scripts/test-provider-registry.mjs && node scripts/test-media-search-contracts.mjs",
     "test:smoke-contracts": "node scripts/test-deployed-worker-contracts.mjs",
     "test:deployed": "node scripts/test-deployed-worker.mjs && node scripts/test-supabase-rls.mjs",
-    "test:preflight": "node scripts/deployment-preflight.mjs"
+    "test:preflight": "node scripts/deployment-preflight.mjs",
+    "media": "node scripts/aurora-media-cli.mjs",
+    "media:providers": "node scripts/aurora-media-cli.mjs providers",
+    "media:doctor": "node scripts/aurora-media-cli.mjs doctor"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261119.1",
