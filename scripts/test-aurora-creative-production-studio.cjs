@@ -17,7 +17,7 @@ for (const token of [
   "AI image creator", "/api/media-generate", "Generate image", "Download image",
   "Text-to-speech voiceover", "/api/voice", "Generate voiceover", "audio/mpeg",
   "Video production planner", "Music composition planner", "Storyboard",
-  "Save production brief to project", "Provider status", "adapter-pending"
+  "Save production brief to project", "Provider readiness", "adapter-pending"
 ]) assert.ok(studio.includes(token), "Creative Production Studio contract missing: " + token);
 
 assert.ok(workspace.includes("CreativeProductionStudio"));
