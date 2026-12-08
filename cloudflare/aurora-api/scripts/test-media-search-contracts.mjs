@@ -33,6 +33,13 @@ assert.ok(source.includes("https://api.unsplash.com/search/photos?"), "Unsplash 
 assert.match(source, /rightsNotice/, "results must retain rights guidance");
 assert.match(source, /keyHandling: "server-side-only"/, "provider status must not expose secrets");
 assert.match(source, /strategy: "free-first"/, "free providers must be the default strategy");
+assert.match(source, /classifyMediaIntent/, "queries should be classified before provider selection");
+assert.match(source, /providerPlan\(intent\)/, "provider selection should depend on detected intent");
+assert.match(source, /runStage\(selectedPrimary\)/, "only primary providers should run in the first pass");
+assert.match(source, /strongCount < plan.target/, "fallback providers should run only when first-pass quality or coverage is insufficient");
+assert.match(source, /intent-routed-adaptive/, "responses should expose the adaptive routing strategy");
+assert.match(source, /fallbackTriggered/, "responses should explain whether fallback providers were needed");
+
 assert.match(cli, /providers/);
 assert.match(cli, /doctor/);
 assert.match(cli, /search <query>/);
