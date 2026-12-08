@@ -325,6 +325,24 @@ export default {
       if (origin && !headers.has("Access-Control-Allow-Origin")) return jsonWithHeaders({ error: "Origin not allowed." }, headers, 403);
       if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
       if (request.method !== "GET") return jsonWithHeaders({ error: "Use GET." }, headers, 405);
+      // CORS is not authentication: discovery contacts configured MCP servers
+      // with their stored credentials, so require a verified AURORA account.
+      const supabaseUrl = String(env.SUPABASE_URL || env.VITE_SUPABASE_URL || env.VITE_SUPABASE_API || "")
+        .trim().replace(/\\/$/, "").replace(/\\/(?:rest\\/v1|auth\\/v1)$/i, "");
+      const supabaseKey = String(env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY || "").trim();
+      const authorization = request.headers.get("Authorization") || "";
+      const tokenMatch = authorization.match(/^Bearer\\s+([^\\s]+)$/i);
+      if (!supabaseUrl || !supabaseKey) return jsonWithHeaders({ error: "Account verification is not configured." }, headers, 503);
+      if (!tokenMatch) return jsonWithHeaders({ error: "Sign in is required." }, headers, 401);
+      try {
+        const identity = await fetch(supabaseUrl + "/auth/v1/user", {
+          headers: { apikey: supabaseKey, Authorization: "Bearer " + tokenMatch[1] },
+          signal: AbortSignal.timeout(5000)
+        });
+        if (!identity.ok) return jsonWithHeaders({ error: "A valid sign-in is required." }, headers, 401);
+      } catch {
+        return jsonWithHeaders({ error: "Account verification is temporarily unavailable." }, headers, 503);
+      }
       try { return jsonWithHeaders(await discoverMcpAppOrigins(env), headers); }
       catch { return jsonWithHeaders({ error: "MCP app origin discovery is temporarily unavailable." }, headers, 503); }
     }
