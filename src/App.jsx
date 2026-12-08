@@ -200,7 +200,16 @@ function FormattedMessage({ content, onChoice }) {
     if (/^\s*\x60{3}/.test(line)) { insideFence = !insideFence; visibleLines.push(line); continue; }
     const boilerplate = /^\s*(?:unsplash\s+licen[cs]e|follow\s+(?:the\s+)?(?:api\s+)?attribution\s+and\s+hotlinking\s+requirements?)[.!;\s]*$/i.test(line.trim());
     const filename = /^\s*[\w.-]+\.(?:jpe?g|png|webp|gif|avif)\s*$/i.test(line);
+    const photographerCredit = line.trim().match(/^(?:photo(?:grapher)?(?:\s+credit)?\s*(?:by)?\s*[:\-]?\s*|image\s+credit\s*[:\-]?\s*)(.+)$/i)
+      || line.trim().match(/^([A-Z][\p{L}'’.-]+(?:\s+[A-Z][\p{L}'’.-]+){1,3}\s*\/\s*Unsplash)$/iu);
     if (!insideFence && (/^\s*\[\[CHOICES:\s*.*\]\]\s*$/.test(line) || boilerplate || filename)) continue;
+    if (!insideFence && photographerCredit && visibleLines.length) {
+      const previous = visibleLines[visibleLines.length - 1];
+      if (/!\[[^\]]*\]\(https?:\/\/[^)\s]+\)/.test(previous)) {
+        visibleLines[visibleLines.length - 1] = previous.replace(/!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/, (match, alt, url) => `![${alt} | Photo credit: ${photographerCredit[1]}](${url})`);
+        continue;
+      }
+    }
     const imageOnly = /^\s*!\[[^\]]*\]\(https?:\/\/[^)\s]+\)\s*$/.test(line);
     if (!insideFence && imageOnly && visibleLines.length && /^\s*!\[[^\]]*\]\(https?:\/\/[^)\s]+\)\s*$/.test(visibleLines[visibleLines.length - 1])) visibleLines[visibleLines.length - 1] += " " + line.trim();
     else visibleLines.push(line);
@@ -3082,7 +3091,7 @@ export default function App() {
             <motion.section key="profile" className="utility-page profile-page" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}>
               <WorkspaceContextNav active="profile" onNavigate={navigate}/>
               <p className="panel-eyebrow">MADE TO WORK WITH YOU</p><h1>Your space<span>.</span></h1><p className="utility-intro">Your AURORA experience will grow around your preferences.</p>
-              <button type="button" className="pulse-launch-card" onClick={() => setPulseOpen(true)}><span className="pulse-launch-orb" /><span className="pulse-launch-copy"><strong>Open AURORA Pulse</strong><small>Your in-app AI assistant panel</small></span><span className="pulse-launch-arrow">â†—</span></button>
+              <button type="button" className="pulse-launch-card" onClick={() => setPulseOpen(true)}><span className="pulse-launch-orb" /><span className="pulse-launch-copy"><strong>Open AURORA Pulse</strong><small>Your in-app AI assistant panel</small></span><span className="pulse-launch-arrow"><ArrowUpRight size={13} aria-hidden="true"/></span></button>
 
               <div className="profile-card"><div className="profile-avatar"><UserRound size={30} /></div><div><h2>{profile.nickname || profile.name || "Your profile"}</h2><p>Personal details and preferences</p></div><span className="coming-pill">ON THIS DEVICE</span></div>
               <section className="profile-hub" aria-label="Profile shortcuts">
