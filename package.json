@@ -4,6 +4,7 @@
   "private": true,
   "description": "AURORA personal AI assistant for web and Android",
   "scripts": {
+    "test:aurora-supabase-workspace": "node scripts/test-aurora-supabase-workspace-adapter.mjs",
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
