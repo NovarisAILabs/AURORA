@@ -109,6 +109,21 @@
     </application>
 
     <!-- Permissions -->
-    <queries><package android:name="com.whatsapp" /><package android:name="com.whatsapp.w4b" /><package android:name="com.google.android.youtube" /><package android:name="com.android.chrome" /><package android:name="com.android.settings" /><package android:name="com.google.android.gm" /><package android:name="com.google.android.apps.maps" /><package android:name="com.google.android.apps.messaging" /><package android:name="com.android.vending" /><intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent></queries>
+    <queries>
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
+        <package android:name="com.google.android.youtube" />
+        <package android:name="com.android.chrome" />
+        <package android:name="com.android.settings" />
+        <package android:name="com.google.android.gm" />
+        <package android:name="com.google.android.apps.maps" />
+        <package android:name="com.google.android.apps.messaging" />
+        <package android:name="com.android.vending" />
+        <!-- Android 11+ package visibility: allow the native voice bridge to
+             discover installed speech-recognition and text-to-speech services. -->
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+        <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
+    </queries>
 </manifest>
 
