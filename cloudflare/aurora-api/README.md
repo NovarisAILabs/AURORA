@@ -252,29 +252,56 @@ before contacting the provider and returns generated image data to the
 authenticated client. Keep provider credentials in Worker secrets only.
 
 
-## Federated image and media search
+## Free-first federated image and media search
 
-`GET /api/media-search?q=...` aggregates image results from any configured
-providers: Brave Image Search, Pexels, Unsplash, and Wikimedia Commons. The
-`type=video` path searches Wikimedia Commons and Internet Archive. Providers
-run independently; a failed provider does not prevent successful providers
-from returning results. Results are normalized with preview/original URLs,
-source page, provider, attribution, and a rights/usage notice.
+`GET /api/media-search?q=...` searches a free-first provider pool in parallel:
+Openverse, NASA Image and Video Library, Library of Congress, Wikimedia
+Commons, and Internet Archive. Image queries can also include Brave, Pexels,
+and Unsplash when their optional Worker secrets are configured. Video queries
+use Wikimedia Commons and Internet Archive. A failed provider does not block
+successful providers; the response includes a safe `failedProviders` list.
 
-Configure these optional Cloudflare Worker secrets (never frontend variables):
+The free providers do not require AURORA users to create accounts or supply
+API keys. Openverse supports anonymous requests within its published rate and
+pagination limits. NASA's Image and Video Library and the Library of Congress
+publish public APIs without API-key authentication. All public sources remain
+subject to availability, rate limits, attribution requirements, item-level
+rights statements, and their respective terms. NASA and Library of Congress
+collections may contain third-party material, so do not assume every result
+is automatically public domain.
+
+Optional paid/credentialed providers remain supported but are not required:
 
 - `BRAVE_SEARCH_API_KEY`
 - `PEXELS_API_KEY`
 - `UNSPLASH_ACCESS_KEY`
 
-Wikimedia Commons and Internet Archive work without private API keys. Check
-each asset's source terms before reuse. Brave results are not automatically
-licensed for reuse; Pexels and Unsplash attribution/API requirements still
-apply. Unsplash image URLs returned by its API must remain hotlinked.
+Keep these optional values as Cloudflare Worker secrets only; never add them
+to frontend variables or source control. Results preserve source pages,
+attribution, and available licence metadata. Check each item's rights and
+usage terms before reuse or publication.
 
-Use `GET /api/media-search?mode=providers` to inspect which providers have
-credentials configured. This reports booleans only and never exposes secrets.
-No provider key is required from individual AURORA users.
+Inspect the provider catalogue with `GET /api/media-search?mode=providers`.
+It reports availability booleans only and never exposes secrets. The
+`strategy` field identifies the active `free-first` behavior.
+
+### AURORA Media CLI
+
+From the repository root:
+
+```sh
+npm run aurora:media -- help
+npm run aurora:media -- providers
+npm run aurora:media -- doctor
+npm run aurora:media -- search "solar system"
+npm run aurora:media -- search "Nigerian traditional architecture" --limit 8
+npm run aurora:media -- search "Apollo missions" --type video
+```
+
+Set `AURORA_WORKER_URL` to use another Worker origin, or pass `--url`.
+The CLI supports `providers`, `search`, `doctor`, `--type`, `--limit`,
+and `--json`. It never accepts or prints provider secrets. The default
+Worker URL points to AURORA's production API.
 
 ## Live Supabase authentication and RLS verification
 
