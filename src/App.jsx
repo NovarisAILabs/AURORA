@@ -273,8 +273,13 @@ function FormattedMessage({ content, onChoice }) {
   });
   if (inCode) flushCode();
   flushList(); flushTasks(); flushTable();
-  const markdownSources = [...String(content || "").matchAll(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g)].map(match => ({ title: match[1], url: match[2] }));
-  const rawSources = [...String(content || "").matchAll(/https?:\/\/[^\s<>()]+/g)].map(match => ({ title: "Open source", url: match[0].replace(/[.,;!?]+$/, "") }));
+  // Images and fenced code examples are content, not citations. Exclude them
+  // before collecting links so the Sources drawer only lists actual references.
+  const sourceText = String(content || "")
+    .replace(/!\[[^\]]*\]\(https?:\/\/[^)\s]+\)/g, "")
+    .replace(/```[\s\S]*?```/g, "");
+  const markdownSources = [...sourceText.matchAll(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g)].map(match => ({ title: match[1], url: match[2] }));
+  const rawSources = [...sourceText.matchAll(/https?:\/\/[^\s<>()]+/g)].map(match => ({ title: "Open source", url: match[0].replace(/[.,;!?]+$/, "") }));
   const sourceRecords = [...markdownSources, ...rawSources]
     .filter((item, index, all) => all.findIndex(other => other.url === item.url) === index)
     .slice(0, 8);
