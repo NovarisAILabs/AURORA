@@ -31,3 +31,7 @@ This commit provides the isolated database schema, tested adapter contract, and 
 
 ## Backup-first client bridge
 `src/core/aurora-workspace-cloud-bridge.js` is exposed as `auroraRuntime.workspaceCloudBridge`. It provides account status, a local backup snapshot, a confirmed upload operation, and read-only remote retrieval. The workspace overview now exposes Download backup and Upload reviewed backup controls. Upload is rejected unless the caller explicitly confirms, uses a backup issued in the current session, and the local workspace still exactly matches the reviewed backup. Remote retrieval never overwrites local projects. Admin reads require identity verification through Supabase Auth's `/auth/v1/user` endpoint and the trusted `app_metadata.aurora_role=admin` claim; database RLS remains the final enforcement layer. Automatic sync and destructive restore are deliberately not enabled.
+
+
+## Admin workspace console
+The verified Admin page now mounts `AdminWorkspacePanel`. It independently checks the signed-in Supabase identity and trusted `app_metadata.aurora_role=admin` claim before requesting the admin workspace inventory. The initial console is intentionally read-only and shows record keys, revisions, timestamps, and top-level snapshot section names only; it does not render snapshot values, user workspaces, provider credentials, or secrets. Each request remains protected by the database RLS policies. The existing email-based navigation gate is only a UI gate and is not treated as authorization.
