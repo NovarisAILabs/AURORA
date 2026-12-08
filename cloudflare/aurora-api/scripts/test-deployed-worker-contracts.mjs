@@ -59,3 +59,40 @@ for (const value of ['0', '-1', '999', '60001', '1.5', 'abc']) {
 
 
 console.log('AURORA deployed Worker smoke-test input contracts passed.');
+
+
+const mediaSmokeScript = fileURLToPath(new URL('./test-deployed-media-search.mjs', import.meta.url));
+function runMedia(envOverrides = {}) {
+  const env = { ...process.env, ...envOverrides };
+  for (const key of ['AURORA_WORKER_URL', 'AURORA_MEDIA_SMOKE_TIMEOUT_MS']) {
+    if (!Object.hasOwn(envOverrides, key)) delete env[key];
+  }
+  return spawnSync(process.execPath, [mediaSmokeScript], {
+    encoding: 'utf8',
+    env,
+    timeout: 5000
+  });
+}
+const mediaMissing = runMedia({});
+assert.equal(mediaMissing.status, 2);
+assert.match(mediaMissing.stderr, /Set AURORA_WORKER_URL/);
+for (const value of [
+  'http://aurora-api.example.workers.dev',
+  'https://aurora-api.example.workers.dev/api',
+  'https://user:pass@aurora-api.example.workers.dev',
+  'https://aurora-api.example.workers.dev?debug=1',
+  'not-a-url'
+]) {
+  const result = runMedia({ AURORA_WORKER_URL: value });
+  assert.equal(result.status, 2, `Expected invalid media Worker origin to be rejected: ${value}`);
+  assert.match(result.stderr, /AURORA_WORKER_URL must be/);
+}
+for (const value of ['0', '4999', '90001', '1.5', 'abc']) {
+  const result = runMedia({
+    AURORA_WORKER_URL: 'https://aurora-api.example.workers.dev',
+    AURORA_MEDIA_SMOKE_TIMEOUT_MS: value
+  });
+  assert.equal(result.status, 2, `Expected invalid media smoke timeout to be rejected: ${value}`);
+  assert.match(result.stderr, /AURORA_MEDIA_SMOKE_TIMEOUT_MS must be/);
+}
+console.log('AURORA live media-search smoke-test input contracts passed.');
