@@ -15,7 +15,8 @@ for (const endpoint of [
   "https://images-api.nasa.gov/search?",
   "https://www.loc.gov/photos/?",
   "https://commons.wikimedia.org/w/api.php?",
-  "https://archive.org/advancedsearch.php?"
+  "https://archive.org/advancedsearch.php?",
+  "https://api.unsplash.com/search/photos?"
 ]) {
   assert.ok(source.includes(endpoint), "expected provider endpoint: " + endpoint);
 }
@@ -28,7 +29,7 @@ assert.match(source, /ARCHITECTURE_TERMS/, "architecture searches should use bui
 assert.match(source, /WILDLIFE_TERMS/, "architecture searches should reject unrelated wildlife results");
 assert.match(source, /relevanceScore/, "results should be ranked and filtered by relevance");
 assert.match(source, /UNSPLASH_ACCESS_KEY/, "Unsplash credentials should remain server-side");
-assert.match(source, /https:\\/\\/api\\.unsplash\\.com\\/search\\/photos/, "Unsplash should use its official search endpoint");
+assert.ok(source.includes("https://api.unsplash.com/search/photos?"), "Unsplash should use its official search endpoint");
 assert.match(source, /rightsNotice/, "results must retain rights guidance");
 assert.match(source, /keyHandling: "server-side-only"/, "provider status must not expose secrets");
 assert.match(source, /strategy: "free-first"/, "free providers must be the default strategy");
