@@ -2561,3 +2561,18 @@ html,body,#root,.app-shell{background-color:#0b0c12;color:#f0eff8}
 .message-code-toolbar button{display:inline-flex;align-items:center;gap:5px;padding:5px 8px;border:0;border-radius:7px;background:rgba(255,255,255,.07);color:#d6e6f1;font-size:10px;cursor:pointer}
 .message-code-toolbar button:hover{background:rgba(255,255,255,.14)}
 .message-code-shell .message-code-block{margin:0;border-radius:0}
+/* Mobile chat regression hardening: keep rich responses inside the viewport. */
+@media(max-width:600px){
+  .aurora-chat-thread,.aurora-chat-messages,.aurora-chat-message,.aurora-chat-answer,.message-rich-content{min-width:0;max-width:100%}
+  .aurora-chat-thread{overflow-x:hidden}
+  .aurora-chat-messages{width:100%;padding-inline:0}
+  .aurora-chat-answer,.message-rich-content{overflow-wrap:anywhere}
+  .message-table-wrap{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+  .message-table{min-width:420px;max-width:none}
+  .message-code-shell{max-width:100%;min-width:0}
+  .message-code-shell .message-code-block{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;font-size:12px}
+  .message-sources summary{min-width:0;flex-wrap:wrap}
+  .message-sources-hosts{max-width:100%;margin-left:0}
+  .aurora-visual-chart,.aurora-interactive-card,.structured-visual{min-width:0;max-width:100%}
+  .aurora-chat-composer-dock{padding-bottom:max(8px,env(safe-area-inset-bottom))}
+}
