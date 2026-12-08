@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { auroraApiUrl } from "../lib/aurora-native";
-import { AudioLines, Clapperboard, Music2, Palette, Download, Save, RefreshCw } from "lucide-react";
+import { AudioLines, Clapperboard, Music2, Palette, Image as ImageIcon, Download, Save, RefreshCw } from "lucide-react";
 
 const modes = [
+  { id: "image", label: "Image", icon: ImageIcon, description: "Generate an original image." },
   { id: "voiceover", label: "Voiceover", icon: AudioLines, description: "Turn approved narration into downloadable speech." },
   { id: "video", label: "Video", icon: Clapperboard, description: "Prepare a production brief and scene-by-scene storyboard." },
   { id: "music", label: "Music", icon: Music2, description: "Prepare a soundtrack brief with mood, genre and arrangement." },
@@ -13,6 +14,10 @@ function CreativeProductionStudio({ authSession, projectId, onSaveBrief }) {
   const [capabilities, setCapabilities] = useState(null);
   const [loadingCapabilities, setLoadingCapabilities] = useState(true);
   const [mode, setMode] = useState("voiceover");
+  const [imagePrompt, setImagePrompt] = useState("");
+  const [imageAspect, setImageAspect] = useState("1:1");
+  const [generatedImage, setGeneratedImage] = useState(null);
+  const [imageBusy, setImageBusy] = useState(false);
   const [voiceText, setVoiceText] = useState("");
   const [voice, setVoice] = useState("jessica");
   const [audioUrl, setAudioUrl] = useState("");
@@ -39,6 +44,32 @@ function CreativeProductionStudio({ authSession, projectId, onSaveBrief }) {
 
   useEffect(() => { refreshCapabilities(); }, []);
   useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl); }, [audioUrl]);
+
+  const generateImage = async () => {
+    if (!authSession?.access_token) { setNotice("Sign in before generating an image."); return; }
+    if (imagePrompt.trim().length < 8) { setNotice("Describe the image in at least 8 characters."); return; }
+    setImageBusy(true); setGeneratedImage(null); setNotice("Generating your image…");
+    try {
+      const response = await fetch(auroraApiUrl("/api/media-generate"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + authSession.access_token },
+        body: JSON.stringify({ prompt: imagePrompt.trim(), aspectRatio: imageAspect })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Image generation is not available.");
+      if (!data.image?.data || !["image/png", "image/jpeg", "image/webp"].includes(data.image.mimeType)) throw new Error("The image service returned an unsupported image.");
+      setGeneratedImage(data.image); setNotice("Image generated. Preview and download it when ready.");
+    } catch (error) { setNotice(error?.message || "Image generation failed."); }
+    finally { setImageBusy(false); }
+  };
+
+  const downloadImage = () => {
+    if (!generatedImage?.data) return;
+    const anchor = document.createElement("a");
+    anchor.href = "data:" + generatedImage.mimeType + ";base64," + generatedImage.data;
+    anchor.download = "aurora-generated-image." + (generatedImage.mimeType === "image/jpeg" ? "jpg" : generatedImage.mimeType === "image/webp" ? "webp" : "png");
+    document.body.appendChild(anchor); anchor.click(); anchor.remove();
+  };
 
   const generateVoiceover = async () => {
     if (!authSession?.access_token) { setNotice("Sign in before generating a voiceover."); return; }
@@ -119,6 +150,16 @@ function CreativeProductionStudio({ authSession, projectId, onSaveBrief }) {
       <span>Music generation: {loadingCapabilities ? "Checking…" : readiness("music")}</span>
     </div>
     {notice && <p className="clw-notice" role="status">{notice}</p>}
+    {mode === "image" && <div className="clw-grid">
+      <div className="clw-panel clw-wide">
+        <h4>AI image creator</h4>
+        <p className="clw-help">Uses the existing Gemini image-generation endpoint. Credentials remain server-side; generated images are previewed here and downloaded only when you choose.</p>
+        <label>Describe the image<textarea rows={5} maxLength={1800} value={imagePrompt} onChange={event => setImagePrompt(event.target.value)} placeholder="Describe the subject, composition, lighting, style and details…"/></label>
+        <label>Image shape<select value={imageAspect} onChange={event => setImageAspect(event.target.value)}><option value="1:1">Square</option><option value="16:9">Landscape</option><option value="9:16">Portrait</option><option value="4:3">Classic landscape</option><option value="3:4">Classic portrait</option></select></label>
+        <div className="clw-actions"><button className="clw-primary" onClick={generateImage} disabled={imageBusy || imagePrompt.trim().length < 8}>{imageBusy ? "Generating…" : "Generate image"}</button><button onClick={downloadImage} disabled={!generatedImage}><Download size={14}/> Download image</button></div>
+        {generatedImage && <div className="clw-generated-image"><img src={"data:" + generatedImage.mimeType + ";base64," + generatedImage.data} alt="AURORA generated image preview"/><small>Preview only. Save or download after review.</small></div>}
+      </div>
+    </div>}
     {mode === "voiceover" && <div className="clw-grid">
       <div className="clw-panel clw-wide">
         <h4>Text-to-speech voiceover</h4>
