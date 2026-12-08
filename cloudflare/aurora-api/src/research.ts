@@ -18,7 +18,7 @@ const SEARCH_STOPWORDS = new Set([
 ]);
 function searchTopic(query: string, context = ""): string {
  const value = String(query || "").trim();
- const followUp = /\\b(it|its|they|them|their|there|that|those|what about|and)\\b/i.test(value);
+ const followUp = /\b(it|its|they|them|their|there|that|those|what about|and)\b/i.test(value);
  const source = followUp && context.trim() ? context.slice(-500) + " " + value : value;
  const tokens = source.toLowerCase().match(/[a-z0-9][a-z0-9'-]*/g) || [];
  const topic = tokens.filter(token => !SEARCH_STOPWORDS.has(token)).join(" ").trim();
@@ -27,19 +27,19 @@ function searchTopic(query: string, context = ""): string {
 export function shouldSearchWeb(query: string): boolean {
  const value = String(query || "").trim();
  if (value.length < 3 || /^(hi|hello|hey|thanks|thank you|ok|okay)[!. ]*$/i.test(value)) return false;
- return /https?:\\/\\/|\\b(search|research|investigate|browse|look up|find online|on the internet|online sources|sources for|latest|current|recent|today|right now|this week|breaking|headlines|news about|price today|current price|release notes|official documentation|compare sources|fact check|verify)\\b/i.test(value);
+ return /https?:\/\/|\b(search|research|investigate|browse|look up|find online|on the internet|online sources|sources for|latest|current|recent|today|right now|this week|breaking|headlines|news about|price today|current price|release notes|official documentation|compare sources|fact check|verify)\b/i.test(value);
 }
 export function planSearchIntent(query: string, context = ""): SearchPlan {
- const raw=String(query||"").trim().replace(/\\s+/g," ").slice(0,500);
+ const raw=String(query||"").trim().replace(/\s+/g," ").slice(0,500);
  const topic=searchTopic(raw,context), value=(raw+" "+context).toLowerCase();
- const current=/\\b(latest|current|recent|today|right now|this week|breaking|news|price|release|202[5-9])\\b/i.test(value);
+ const current=/\b(latest|current|recent|today|right now|this week|breaking|news|price|release|202[5-9])\b/i.test(value);
  let intent:SearchIntentKind="general";
- if(/\\b(news|headlines|breaking|election|announcement|today|latest update)\\b/i.test(value))intent="current_events";
- else if(/\\b(amoeba|amoebae|biology|biological|cell|cells|organism|organisms|microbe|microbes|bacteria|bacterium|science|scientific|microscopy|physics|chemistry|anatomy|ecology|species|habitat|reproduction)\\b/i.test(value))intent="science";
- else if(/\\b(api|sdk|documentation|docs|framework|library|software|programming|javascript|typescript|python|cloudflare|supabase|github)\\b/i.test(value))intent="software";
- else if(/\\b(compare|versus|vs\\.?|difference|better|pros and cons|alternatives)\\b/i.test(raw))intent="comparison";
+ if(/\b(news|headlines|breaking|election|announcement|today|latest update)\b/i.test(value))intent="current_events";
+ else if(/\b(amoeba|amoebae|biology|biological|cell|cells|organism|organisms|microbe|microbes|bacteria|bacterium|science|scientific|microscopy|physics|chemistry|anatomy|ecology|species|habitat|reproduction)\b/i.test(value))intent="science";
+ else if(/\b(api|sdk|documentation|docs|framework|library|software|programming|javascript|typescript|python|cloudflare|supabase|github)\b/i.test(value))intent="software";
+ else if(/\b(compare|versus|vs\.?|difference|better|pros and cons|alternatives)\b/i.test(raw))intent="comparison";
  const queries:string[]=[];
- const add=(q:string)=>{const clean=q.trim().replace(/\\s+/g," ");if(clean.length>2&&!queries.includes(clean))queries.push(clean.slice(0,220));};
+ const add=(q:string)=>{const clean=q.trim().replace(/\s+/g," ");if(clean.length>2&&!queries.includes(clean))queries.push(clean.slice(0,220));};
  if(intent==="current_events"){add(raw);add(topic+" official latest update 2026");add(topic+" recent developments reliable sources");}
  else if(intent==="science"){add(raw);add(topic+" scientific explanation structure function characteristics");add(topic+" habitat classification evidence authoritative biology source");}
  else if(intent==="software"){add(raw);add(topic+" official documentation");add(topic+" latest release changelog compatibility");}
