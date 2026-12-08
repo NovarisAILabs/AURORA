@@ -14,7 +14,7 @@ const SEARCH_STOPWORDS = new Set([
  "a","an","the","is","are","was","were","be","been","to","of","for","in","on","at","by","with","from","and","or","but",
  "about","what","which","who","when","where","why","how","tell","me","please","can","you","could","would","should",
  "do","does","did","explain","research","search","find","look","up","online","web","internet","latest","current","recent",
- "today","now","this","that","these","those","it","its","their","them","give","show","need","want","some","more","information","details"
+ "today","now","this","that","these","those","it","its","their","them","give","show","need","want","some","more","information","details","something","pic","picture","photo","image"
 ]);
 function searchTopic(query: string, context = ""): string {
  const value = String(query || "").trim();
@@ -118,10 +118,10 @@ async function fallbackSearch(query:string):Promise<any|null>{
   if(!r.ok)return null;const html=await r.text(),results:any[]=[];
   const re=/<a[^>]+class=[\"'][^\"']*result__a[^\"']*[\"'][^>]+href=[\"']([^\"']+)[\"'][^>]*>([\s\S]*?)<\/a>/gi;let m;
   while((m=re.exec(html))&&results.length<8){
-    const title=m[2].replace(/<[^>]*>/g,' ').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/\\s+/g,' ').trim();
+    const title=m[2].replace(/<[^>]*>/g,' ').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/\s+/g,' ').trim();
     const tail=html.slice(re.lastIndex,re.lastIndex+1800);
-    const snippetMatch=tail.match(/class=["'][^"']*result__snippet[^"']*["'][^>]*>([\\s\\S]*?)<\\/(?:a|div)>/i);
-    const snippet=snippetMatch?snippetMatch[1].replace(/<[^>]*>/g,' ').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/\\s+/g,' ').trim():'';
+    const snippetMatch=tail.match(/class=["'][^"']*result__snippet[^"']*["'][^>]*>([\s\\S]*?)<\\/(?:a|div)>/i);
+    const snippet=snippetMatch?snippetMatch[1].replace(/<[^>]*>/g,' ').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/\s+/g,' ').trim():'';
     let target='';
     try{const u=new URL(m[1],'https://duckduckgo.com');target=u.searchParams.get('uddg')||u.href;target=safeUrl(target)||'';}catch{}
     if(target&&title&&!results.some(x=>x.url===target))results.push({title,url:target,snippet});
@@ -164,7 +164,7 @@ export async function handleResearch(request:Request,env:ResearchEnv):Promise<Re
     if(merged.length){
       const ranked=merged.map(item=>{
         const text=(item.title+' '+item.snippet).toLowerCase();
-        const terms=plan.topic.toLowerCase().split(/\\s+/).filter(Boolean);
+        const terms=plan.topic.toLowerCase().split(/\s+/).filter(Boolean);
         const score=terms.length?terms.filter(term=>text.includes(term)).length/terms.length:0;
         return {...item,relevanceScore:score};
       }).sort((a,b)=>b.relevanceScore-a.relevanceScore).slice(0,8);
