@@ -579,7 +579,7 @@ function BottomNav({ active, onNavigate }) {
   );
 }
 
-function AuroraChatExperience({ messages, draft, setDraft, onDraftChange, onSend, busy, notice, onNewChat, renderMessage, composerRef, onAttach, onVoice, listening, onStop, workflow, onNavigate }) {
+function AuroraChatExperience({ messages, draft, setDraft, onDraftChange, onSend, busy, notice, onNewChat, renderMessage, composerRef, onAttach, onVoice, listening, onStop, workflow, onNavigate, onSpeak, onStopSpeech, soundOn, speaking, onToggleSound }) {
   const [showHistory, setShowHistory] = useState(false);
   const [showCapabilities, setShowCapabilities] = useState(false);
   const [query, setQuery] = useState("");
@@ -592,6 +592,7 @@ function AuroraChatExperience({ messages, draft, setDraft, onDraftChange, onSend
       <button type="button" className="aurora-chat-brand" onClick={onNewChat} aria-label="New chat"><span className="aurora-chat-mark"><Sparkles size={17}/></span><strong>AURORA</strong><ChevronRight size={14}/><span>Chat</span></button>
       <div className="aurora-chat-top-actions">
         <button type="button" onClick={()=>setShowHistory(v=>!v)} aria-label="Search this conversation" title="Search this conversation"><Search size={18}/></button>
+        <button type="button" onClick={onToggleSound} aria-label={soundOn ? "Turn voice replies off" : "Turn voice replies on"} title={soundOn ? "Voice replies on" : "Voice replies off"} aria-pressed={soundOn}>{soundOn ? <Volume2 size={18}/> : <VolumeX size={18}/>}</button>
         <button type="button" onClick={onNewChat} aria-label="New chat" title="New chat"><SquarePen size={18}/></button>
       </div>
     </header>
@@ -611,7 +612,7 @@ function AuroraChatExperience({ messages, draft, setDraft, onDraftChange, onSend
         </div>
       </div> : <div className="aurora-chat-messages">
         {messages.map((message,index)=><article className={"aurora-chat-message "+(message.role==="user"?"is-user":"is-assistant")} key={message.id||index}>
-          {message.role==="user" ? <div className="aurora-chat-user-bubble">{message.content}</div> : <div className="aurora-chat-answer"><div className="aurora-chat-answer-label"><span><Sparkles size={14}/></span><strong>AURORA</strong></div>{renderMessage(message)}</div>}
+          {message.role==="user" ? <div className="aurora-chat-user-bubble">{message.content}</div> : <div className="aurora-chat-answer"><div className="aurora-chat-answer-label"><span><Sparkles size={14}/></span><strong>AURORA</strong><button type="button" className="aurora-chat-read-aloud" onClick={()=>speaking ? onStopSpeech?.() : onSpeak?.(String(message.content||""))} aria-label={speaking ? "Stop voice reply" : "Read this answer aloud"} title={speaking ? "Stop voice reply" : "Read aloud"}>{speaking ? <Square size={12}/> : <Volume2 size={14}/>}<small>{speaking ? "Stop" : "Read aloud"}</small></button></div>{renderMessage(message)}</div>}
         </article>)}
         {busy && <div className="aurora-chat-thinking"><span/><span/><span/> <small>AURORA is working</small></div>}
       </div>}
@@ -2765,6 +2766,11 @@ export default function App() {
                 onStop={() => { try { workflowAbortRef.current?.abort(); } catch {} }}
                 workflow={liveWorkflow}
                 onNavigate={navigate}
+                onSpeak={text => { void speak(text, { force: true }); }}
+                onStopSpeech={() => stopSpokenOutput()}
+                soundOn={soundOn}
+                speaking={speaking}
+                onToggleSound={() => setSoundOn(value => !value)}
               />
             </motion.div>
           )}
