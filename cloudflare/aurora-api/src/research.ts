@@ -120,7 +120,7 @@ async function fallbackSearch(query:string):Promise<any|null>{
   while((m=re.exec(html))&&results.length<8){
     const title=m[2].replace(/<[^>]*>/g,' ').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/\s+/g,' ').trim();
     const tail=html.slice(re.lastIndex,re.lastIndex+1800);
-    const snippetMatch=tail.match(/class=["'][^"']*result__snippet[^"']*["'][^>]*>([\s\\S]*?)<\\/(?:a|div)>/i);
+    const snippetMatch=tail.match(/class=["'][^"']*result__snippet[^"']*["'][^>]*>([\s\S]*?)<\/(?:a|div)>/i);
     const snippet=snippetMatch?snippetMatch[1].replace(/<[^>]*>/g,' ').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/\s+/g,' ').trim():'';
     let target='';
     try{const u=new URL(m[1],'https://duckduckgo.com');target=u.searchParams.get('uddg')||u.href;target=safeUrl(target)||'';}catch{}
