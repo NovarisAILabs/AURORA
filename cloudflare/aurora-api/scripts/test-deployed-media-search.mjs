@@ -14,7 +14,7 @@ try {
   }
   origin = parsed.origin;
 } catch (error) {
-  console.error(error.message);
+  console.error("AURORA_WORKER_URL must be a bare HTTPS origin.");
   process.exit(2);
 }
 
