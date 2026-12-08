@@ -8,7 +8,8 @@ const chat = fs.readFileSync("src/chat.ts", "utf8");
 assert.match(chat, /type:"generative-ui"/, "the chat model must know the native Generative UI schema");
 assert.match(chat, /component:"slider"/, "the model prompt must advertise supported interactive controls");
 assert.match(chat, /type:"mcp-app"/, "the model prompt must advertise the guarded embedded-app surface");
-assert.match(chat, /never invent, guess or derive one/, "MCP app URLs must come from trusted tool results");
+assert.match(chat, /live MCP tool results for this turn include an explicit app object/, "MCP app cards must be grounded in live MCP tool results");
+assert.match(chat, /never invent or derive them/, "MCP app metadata must never be fabricated");
 
 assert.match(app, /const sourceText = String\(content \|\| ""\)/,
   "source extraction must normalize content before collecting citations");
