@@ -10,7 +10,7 @@ assert.match(research, /type SearchIntentKind = "current_events" \| "science" \|
 assert.match(research, /scientific explanation structure function characteristics/);
 assert.match(research, /official documentation/);
 assert.match(research, /recent developments reliable sources/);
-assert.match(research, /Promise\.allSettled\(plan\.queries\.map\(term => fallbackSearch\(term\)\)\)/);
+assert.match(research, /Promise\.allSettled\(plan\.queries\.map\(term\s*=>\s*fallbackSearch\(term\)\)\)/);
 assert.match(research, /result__snippet/);
 assert.match(research, /AURORA_EXA_ENABLED!==\x27true\x27/, "optional Exa connector must stay off unless explicitly enabled");
 assert.match(research, /context=typeof input\?\.context===\x27string\x27/);
