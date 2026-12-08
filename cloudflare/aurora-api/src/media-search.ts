@@ -470,9 +470,7 @@ export async function handleMediaSearch(request: Request, env: MediaSearchEnv): 
   const registry = new Map(providerJobRegistry(query, type, env).map(job => [job.id, job]));
   const selectedPrimary = plan.primary.filter(id => registry.has(id));
   const selectedFallback = plan.fallback.filter(id => registry.has(id));
-  if (type === "all" && registry.has("internetArchiveVideos") &&
-      !selectedPrimary.includes("internetArchiveVideos") &&
-      !selectedFallback.includes("internetArchiveVideos")) selectedFallback.push("internetArchiveVideos");
+  // Video providers are selected only when the query explicitly asks for video/footage.
   const attempted: string[] = [];
   const providerErrors: Array<{ provider: string; error: string }> = [];
   let results: any[] = [];
