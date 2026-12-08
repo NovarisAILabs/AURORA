@@ -2417,3 +2417,55 @@ main.page-chat .aurora-streaming-cursor { display:inline-block; width:2px; heigh
   .aurora-chat-read-aloud{padding:5px 7px}
   .aurora-chat-read-aloud small{font-size:9px}
 }
+
+
+/* AURORA dark conversation theme: prevent legacy light-workspace rules from
+   washing out the main chat on mobile and desktop. */
+:root{color-scheme:dark;--aurora-ink:#f0eff8;--aurora-muted:#a0a4b8;--aurora-line:rgba(190,194,220,.13);--aurora-paper:#0b0c12;--aurora-panel:#151722}
+html,body,#root,.app-shell{background-color:#0b0c12;color:#f0eff8}
+.page-home,.page-chat,.page-home .home-screen,.page-chat .chat-screen,
+.aurora-chat-route{background:#0b0c12!important;color:#f0eff8!important}
+.page-home .home-copy h1,.page-home .home-copy h1 span,
+.page-chat .chat-title-wrap h1,.page-chat .chat-title-wrap h1 span,
+.aurora-chat-welcome h1{color:#f0eff8!important}
+.page-home .hero-subtitle,.page-home .welcome-kicker,.page-home .home-eyebrow,
+.page-chat .chat-title-wrap p,.page-chat .back-button,
+.aurora-chat-welcome p{color:#a0a4b8!important}
+.page-home .home-composer,.page-home .home-quick-card,.page-home .home-today-panel,
+.page-home .home-recent-item,.page-chat .chat-column,.page-chat .settings-panel,
+.page-chat .chat-composer,.page-chat .aurora-team-rail,.page-chat .aurora-mobile-team-preview,
+.aurora-chat-composer,.aurora-chat-history,.aurora-chat-prompts button{
+ background:#151722!important;border-color:rgba(190,194,220,.14)!important;color:#e9e8f2!important;
+ box-shadow:0 8px 28px rgba(0,0,0,.2)!important
+}
+.page-home .home-composer input,.page-chat .chat-composer input,
+.aurora-chat-composer textarea,.aurora-chat-history input{color:#f0eff8!important;background:transparent}
+.page-home .home-composer input::placeholder,.page-chat .chat-composer input::placeholder,
+.aurora-chat-composer textarea::placeholder{color:#81869c!important}
+.page-chat .message-bubble{background:#171a27!important;border-color:rgba(190,194,220,.13)!important}
+.page-chat .message-user .message-bubble,.aurora-chat-user-bubble{background:#242238!important;border-color:rgba(167,139,250,.2)!important;color:#f0eff8!important}
+.page-chat .message-bubble p,.page-chat .message-paragraph,
+.aurora-chat-answer,.aurora-chat-answer .message-rich-content,
+.aurora-chat-answer .message-paragraph,.aurora-chat-answer .message-heading,
+.aurora-chat-answer .message-list,.aurora-chat-answer .message-list li{color:#e5e4ef!important}
+.aurora-chat-topline{border-bottom-color:rgba(190,194,220,.13)!important}
+.aurora-chat-brand,.aurora-chat-top-actions button{color:#e4e1f2!important}
+.aurora-chat-mark,.aurora-chat-welcome-mark,.aurora-chat-answer-label span{background:rgba(167,139,250,.15)!important;color:#c4adff!important}
+.aurora-chat-prompts button{color:#e7e5f1!important}
+.aurora-chat-prompts button span{background:rgba(112,217,233,.12)!important;color:#70d9e9!important}
+.aurora-chat-answer-label{color:#a6a4bb!important}
+.aurora-chat-composer-dock{background:linear-gradient(180deg,transparent,#0b0c12 20%)!important}
+.aurora-chat-composer{border-color:rgba(190,194,220,.18)!important}
+.aurora-chat-composer-tools button,.aurora-chat-composer-hint{color:#a5a8ba!important}
+.aurora-chat-history{color:#e5e4ef!important}
+.aurora-chat-history>button{background:#202333!important;color:#e5e4ef!important}
+.aurora-chat-history input{border-color:rgba(190,194,220,.18)!important}
+.aurora-chat-answer .message-table-wrap,.aurora-chat-answer .structured-visual,
+.aurora-chat-answer .message-checklist{background:#151722!important;border-color:rgba(190,194,220,.14)!important;color:#e5e4ef!important}
+.aurora-chat-answer .message-heading{color:#f0eff8!important}
+.aurora-chat-notice{color:#f1c985!important}
+.aurora-chat-read-aloud{background:rgba(112,217,233,.09)!important;border-color:rgba(112,217,233,.18)!important;color:#9ce7ff!important}
+@media(max-width:700px){
+ .aurora-chat-route,.aurora-chat-page{background:#0b0c12!important}
+ .aurora-chat-page{padding-bottom:max(10px,env(safe-area-inset-bottom))}
+}
