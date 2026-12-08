@@ -155,7 +155,7 @@ function renderInlineText(text, keyPrefix) {
     const markdownLink = part.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/);
     if (markdownLink) {
       let citationHost = "";
-      try { citationHost = new URL(markdownLink[2]).hostname.replace(/^www\\./i, ""); } catch {}
+      try { citationHost = new URL(markdownLink[2]).hostname.replace(/^www\./i, ""); } catch {}
       const favicon = citationHost ? "https://www.google.com/s2/favicons?domain=" + encodeURIComponent(citationHost) + "&sz=32" : "";
       return <a key={key} className="message-citation-pill" href={markdownLink[2]} target="_blank" rel="noopener noreferrer" title={markdownLink[2]}>
         {favicon && <img src={favicon} alt="" loading="lazy" referrerPolicy="no-referrer" onError={event => { event.currentTarget.style.visibility = "hidden"; }}/>}
@@ -263,13 +263,13 @@ function FormattedMessage({ content, onChoice }) {
   });
   if (inCode) flushCode();
   flushList(); flushTasks(); flushTable();
-  const sourceRecords = [...String(content || "").matchAll(/\\[([^\\]]+)\\]\\((https?:\\/\\/[^)\\s]+)\\)/g)]
+  const sourceRecords = [...String(content || "").matchAll(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g)]
     .map(match => ({ title: match[1], url: match[2] }))
     .filter((item, index, all) => all.findIndex(other => other.url === item.url) === index)
     .slice(0, 8);
   const sourceGroups = sourceRecords.reduce((groups, item) => {
     try {
-      const host = new URL(item.url).hostname.replace(/^www\\./i, "");
+      const host = new URL(item.url).hostname.replace(/^www\./i, "");
       const current = groups.find(group => group.host === host);
       if (current) current.count += 1;
       else groups.push({ host, count: 1 });
@@ -282,7 +282,7 @@ function FormattedMessage({ content, onChoice }) {
       <summary><span className="message-sources-label">Sources</span><span className="message-sources-count">{sourceRecords.length}</span><span className="message-sources-hosts">{sourceGroups.slice(0, 3).map(group => group.host + (group.count > 1 ? " +" + (group.count - 1) : "")).join(" · ")}</span></summary>
       <div className="message-source-preview-list">{sourceRecords.map((source, index) => {
         let host = "Source";
-        try { host = new URL(source.url).hostname.replace(/^www\\./i, ""); } catch {}
+        try { host = new URL(source.url).hostname.replace(/^www\./i, ""); } catch {}
         return <a key={source.url + index} href={source.url} target="_blank" rel="noopener noreferrer" className="message-source-preview">
           <span className="message-source-preview-title">{source.title}</span><span className="message-source-preview-domain">{host} <ArrowUpRight size={12}/></span>
         </a>;
