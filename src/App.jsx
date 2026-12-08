@@ -295,7 +295,7 @@ function FormattedMessage({ content, onChoice, isStreaming = false, accessToken 
     if (task) { flushList(); taskItems.push({ text: task[2], checked: task[1].toLowerCase() === "x" }); return; }
     flushTasks();
     const structured = findStructuredBlock(trimmed);
-    if (structured) { flushList(); blocks.push(<StructuredVisual data={structured} onAction={onChoice} key={"visual-" + index} />); return; }
+    if (structured) { flushList(); blocks.push(<StructuredVisual data={structured} onAction={onChoice} accessToken={accessToken} key={"visual-" + index} />); return; }
     const bullet = trimmed.match(/^[-*]\s+(.+)/), numbered = trimmed.match(/^\d+[.)]\s+(.+)/);
     if (bullet || numbered) {
       const nextType = numbered ? "number" : "bullet";
