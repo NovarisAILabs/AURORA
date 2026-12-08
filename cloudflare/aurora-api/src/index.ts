@@ -328,10 +328,10 @@ export default {
       // CORS is not authentication: discovery contacts configured MCP servers
       // with their stored credentials, so require a verified AURORA account.
       const supabaseUrl = String(env.SUPABASE_URL || env.VITE_SUPABASE_URL || env.VITE_SUPABASE_API || "")
-        .trim().replace(/\\/$/, "").replace(/\\/(?:rest\\/v1|auth\\/v1)$/i, "");
+        .trim().replace(/\/$/, "").replace(/\/(?:rest\/v1|auth\/v1)$/i, "");
       const supabaseKey = String(env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY || "").trim();
       const authorization = request.headers.get("Authorization") || "";
-      const tokenMatch = authorization.match(/^Bearer\\s+([^\\s]+)$/i);
+      const tokenMatch = authorization.match(/^Bearer\s+([^\s]+)$/i);
       if (!supabaseUrl || !supabaseKey) return jsonWithHeaders({ error: "Account verification is not configured." }, headers, 503);
       if (!tokenMatch) return jsonWithHeaders({ error: "Sign in is required." }, headers, 401);
       try {
