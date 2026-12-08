@@ -238,6 +238,14 @@ try {
   await expectStatus('/api/media-search', 405, { method: 'POST' });
   await expectStatus('/api/media-search', 400, { method: 'GET', headers: { Origin: allowedOrigin } });
   await expectStatus('/api/media-search?q=x', 400, { method: 'GET', headers: { Origin: allowedOrigin } });
+  const mediaProviders = await expectStatus('/api/media-search?mode=providers', 200, { method: 'GET', headers: { Origin: allowedOrigin } });
+  const mediaProviderStatus = await mediaProviders.json();
+  assert.equal(mediaProviderStatus.keyHandling, 'server-side-only');
+  assert.equal(mediaProviderStatus.providers.wikimediaCommons, true);
+  assert.equal(mediaProviderStatus.providers.internetArchive, true);
+  assert.equal(mediaProviderStatus.providers.brave, false);
+  assert.equal(mediaProviderStatus.providers.pexels, false);
+  assert.equal(mediaProviderStatus.providers.unsplash, false);
 
   await expectStatus('/api/weather', 204, { method: 'OPTIONS', headers: { Origin: allowedOrigin } });
   await expectStatus('/api/weather', 403, { method: 'GET', headers: { Origin: 'https://untrusted.invalid' } });
