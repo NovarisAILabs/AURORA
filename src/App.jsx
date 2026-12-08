@@ -218,7 +218,7 @@ function FormattedMessage({ content, onChoice }) {
     const raw = codeLines.join("\n");
     const structured = findStructuredBlock(raw.trim());
     if (structured) blocks.push(<StructuredVisual data={structured} key={"visual-" + blocks.length} />);
-    else blocks.push(<pre className="message-code-block" key={"code-" + blocks.length}><code>{raw}</code></pre>);
+    else blocks.push(<div className="message-code-shell" key={"code-" + blocks.length}><div className="message-code-toolbar"><span>CODE</span><button type="button" onClick={() => { try { void navigator.clipboard?.writeText(raw); } catch {} }}><Copy size={12}/> Copy</button></div><pre className="message-code-block"><code>{raw}</code></pre></div>);
     codeLines = [];
   };
   const flushTable = () => {
