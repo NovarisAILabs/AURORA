@@ -375,31 +375,48 @@ function providerStatus(env: MediaSearchEnv) {
 
 type MediaIntent = "architecture" | "nature" | "space" | "historical" | "video" | "general";
 
-function classifyMediaIntent(query: string, type: string): MediaIntent {
-  if (type === "video") return "video";
+function classifyMediaIntents(query: string, type: string): MediaIntent[] {
+  if (type === "video") return ["video"];
   const tokens = new Set(searchTokens(query));
-  if ([...tokens].some(token => ["architecture", "architectural", "building", "buildings", "mosque", "palace", "house", "heritage"].includes(token))) return "architecture";
-  if ([...tokens].some(token => ["space", "nasa", "planet", "planets", "galaxy", "galaxies", "nebula", "astronomy", "moon", "mars", "earth", "satellite"].includes(token))) return "space";
-  if ([...tokens].some(token => ["historic", "historical", "archive", "archives", "vintage", "documentary", "manuscript", "newspaper", "old", "history"].includes(token))) return "historical";
-  if ([...tokens].some(token => ["animal", "animals", "wildlife", "nature", "bird", "birds", "elephant", "leopard", "forest", "ocean", "flower", "flowers", "plant", "plants"].includes(token))) return "nature";
-  return "general";
+  const intents: MediaIntent[] = [];
+  const has = (...terms: string[]) => terms.some(term => tokens.has(term));
+
+  if (has("architecture", "architectural", "building", "buildings", "mosque", "palace", "house", "heritage")) intents.push("architecture");
+  if (has("space", "nasa", "planet", "planets", "galaxy", "galaxies", "nebula", "astronomy", "moon", "mars", "earth", "satellite")) intents.push("space");
+  if (has("historic", "historical", "archive", "archives", "vintage", "documentary", "manuscript", "newspaper", "old", "history")) intents.push("historical");
+  if (has("animal", "animals", "wildlife", "nature", "bird", "birds", "elephant", "leopard", "forest", "ocean", "flower", "flowers", "plant", "plants")) intents.push("nature");
+  if (has("video", "videos", "footage", "clip", "clips", "film", "films", "recording", "recordings")) intents.push("video");
+
+  return intents.length ? intents : ["general"];
 }
 
-function providerPlan(intent: MediaIntent): { primary: string[]; fallback: string[]; target: number } {
+function providerPlan(intents: MediaIntent[]): { primary: string[]; fallback: string[]; target: number } {
   const plans: Record<MediaIntent, { primary: string[]; fallback: string[]; target: number }> = {
     architecture: { primary: ["wikimediaCommons", "openverse", "unsplash"], fallback: ["libraryOfCongress", "pexels", "internetArchive", "brave"], target: 7 },
     nature: { primary: ["unsplash", "pexels", "openverse"], fallback: ["wikimediaCommons", "nasa", "internetArchive", "brave"], target: 8 },
     space: { primary: ["nasa", "wikimediaCommons", "openverse"], fallback: ["unsplash", "libraryOfCongress", "internetArchive", "brave"], target: 7 },
     historical: { primary: ["libraryOfCongress", "wikimediaCommons", "internetArchive"], fallback: ["openverse", "unsplash", "brave", "pexels"], target: 7 },
-    video: { primary: ["wikimediaCommons", "internetArchiveVideos"], fallback: [], target: 4 },
+    video: { primary: ["wikimediaCommonsVideos", "internetArchiveVideos"], fallback: [], target: 4 },
     general: { primary: ["unsplash", "pexels", "openverse", "wikimediaCommons"], fallback: ["libraryOfCongress", "internetArchive", "brave"], target: 8 }
   };
-  return plans[intent];
+  const selected = intents.map(intent => plans[intent]);
+  return {
+    primary: [...new Set(selected.flatMap(plan => plan.primary))],
+    fallback: [...new Set(selected.flatMap(plan => plan.fallback))].filter(id =>
+      !selected.some(plan => plan.primary.includes(id))),
+    target: Math.max(...selected.map(plan => plan.target))
+  };
 }
 
 function providerJobRegistry(query: string, type: string, env: MediaSearchEnv): ProviderJob[] {
-  const jobs: ProviderJob[] = [
-    { id: "wikimediaCommons", run: () => searchProviderVariants(query, term => commonsSearch(term, type === "video" ? "video" : "image")) },
+  const jobs: ProviderJob[] = [];
+  if (type !== "video") jobs.push(
+    { id: "wikimediaCommons", run: () => searchProviderVariants(query, term => commonsSearch(term, "image")) }
+  );
+  if (type !== "image") jobs.push(
+    { id: "wikimediaCommonsVideos", run: () => searchProviderVariants(query, term => commonsSearch(term, "video")) }
+  );
+  jobs.push(
     { id: "openverse", run: () => searchProviderVariants(query, openverseImageSearch) },
     { id: "nasa", run: () => searchProviderVariants(query, nasaImageSearch) },
     { id: "libraryOfCongress", run: () => searchProviderVariants(query, libraryOfCongressImageSearch) },
@@ -448,12 +465,14 @@ export async function handleMediaSearch(request: Request, env: MediaSearchEnv): 
   const type = (["all", "image", "video"].includes(requestedType) ? requestedType : "all") as "all" | MediaKind;
   if (query.length < 2) return json({ error: "Describe the image or video you need." }, headers, 400);
 
-  const intent = classifyMediaIntent(query, type);
-  const plan = providerPlan(intent);
+  const intents = classifyMediaIntents(query, type);
+  const plan = providerPlan(intents);
   const registry = new Map(providerJobRegistry(query, type, env).map(job => [job.id, job]));
   const selectedPrimary = plan.primary.filter(id => registry.has(id));
   const selectedFallback = plan.fallback.filter(id => registry.has(id));
-  if (type === "all" && registry.has("internetArchiveVideos")) selectedFallback.push("internetArchiveVideos");
+  if (type === "all" && registry.has("internetArchiveVideos") &&
+      !selectedPrimary.includes("internetArchiveVideos") &&
+      !selectedFallback.includes("internetArchiveVideos")) selectedFallback.push("internetArchiveVideos");
   const attempted: string[] = [];
   const providerErrors: Array<{ provider: string; error: string }> = [];
   let results: any[] = [];
@@ -488,7 +507,7 @@ export async function handleMediaSearch(request: Request, env: MediaSearchEnv): 
   const providersUsed = [...new Set(unique.map((item: any) => item.provider))];
 
   return json({
-    query, type, intent, searchQueries: expandedQueries(query), strategy: "intent-routed-adaptive",
+    query, type, intent: intents[0], intents, searchQueries: expandedQueries(query), strategy: "intent-routed-adaptive",
     providerPlan: { primary: selectedPrimary, fallback: selectedFallback, attempted, used: providersUsed,
       fallbackTriggered: attempted.some(id => selectedFallback.includes(id)) },
     source: providersUsed, providers: providerStatus(env), failedProviders, providerErrors, results: unique,
