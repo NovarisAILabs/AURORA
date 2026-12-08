@@ -38,6 +38,7 @@ import { createAuroraDataInventory } from "./aurora-data-inventory";
 import { createAuroraRoutineScheduler } from "./aurora-routine-scheduler";
 import { createAuroraSupabaseMemoryAdapter } from "./aurora-supabase-memory-adapter";
 import { createAuroraSupabaseEnvironmentAdapter } from "./aurora-supabase-environment-adapter.js";
+import { createAuroraSupabaseWorkspaceAdapter } from "./aurora-supabase-workspace-adapter.js";
 import { auroraSecureStorage as nativeSecureStorage, auroraReminder } from "../lib/aurora-secure-storage";
 import { createAuroraSecureStore } from "./aurora-secure-store";
 import { createAuroraProtectedMemory } from "./aurora-protected-memory";
@@ -96,6 +97,20 @@ const supabaseMemoryAdapter = createAuroraSupabaseMemoryAdapter({
   }
 });
 const supabaseEnvironmentAdapter = createAuroraSupabaseEnvironmentAdapter({
+  url: appEnv.VITE_SUPABASE_URL || appEnv.VITE_SUPABASE_API || "",
+  anonKey: appEnv.VITE_SUPABASE_ANON_KEY || "",
+  getAccessToken: async () => {
+    try {
+      if (nativeSecureStorage.isAvailable()) {
+        const saved = await nativeSecureStorage.get("auth.session");
+        return saved.found && saved.value ? JSON.parse(saved.value)?.access_token || null : null;
+      }
+      const session = JSON.parse(globalThis.localStorage?.getItem("aurora-auth-session") || "null");
+      return session?.access_token || null;
+    } catch { return null; }
+  }
+});
+const supabaseWorkspaceAdapter = createAuroraSupabaseWorkspaceAdapter({
   url: appEnv.VITE_SUPABASE_URL || appEnv.VITE_SUPABASE_API || "",
   anonKey: appEnv.VITE_SUPABASE_ANON_KEY || "",
   getAccessToken: async () => {
@@ -879,6 +894,7 @@ async function routeMessage(text, options = {}) {
 
 const auroraRuntime = Object.freeze({
   workspace: workspaceStore,
+  workspaceCloud: supabaseWorkspaceAdapter,
   layers: auroraLayerRegistry,
   actions: actionEngine,
   approvals: approvalBroker,
