@@ -22,6 +22,7 @@ import AuroraWorkspace from "./components/AuroraWorkspace.jsx";
 import { readArtifactProjectFile } from "./components/AuroraArtifactWorkspace.jsx";
 import { AuroraGenerativeCard, AuroraMcpAppCard } from "./components/AuroraGenerativeUI.jsx";
 import { parseStreamingMarkdown } from "./core/aurora-stream-markdown.js";
+import { highlightAuroraCode } from "./core/aurora-code-highlight.js";
 import { inferArtifactRequest, isArtifactPreviewIntent, buildArtifactFromReply, artifactFileContext, inspectArtifactHosting } from "./core/aurora-artifact-engine.js";
 import AgentWorkspace from "./components/AgentWorkspace.jsx";
 import AgentWorkspaceBoundary from "./components/AgentWorkspaceBoundary.jsx";
@@ -235,7 +236,7 @@ function FormattedMessage({ content, onChoice, isStreaming = false }) {
     }
   }
   const blocks = [];
-  let listItems = [], listType = "", taskItems = [], codeLines = [], inCode = false, tableRows = [];
+  let listItems = [], listType = "", taskItems = [], codeLines = [], codeLanguage = "", inCode = false, tableRows = [];
   const flushList = () => {
     if (!listItems.length) return;
     const ListTag = listType === "number" ? "ol" : "ul";
@@ -247,13 +248,16 @@ function FormattedMessage({ content, onChoice, isStreaming = false }) {
     blocks.push(<InteractiveChecklist items={taskItems} key={"tasks-" + blocks.length}/>);
     taskItems = [];
   };
-  const flushCode = () => {
+  const flushCode = (closed = false) => {
     if (!codeLines.length) return;
     const raw = codeLines.join("\n");
     const structured = findStructuredBlock(raw.trim());
     if (structured) blocks.push(<StructuredVisual data={structured} onAction={onChoice} key={"visual-" + blocks.length} />);
-    else blocks.push(<div className={"message-code-shell" + (isStreaming && markdownAst.blocks.at(-1)?.type === "code" && !markdownAst.blocks.at(-1)?.complete ? " is-streaming" : "")} key={"code-" + blocks.length}><div className="message-code-toolbar"><span>CODE</span><button type="button" onClick={() => { try { void navigator.clipboard?.writeText(raw); } catch {} }}><Copy size={12}/> Copy</button></div><pre className="message-code-block"><code>{raw}</code></pre></div>);
-    codeLines = [];
+    else {
+      const highlighted = closed ? highlightAuroraCode(raw, codeLanguage) : null;
+      blocks.push(<div className={"message-code-shell" + (!closed ? " is-streaming" : "")} data-language={codeLanguage || "plain"} key={"code-" + blocks.length}><div className="message-code-toolbar"><span>{(codeLanguage || "CODE").toUpperCase()}</span><button type="button" onClick={() => { try { void navigator.clipboard?.writeText(raw); } catch {} }}><Copy size={12}/> Copy</button></div><pre className="message-code-block"><code>{highlighted ? highlighted.map((token, index) => <span className={"code-token code-token-" + token.type} key={index}>{token.value}</span>) : raw}</code></pre></div>);
+    }
+    codeLines = []; codeLanguage = "";
   };
   const flushTable = () => {
     if (!tableRows.length) return;
@@ -276,8 +280,8 @@ function FormattedMessage({ content, onChoice, isStreaming = false }) {
     if (skipFlow && index > flowEnd) skipFlow = false;
     if (/^\s*\x60{3}/.test(line)) {
       flushList(); flushTasks(); flushTable();
-      if (inCode) { flushCode(); inCode = false; }
-      else { inCode = true; codeLines = []; }
+      if (inCode) { flushCode(true); inCode = false; }
+      else { inCode = true; codeLines = []; codeLanguage = line.match(/^\s*\x60{3}([\w.+-]*)/)?.[1] || ""; }
       return;
     }
     if (inCode) { codeLines.push(line); return; }
@@ -305,7 +309,7 @@ function FormattedMessage({ content, onChoice, isStreaming = false }) {
     else if (/^>\s?/.test(trimmed)) blocks.push(<blockquote className="message-quote" key={"quote-" + index}>{renderInlineText(trimmed.replace(/^>\s?/, ""), "quote-" + index)}</blockquote>);
     else blocks.push(<p className={"message-paragraph" + (/!\[[^\]]*\]\(https?:\/\/[^)\s]+\)/.test(trimmed) ? " message-image-carousel" : "")} key={"paragraph-" + index}>{renderInlineText(trimmed, "p-" + index)}</p>);
   });
-  if (inCode) flushCode();
+  if (inCode) flushCode(false);
   flushList(); flushTasks(); flushTable();
   // Images and fenced code examples are content, not citations. Exclude them
   // before collecting links so the Sources drawer only lists actual references.
