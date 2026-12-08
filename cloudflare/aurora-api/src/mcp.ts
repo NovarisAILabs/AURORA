@@ -485,17 +485,22 @@ async function appRpc(server: Connector, method: string, params: Record<string, 
 export async function discoverMcpApps(env: Env) {
   const configured = connectors(env).filter(server => server.enabled && Boolean(server.url));
   const settled = await Promise.allSettled(configured.map(async server => {
-    const { result: listed } = await appRpc(server, "tools/list");
+    const [{ result: listed }, { result: resourceList }] = await Promise.all([
+      appRpc(server, "tools/list"), appRpc(server, "resources/list")
+    ]);
+    const resources = Array.isArray(resourceList?.resources) ? resourceList.resources : [];
     const apps = [];
     for (const tool of Array.isArray(listed?.tools) ? listed.tools : []) {
       const ui = tool?._meta?.ui;
       const resourceUri = typeof ui?.resourceUri === "string" ? ui.resourceUri.trim() : "";
       if (!resourceUri.startsWith("ui://") || resourceUri.length > 2048) continue;
+      const resource = resources.find((entry: any) => entry?.uri === resourceUri && /text\/html/i.test(String(entry.mimeType || "")));
+      if (!resource) continue;
       apps.push({
         serverId: server.id, serverLabel: server.label,
         toolName: String(tool.name || "").slice(0, 120),
-        resourceUri, title: String(ui.title || tool.title || tool.name || server.label).slice(0, 100),
-        csp: ui.csp && typeof ui.csp === "object" ? ui.csp : {},
+        resourceUri, title: String(ui.title || resource.name || tool.title || tool.name || server.label).slice(0, 100),
+        csp: resource?._meta?.ui?.csp || ui.csp || {},
         requiresApproval: true
       });
     }
@@ -504,27 +509,37 @@ export async function discoverMcpApps(env: Env) {
   const apps = settled.flatMap(item => item.status === "fulfilled" ? item.value : []);
   return { discoveredAt: new Date().toISOString(), scannedConnectors: configured.length, apps: apps.slice(0, 40) };
 }
-
 export async function readMcpAppResource(env: Env, serverId: string, resourceUri: string) {
   const server = findConnector(env, serverId);
   if (!server) throw new Error("Connected MCP server is unavailable.");
   const uri = String(resourceUri || "").trim();
   if (!uri.startsWith("ui://") || uri.length > 2048) throw new Error("Invalid MCP UI resource URI.");
+  const [{ result: listed }, { result: resourceList }] = await Promise.all([
+    appRpc(server, "tools/list"), appRpc(server, "resources/list")
+  ]);
+  const linked = (Array.isArray(listed?.tools) ? listed.tools : []).some((tool: any) => tool?._meta?.ui?.resourceUri === uri);
+  const resource = (Array.isArray(resourceList?.resources) ? resourceList.resources : [])
+    .find((entry: any) => entry?.uri === uri && /text\/html/i.test(String(entry.mimeType || "")));
+  if (!linked || !resource) throw new Error("This UI resource is not declared by a connected MCP app tool.");
   const { result } = await appRpc(server, "resources/read", { uri });
   const contents = Array.isArray(result?.contents) ? result.contents : [];
-  const item = contents.find((entry: any) => typeof entry?.text === "string" && /html/i.test(String(entry.mimeType || "text/html")));
+  const item = contents.find((entry: any) => typeof entry?.text === "string" && /html/i.test(String(entry.mimeType || resource.mimeType || "")));
   if (!item) throw new Error("MCP UI resource did not return HTML content.");
   const html = String(item.text).slice(0, 1_500_000);
   if (!html.trim() || !/<html[\s>]/i.test(html)) throw new Error("MCP UI resource is not a valid HTML document.");
-  return { html, mimeType: String(item.mimeType || "text/html;profile=mcp-app"), csp: item?._meta?.ui?.csp || {} };
+  return { html, mimeType: String(item.mimeType || resource.mimeType || "text/html;profile=mcp-app"), csp: resource?._meta?.ui?.csp || {} };
 }
-
 export async function callMcpAppTool(env: Env, serverId: string, resourceUri: string, toolName: string, args: unknown) {
   const server = findConnector(env, serverId);
   if (!server) throw new Error("Connected MCP server is unavailable.");
   const uri = String(resourceUri || "").trim(), name = String(toolName || "").trim();
   if (!uri.startsWith("ui://") || uri.length > 2048 || !name || name.length > 128) throw new Error("Invalid MCP app tool request.");
-  const { result: listed, send } = await appRpc(server, "tools/list");
+  const [{ result: listed }, { result: resourceList }] = await Promise.all([
+    appRpc(server, "tools/list"), appRpc(server, "resources/list")
+  ]);
+  const resourceExists = (Array.isArray(resourceList?.resources) ? resourceList.resources : [])
+    .some((entry: any) => entry?.uri === uri && /text\/html/i.test(String(entry.mimeType || "")));
+  if (!resourceExists) throw new Error("MCP app resource is no longer declared by the server.");
   const tool = (Array.isArray(listed?.tools) ? listed.tools : []).find((entry: any) => {
     if (entry?.name !== name) return false;
     const ui = entry?._meta?.ui;
@@ -535,6 +550,7 @@ export async function callMcpAppTool(env: Env, serverId: string, resourceUri: st
   if (!args || typeof args !== "object" || Array.isArray(args)) throw new Error("Tool arguments must be an object.");
   const encoded = JSON.stringify(args);
   if (encoded.length > 12000) throw new Error("Tool arguments exceed the request limit.");
+  const { send } = await appRpc(server, "tools/list");
   const result = await send("tools/call", { name, arguments: args });
   if (result?.isError) throw new Error("MCP app tool returned an error.");
   return result;
