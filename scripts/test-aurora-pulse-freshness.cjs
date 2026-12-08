@@ -11,7 +11,7 @@ assert.match(app, /status\s*:\s*"STATUS UPDATE"/);
 assert.match(app, /data\.type === "status" &&/);
 assert.match(app, /buildPulseStatusCard\(liveToolResult, "AURORA tool status"\)/);
 assert.match(app, /buildPulseStatusCard\(\{ error: error\?\.message/);
-assert.match(app, /"flow", "card", "live", "research", "action", "map", "metrics", "status", "checklist"\]\.includes\(parsed\.type\)/);
+assert.match(app, /"flow", "diagram", "chart", "interactive", "card", "live", "research", "action", "map", "metrics", "status", "checklist"\]\.includes\(parsed\.type\)/);
 assert.match(css, /\.aurora-status-detail/);
 assert.match(css, /\.aurora-status-error/);
 assert.match(css, /\.aurora-status-stale/);
