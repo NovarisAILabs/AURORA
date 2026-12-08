@@ -578,8 +578,9 @@ function BottomNav({ active, onNavigate }) {
   );
 }
 
-function AuroraChatExperience({ messages, draft, setDraft, onDraftChange, onSend, busy, notice, onNewChat, renderMessage, composerRef, onAttach, onVoice, listening, onStop, workflow }) {
+function AuroraChatExperience({ messages, draft, setDraft, onDraftChange, onSend, busy, notice, onNewChat, renderMessage, composerRef, onAttach, onVoice, listening, onStop, workflow, onNavigate }) {
   const [showHistory, setShowHistory] = useState(false);
+  const [showCapabilities, setShowCapabilities] = useState(false);
   const [query, setQuery] = useState("");
   const scrollRef = useRef(null);
   useEffect(() => { if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight; }, [messages, busy]);
@@ -617,10 +618,13 @@ function AuroraChatExperience({ messages, draft, setDraft, onDraftChange, onSend
     {notice && <div className="aurora-chat-notice" role="status">{notice}</div>}
     <div className="aurora-chat-composer-dock">
       {workflow?.status==="working" && <div className="aurora-chat-workline"><span className="aurora-chat-workdot"/> Working through your request</div>}
+      {showCapabilities && <ChatboxPluginDrawer variant="drawer" onClose={() => setShowCapabilities(false)} onUse={value => { setDraft(value); setShowCapabilities(false); requestAnimationFrame(() => composerRef?.current?.focus()); }} onNavigate={() => { setShowCapabilities(false); onNavigate?.("agents"); }} />}
       <form className="aurora-chat-composer" onSubmit={submit}>
         <textarea ref={composerRef} value={draft} onChange={onDraftChange} onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();submit(event);}}} rows={1} placeholder="Message AURORA…" aria-label="Message AURORA" disabled={busy}/>
         <div className="aurora-chat-composer-tools">
           <button type="button" onClick={onAttach} aria-label="Add attachment" title="Add attachment"><Plus size={20}/></button>
+          <button type="button" className="aurora-chat-tool-trigger" onClick={() => setShowCapabilities(value => !value)} aria-expanded={showCapabilities} aria-label="Open AURORA tools" title="Tools, plugins and agents"><Settings2 size={18}/><span>Tools</span></button>
+          <button type="button" className="aurora-chat-tool-trigger aurora-chat-map-trigger" onClick={() => onNavigate?.("maps")} aria-label="Open Maps" title="Open AURORA Maps"><MapPinned size={18}/><span>Maps</span></button>
           <span className="aurora-chat-composer-hint">AURORA can make mistakes. Check important information.</span>
           <div className="aurora-chat-composer-right">
             <button type="button" className={listening?"is-listening":""} onClick={onVoice} aria-label={listening?"Stop voice input":"Voice input"}><Mic size={18}/></button>
@@ -2744,6 +2748,7 @@ export default function App() {
                 listening={listening}
                 onStop={() => { try { workflowAbortRef.current?.abort(); } catch {} }}
                 workflow={liveWorkflow}
+                onNavigate={navigate}
               />
             </motion.div>
           )}

@@ -2334,3 +2334,63 @@ main.page-chat .aurora-streaming-cursor { display:inline-block; width:2px; heigh
 .aurora-interactive-detail summary{padding:12px 14px;font-size:13px;font-weight:650;cursor:pointer;color:#203841}
 .aurora-interactive-detail>div{padding:0 14px 13px;font-size:12px;line-height:1.6;color:#52636c;white-space:pre-wrap}
 @media(max-width:480px){.aurora-visual-chart,.aurora-interactive-card{padding:13px}.aurora-chart-row{grid-template-columns:68px minmax(55px,1fr) auto;gap:7px}.aurora-chart-label,.aurora-chart-value{font-size:10px}}
+
+
+/* AURORA chat — align the conversation workspace with the shared dark glass system. */
+.aurora-chat-route{width:100%;min-width:0}
+.main-layout.page-home{background:transparent}
+.aurora-chat-page{
+  width:min(100%,1120px);min-height:calc(100dvh - 181px);margin:0 auto;padding:0 clamp(16px,3vw,30px) 18px;
+  color:#edf5ff;background:transparent;color-scheme:dark;
+}
+.aurora-chat-topline{border-bottom:1px solid rgba(151,184,231,.12)}
+.aurora-chat-brand,.aurora-chat-top-actions button{color:#dceaff}
+.aurora-chat-brand>span:last-child{color:#8fa4c2}
+.aurora-chat-mark,.aurora-chat-welcome-mark{color:#a9a0ff;background:linear-gradient(145deg,rgba(110,92,255,.2),rgba(56,190,255,.12));border:1px solid rgba(142,133,255,.22)}
+.aurora-chat-top-actions button:hover{background:rgba(93,132,190,.14)}
+.aurora-chat-thread{scrollbar-color:rgba(126,157,205,.35) transparent}
+.aurora-chat-welcome h1{color:#f0f5ff}
+.aurora-chat-welcome p{color:#9aabc5}
+.aurora-chat-prompts button{
+  border-color:rgba(139,171,220,.16);background:linear-gradient(145deg,rgba(17,29,51,.86),rgba(9,17,32,.9));
+  color:#dceaff;box-shadow:0 8px 24px rgba(0,0,0,.12)
+}
+.aurora-chat-prompts button:hover{border-color:rgba(111,174,255,.38);background:linear-gradient(145deg,rgba(24,43,73,.94),rgba(12,23,43,.96))}
+.aurora-chat-prompts button span,.aurora-chat-answer-label span{background:rgba(93,157,235,.14);color:#83dfff}
+.aurora-chat-prompts button>svg{color:#8ba5c7}
+.aurora-chat-user-bubble{background:linear-gradient(135deg,rgba(47,92,155,.42),rgba(84,73,158,.32));border:1px solid rgba(130,165,225,.16);color:#f0f5ff}
+.aurora-chat-answer,.aurora-chat-answer .message-rich-content{color:#dce7f7}
+.aurora-chat-answer-label{color:#9fb4d2}
+.aurora-chat-answer .message-heading{color:#f0f5ff}
+.aurora-chat-answer .message-table-wrap,.aurora-chat-answer .structured-visual,.aurora-chat-answer .message-checklist{
+  border-color:rgba(139,171,220,.18);background:rgba(12,22,40,.82);color:#dce7f7
+}
+.aurora-chat-answer .message-table-wrap table{color:#dce7f7}
+.aurora-chat-thinking{color:#9aabc5}
+.aurora-chat-thinking span,.aurora-chat-workdot{background:#8d83ff}
+.aurora-chat-composer-dock{background:linear-gradient(180deg,transparent,rgba(5,8,18,.96) 22%)}
+.aurora-chat-composer{
+  border-color:rgba(139,171,220,.22);background:linear-gradient(145deg,rgba(15,27,48,.97),rgba(8,15,29,.98));
+  box-shadow:0 12px 36px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.035)
+}
+.aurora-chat-composer textarea{color:#edf5ff}
+.aurora-chat-composer textarea::placeholder{color:#8294af}
+.aurora-chat-composer-tools button{color:#a9bdd8}
+.aurora-chat-composer-tools button:hover{background:rgba(99,147,210,.15);color:#f0f6ff}
+.aurora-chat-composer-tools .aurora-chat-send{background:linear-gradient(135deg,#4c9fff,#806cf0);color:#fff}
+.aurora-chat-composer-hint{color:#7f91ad}
+.aurora-chat-tool-trigger{display:flex!important;grid-auto-flow:column;gap:6px;width:auto!important;height:32px!important;padding:0 10px!important;border:1px solid rgba(132,170,225,.18)!important;border-radius:10px!important;background:rgba(81,121,181,.1)!important;color:#b8cbea!important;font-size:11px}
+.aurora-chat-tool-trigger:hover{border-color:rgba(122,176,255,.38)!important;background:rgba(81,121,181,.2)!important}
+.aurora-chat-tool-trigger span{display:inline}
+.aurora-chat-map-trigger{color:#a9dfff!important}
+.aurora-chat-history{border-color:rgba(139,171,220,.2);background:#0c1729;color:#e7f0ff}
+.aurora-chat-history input{background:#081221;color:#e7f0ff;border:1px solid rgba(139,171,220,.2)}
+.aurora-chat-notice{color:#f0c77b}
+@media(max-width:560px){
+ .aurora-chat-page{min-height:calc(100dvh - 145px);padding-inline:12px}
+ .aurora-chat-prompts{grid-template-columns:1fr}
+ .aurora-chat-tool-trigger{padding:0 8px!important}
+ .aurora-chat-tool-trigger span{font-size:10px}
+ .aurora-chat-composer-hint{display:none}
+ .aurora-chat-composer-tools{gap:5px}
+}
