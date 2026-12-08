@@ -1,5 +1,5 @@
 import { handleChat } from './chat';
-import { getMcpStatus } from './mcp';
+import { getMcpStatus, discoverMcpAppOrigins } from './mcp';
 import { researchMemoryConfigured } from './research-memory';
 import { providerCatalog } from './model-router';
 import type { ProviderEnvironment } from './provider-registry';
@@ -319,6 +319,15 @@ export default {
 
     // Preserve Vercel rewrite aliases so existing clients can move to the
     // Cloudflare origin without changing their endpoint paths.
+    if (url.pathname === "/api/mcp/app-origins") {
+      const headers = corsHeaders(request, env, "GET, OPTIONS");
+      const origin = request.headers.get("Origin") || "";
+      if (origin && !headers.has("Access-Control-Allow-Origin")) return jsonWithHeaders({ error: "Origin not allowed." }, headers, 403);
+      if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
+      if (request.method !== "GET") return jsonWithHeaders({ error: "Use GET." }, headers, 405);
+      try { return jsonWithHeaders(await discoverMcpAppOrigins(env), headers); }
+      catch { return jsonWithHeaders({ error: "MCP app origin discovery is temporarily unavailable." }, headers, 503); }
+    }
     if (url.pathname === "/api/health") return handleMetadata(request, env, "health");
     if (url.pathname === "/api/public-config") return handleMetadata(request, env, "public-config");
     if (url.pathname === "/api/models") return handleMetadata(request, env, "models");
