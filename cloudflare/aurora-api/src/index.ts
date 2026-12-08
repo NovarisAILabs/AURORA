@@ -13,6 +13,7 @@ import { handleVoices } from './voices';
 import { handleWeather } from './weather';
 import { handleVoiceText } from './voicetext';
 import { handleMediaSearch } from './media-search';
+import { handleCreativeCapabilities, handleCreativeGenerate, handleCreativeVideoTask } from './creative';
 import { handleAdmin, handleAdminCode, handleVersionedChat } from './admin';
 import { handleAgentFactory, handlePublishedAgentCatalog, handleAgentOutcome, runScheduledAgentFactory, AuroraAgentFactoryDurableObject } from './agent-factory';
 export { AuroraAgentFactoryDurableObject };
@@ -359,30 +360,10 @@ export default {
       return proxyToLegacy(request, env);
     }
 
-    if (url.pathname === "/api/creative-capabilities") {
-      const headers = corsHeaders(request, env, "GET, OPTIONS");
-      const origin = request.headers.get("Origin") || "";
-      if (origin && !headers.has("Access-Control-Allow-Origin")) return jsonWithHeaders({ error: "Origin not allowed." }, headers, 403);
-      if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
-      if (request.method !== "GET") return jsonWithHeaders({ error: "Use GET." }, headers, 405);
-      const authReady = Boolean((env.SUPABASE_URL || env.VITE_SUPABASE_URL || env.VITE_SUPABASE_API) && (env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY));
-      const imageReady = authReady && Boolean(env.GEMINI_API_KEY);
-      const voiceKeyReady = Boolean(env.ELEVENLABS_API_KEY || env.ELEVENLAB_API_KEY);
-      const voiceIdReady = Boolean(env.ELEVENLABS_VOICE_ID || env.ELEVENLAB_VOICE_ID || env.ELEVENLABS_JESSICA_VOICE_ID || env.ELEVENLABS_BELLA_VOICE_ID || env.ELEVENLABS_LAURA_VOICE_ID || env.ELEVENLABS_LUCIAN_VOICE_ID);
-      const voiceReady = authReady && voiceKeyReady && voiceIdReady;
-      return jsonWithHeaders({
-        service: "AURORA Creative Production",
-        credentialValuesExposed: false,
-        accountServiceReady: authReady,
-        capabilities: {
-          image: { ready: imageReady, status: imageReady ? "configured" : "credentials-needed", provider: "Gemini" },
-          design: { ready: imageReady, status: imageReady ? "configured" : "credentials-needed", provider: "Gemini image generation" },
-          voiceover: { ready: voiceReady, status: voiceReady ? "configured" : "credentials-needed", provider: "ElevenLabs" },
-          video: { ready: false, status: "adapter-pending", provider: null },
-          music: { ready: false, status: "adapter-pending", provider: null }
-        }
-      }, headers);
-    }
+    if (url.pathname === "/api/creative-capabilities") return handleCreativeCapabilities(request, env);
+    if (url.pathname === "/api/creative-generate") return handleCreativeGenerate(request, env);
+    if (url.pathname === "/api/creative-video-task") return handleCreativeVideoTask(request, env);
+    if (url.pathname === "/api/creative-video-download") return handleCreativeVideoTask(request, env, true);
 
     if (url.pathname === "/api/media-generate") {
       const mediaConfigured = Boolean((env.SUPABASE_URL || env.VITE_SUPABASE_URL || env.VITE_SUPABASE_API) && (env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY) && env.GEMINI_API_KEY);
