@@ -289,15 +289,15 @@ async function unsplashImageSearch(query: string, env: MediaSearchEnv): Promise<
 
 function searchTokens(query: string): string[] {
   const stop = new Set(["the", "a", "an", "and", "or", "of", "in", "on", "for", "with", "to"]);
-  return query.toLowerCase().normalize("NFKD").replace(/[^a-z0-9\\s-]/g, " ")
-    .split(/\\s+/).filter(token => token.length > 2 && !stop.has(token));
+  return query.toLowerCase().normalize("NFKD").replace(/[^a-z0-9\s-]/g, " ")
+    .split(/\s+/).filter(token => token.length > 2 && !stop.has(token));
 }
 
 function relevanceScore(item: any, tokens: string[]): number {
   if (!tokens.length) return 1;
   const haystack = [item.title, item.description, item.attribution]
     .map((value: unknown) => String(value || "").toLowerCase())
-    .join(" ").normalize("NFKD").replace(/[^a-z0-9\\s-]/g, " ");
+    .join(" ").normalize("NFKD").replace(/[^a-z0-9\s-]/g, " ");
   const matched = tokens.filter(token => haystack.includes(token)).length;
   return matched / tokens.length;
 }
