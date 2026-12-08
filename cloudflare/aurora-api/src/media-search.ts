@@ -1,6 +1,9 @@
 interface MediaSearchEnv {
   [key: string]: any;
   AURORA_ALLOWED_ORIGIN?: string;
+  BRAVE_SEARCH_API_KEY?: string;
+  PEXELS_API_KEY?: string;
+  UNSPLASH_ACCESS_KEY?: string;
 }
 
 type MediaKind = "image" | "video";
@@ -141,6 +144,80 @@ async function archiveSearch(query: string): Promise<any[]> {
   return items.filter(Boolean);
 }
 
+
+type ImageProvider = "brave" | "pexels" | "unsplash";
+function imageItem(input: any, provider: string, fallbackTitle: string, preview: unknown, original: unknown, page: unknown, attribution: string, license: string): any | null {
+  const previewUrl = safeHttpsUrl(preview);
+  const downloadUrl = safeHttpsUrl(original);
+  const pageUrl = safeHttpsUrl(page);
+  if (!previewUrl || !downloadUrl) return null;
+  return {
+    id: provider + ":" + downloadUrl,
+    title: clean(input?.title || fallbackTitle) || "Image result",
+    kind: "image", mimeType: "image/*", previewUrl, downloadUrl,
+    pageUrl: pageUrl || previewUrl, provider, attribution: clean(attribution) || "See source page",
+    license: clean(license) || "Usage rights not verified; check source terms",
+    licenseUrl: "", downloadable: false
+  };
+}
+async function braveImageSearch(query: string, env: MediaSearchEnv): Promise<any[]> {
+  if (!env.BRAVE_SEARCH_API_KEY) return [];
+  const params = new URLSearchParams({ q: query, count: "20", safesearch: "strict", search_lang: "en" });
+  const response = await fetch("https://api.search.brave.com/res/v1/images/search?" + params, {
+    headers: { "Accept": "application/json", "X-Subscription-Token": env.BRAVE_SEARCH_API_KEY },
+    signal: AbortSignal.timeout(10000)
+  });
+  if (!response.ok) throw new Error("Brave image search failed");
+  const data: any = await response.json();
+  return (Array.isArray(data?.results) ? data.results : []).map((item: any) => imageItem(
+    item, "Brave Search", item.title, item.thumbnail?.src || item.thumbnail?.original,
+    item.properties?.url || item.thumbnail?.original, item.url,
+    item.meta_url?.hostname || item.source || "See source page",
+    "Usage rights not verified; check the original source"
+  )).filter(Boolean);
+}
+async function pexelsImageSearch(query: string, env: MediaSearchEnv): Promise<any[]> {
+  if (!env.PEXELS_API_KEY) return [];
+  const params = new URLSearchParams({ query, per_page: "20", orientation: "landscape" });
+  const response = await fetch("https://api.pexels.com/v1/search?" + params, {
+    headers: { "Authorization": env.PEXELS_API_KEY, "Accept": "application/json" },
+    signal: AbortSignal.timeout(10000)
+  });
+  if (!response.ok) throw new Error("Pexels image search failed");
+  const data: any = await response.json();
+  return (Array.isArray(data?.photos) ? data.photos : []).map((item: any) => imageItem(
+    item, "Pexels", item.alt || "Pexels photograph", item.src?.large || item.src?.medium,
+    item.src?.original || item.src?.large, item.url,
+    item.photographer ? item.photographer + " / Pexels" : "Pexels",
+    "Pexels licence; verify current terms"
+  )).filter(Boolean);
+}
+async function unsplashImageSearch(query: string, env: MediaSearchEnv): Promise<any[]> {
+  if (!env.UNSPLASH_ACCESS_KEY) return [];
+  const params = new URLSearchParams({ query, per_page: "20", content_filter: "high" });
+  const response = await fetch("https://api.unsplash.com/search/photos?" + params, {
+    headers: { "Authorization": "Client-ID " + env.UNSPLASH_ACCESS_KEY, "Accept-Version": "v1" },
+    signal: AbortSignal.timeout(10000)
+  });
+  if (!response.ok) throw new Error("Unsplash image search failed");
+  const data: any = await response.json();
+  return (Array.isArray(data?.results) ? data.results : []).map((item: any) => imageItem(
+    item, "Unsplash", item.alt_description || item.description || "Unsplash photograph",
+    item.urls?.regular || item.urls?.small, item.urls?.full || item.urls?.regular,
+    item.links?.html, (item.user?.name || "Photographer") + " / Unsplash",
+    "Unsplash licence; follow API attribution and hotlinking requirements"
+  )).filter(Boolean);
+}
+function providerStatus(env: MediaSearchEnv) {
+  return {
+    brave: Boolean(env.BRAVE_SEARCH_API_KEY),
+    pexels: Boolean(env.PEXELS_API_KEY),
+    unsplash: Boolean(env.UNSPLASH_ACCESS_KEY),
+    wikimediaCommons: true,
+    internetArchive: true
+  };
+}
+
 export async function handleMediaSearch(request: Request, env: MediaSearchEnv): Promise<Response> {
   const headers = corsHeaders(request, env);
   const origin = request.headers.get("Origin") || "";
@@ -151,13 +228,16 @@ export async function handleMediaSearch(request: Request, env: MediaSearchEnv): 
     return json({ error: "Use GET." }, headers, 405);
   }
   const url = new URL(request.url);
+  if (url.searchParams.get("mode") === "providers") return json({ providers: providerStatus(env), keyHandling: "server-side-only", fallback: "parallel-provider-aggregation" }, headers);
   const query = (url.searchParams.get("q") || "").trim().slice(0, 140);
   const requestedType = url.searchParams.get("type") || "all";
   const type = (["all", "image", "video"].includes(requestedType) ? requestedType : "all") as "all" | MediaKind;
   if (query.length < 2) return json({ error: "Describe the image or video you need." }, headers, 400);
 
-  const jobs: Promise<any[]>[] = [commonsSearch(query, type)];
-  if (type !== "image") jobs.push(archiveSearch(query));
+  const jobs: Promise<any[]>[] = type === "video" ? [commonsSearch(query, type), archiveSearch(query)] : [
+    commonsSearch(query, type), braveImageSearch(query, env), pexelsImageSearch(query, env), unsplashImageSearch(query, env)
+  ];
+  if (type === "all") jobs.push(archiveSearch(query));
   const settled = await Promise.allSettled(jobs);
   const results = settled.flatMap(result => result.status === "fulfilled" ? result.value : []);
   const seen = new Set<string>();
@@ -167,13 +247,13 @@ export async function handleMediaSearch(request: Request, env: MediaSearchEnv): 
     return true;
   }).slice(0, 20);
   if (!unique.length) {
-    return json({
-      error: "No directly downloadable matching files were found. Try another description or open an official provider browser."
-    }, headers, 502);
+    return json({ query, type, providers: providerStatus(env), results: [],
+      error: "No matching media was found. Configure image-provider secrets or try another description."
+    }, headers, 200);
   }
   return json({
-    query, type, source: "Wikimedia Commons and Internet Archive",
-    results: unique,
+    query, type, source: [...new Set(unique.map((item: any) => item.provider))],
+    providers: providerStatus(env), results: unique,
     rightsNotice: "Check each item's licence, attribution and usage terms before reusing or publishing it. AURORA does not bypass restrictions."
   }, headers);
 }

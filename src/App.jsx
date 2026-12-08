@@ -1930,22 +1930,37 @@ export default function App() {
           .replace(/\b(?:please|for me|thanks?|abeg|oo|na)\b/ig, " ")
           .replace(/\s+/g, " ").trim() || text;
         let searchData = {};
-        let imageSearchResponse = await fetch(auroraApiUrl("/api/search?type=images&q=" + encodeURIComponent(visualQuery)), { method: "GET", headers: { Accept: "application/json" }, cache: "no-store" });
+        let imageSearchResponse = await fetch(auroraApiUrl("/api/media-search?type=image&q=" + encodeURIComponent(visualQuery)), { method: "GET", headers: { Accept: "application/json" }, cache: "no-store" });
         searchData = await imageSearchResponse.json().catch(() => ({}));
-        let results = Array.isArray(searchData.results) ? searchData.results.slice(0, 8) : [];
-        let visualResults = results.filter(item => typeof item.image === "string" && /^https:\/\//i.test(item.image));
+        let results = Array.isArray(searchData.results) ? searchData.results.slice(0, 20) : [];
+        let visualResults = results.filter(item => typeof (item.previewUrl || item.image) === "string" && /^https:\/\//i.test(item.previewUrl || item.image));
         if (!visualResults.length) {
-          const searchResponse = await fetch(auroraApiUrl("/api/search?q=" + encodeURIComponent(visualQuery)), { method: "GET", headers: { Accept: "application/json" }, cache: "no-store" });
-          const webData = await searchResponse.json().catch(() => ({}));
-          if (!searchResponse.ok && !imageSearchResponse.ok) throw new Error(webData.error || searchData.error || "Visual search could not complete.");
-          results = Array.isArray(webData.results) ? webData.results.slice(0, 5) : [];
+          const legacyImageResponse = await fetch(auroraApiUrl("/api/search?type=images&q=" + encodeURIComponent(visualQuery)), { method: "GET", headers: { Accept: "application/json" }, cache: "no-store" });
+          const legacyData = await legacyImageResponse.json().catch(() => ({}));
+          results = Array.isArray(legacyData.results) ? legacyData.results.slice(0, 8) : [];
           visualResults = results.filter(item => typeof item.image === "string" && /^https:\/\//i.test(item.image));
+          if (!visualResults.length) {
+            const searchResponse = await fetch(auroraApiUrl("/api/search?q=" + encodeURIComponent(visualQuery)), { method: "GET", headers: { Accept: "application/json" }, cache: "no-store" });
+            const webData = await searchResponse.json().catch(() => ({}));
+            if (!searchResponse.ok && !imageSearchResponse.ok && !legacyImageResponse.ok) throw new Error(webData.error || legacyData.error || searchData.error || "Visual search could not complete.");
+            results = Array.isArray(webData.results) ? webData.results.slice(0, 5) : [];
+            visualResults = results.filter(item => typeof item.image === "string" && /^https:\/\//i.test(item.image));
+          }
         }
         const cleanLabel = value => String(value || "Visual reference").replace(/[\[\]()]/g, "").replace(/\s+/g, " ").slice(0, 100);
-        const visualCards = visualResults.slice(0, 4).map(item =>
-          "![" + cleanLabel(item.title) + "](" + item.image + ")\n[Open original source](" + item.url + ")"
-        );
-        const sourceList = results.slice(0, 5).map((item, index) => (index + 1) + ". [" + cleanLabel(item.title) + "](" + item.url + ")" + (item.snippet ? "\n   " + String(item.snippet).slice(0, 220) : "")).join("\n\n");
+        const visualCards = visualResults.slice(0, 4).map(item => {
+          const imageUrl = item.previewUrl || item.image;
+          const sourceUrl = item.pageUrl || item.url || imageUrl;
+          const credit = item.attribution ? "\n\n" + cleanLabel(item.attribution) : "";
+          const rights = item.license ? "\n\n" + cleanLabel(item.license) : "";
+          return "![" + cleanLabel(item.title) + "](" + imageUrl + ")\n[Open original source](" + sourceUrl + ")" + credit + rights;
+        });
+        const sourceList = results.slice(0, 5).map((item, index) => {
+          const sourceUrl = item.pageUrl || item.url || item.previewUrl || item.image;
+          const provider = item.provider ? " — " + cleanLabel(item.provider) : "";
+          const credit = item.attribution ? " · " + cleanLabel(item.attribution) : "";
+          return (index + 1) + ". [" + cleanLabel(item.title) + "](" + sourceUrl + ")" + provider + credit + (item.snippet ? "\n   " + String(item.snippet).slice(0, 220) : "");
+        }).join("\n\n");
         const visualReply = visualCards.length
           ? "I found these visual references online for **" + visualQuery + "**. These are retrieved images from the linked websites, not AI-generated pictures.\n\n" + visualCards.join("\n\n") + "\n\n**Sources**\n" + sourceList
           : "I found web pages about **" + visualQuery + "**, but they did not provide a safe, usable image preview. I won't invent one. You can open the original results here:\n\n" + sourceList;

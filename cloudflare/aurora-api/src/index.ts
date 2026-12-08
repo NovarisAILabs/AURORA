@@ -149,6 +149,13 @@ async function handleMetadata(request: Request, env: Env, route: string): Promis
         supabaseAuth: supabaseProbe.status === "reachable",
         userScopedData: supabase && supabaseProbe.status === "reachable",
         imageGeneration: Boolean(env.GEMINI_API_KEY),
+        imageSearch: {
+          brave: Boolean(env.BRAVE_SEARCH_API_KEY),
+          pexels: Boolean(env.PEXELS_API_KEY),
+          unsplash: Boolean(env.UNSPLASH_ACCESS_KEY),
+          wikimediaCommons: true,
+          internetArchive: true
+        },
         voiceKey, voiceId, voice: voiceKey && voiceId, voiceTextBridge: voiceText,
         sharedProviderState: sharedState, adminCodeEditing: githubCodeEdit,
         remoteMcp: getMcpStatus(env),
