@@ -161,7 +161,7 @@ export async function handleChat(request:Request,env:ChatEnv):Promise<Response>{
   return reply({reply:cleared?'Your AURORA research memory has been cleared.':'Research memory could not be cleared. Check that you are signed in and the memory store is configured.',provider:'aurora-memory'},h,cleared?200:503);
  }
  const conversationContext=body.messages.slice(-8,-1).filter((m:any)=>m.role==='user').map((m:any)=>text(m.content,260)).join('\n').slice(-1800);
- const isResearchQuery=shouldSearchWeb(query);
+ const isResearchQuery=shouldSearchWeb(query,conversationContext);
  const priorResearchMemory=isResearchQuery?await readResearchMemory(env,authorization,query):'';
  const memoryEvidence:Array<{label?:string;text?:string;sources?:string[]}>= [];
  let liveContext='',liveSearchFailure='';
