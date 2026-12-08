@@ -365,13 +365,15 @@ export default {
       if (origin && !headers.has("Access-Control-Allow-Origin")) return jsonWithHeaders({ error: "Origin not allowed." }, headers, 403);
       if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
       if (request.method !== "GET") return jsonWithHeaders({ error: "Use GET." }, headers, 405);
-      const authReady = Boolean((env.SUPABASE_URL || env.VITE_SUPABASE_URL || env.VITE_SUPABASE_API) && (env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY));\n      const imageReady = authReady && Boolean(env.GEMINI_API_KEY);
+      const authReady = Boolean((env.SUPABASE_URL || env.VITE_SUPABASE_URL || env.VITE_SUPABASE_API) && (env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY));
+      const imageReady = authReady && Boolean(env.GEMINI_API_KEY);
       const voiceKeyReady = Boolean(env.ELEVENLABS_API_KEY || env.ELEVENLAB_API_KEY);
       const voiceIdReady = Boolean(env.ELEVENLABS_VOICE_ID || env.ELEVENLAB_VOICE_ID || env.ELEVENLABS_JESSICA_VOICE_ID || env.ELEVENLABS_BELLA_VOICE_ID || env.ELEVENLABS_LAURA_VOICE_ID || env.ELEVENLABS_LUCIAN_VOICE_ID);
       const voiceReady = authReady && voiceKeyReady && voiceIdReady;
       return jsonWithHeaders({
         service: "AURORA Creative Production",
-        credentialValuesExposed: false,\n        accountServiceReady: authReady,
+        credentialValuesExposed: false,
+        accountServiceReady: authReady,
         capabilities: {
           image: { ready: imageReady, status: imageReady ? "configured" : "credentials-needed", provider: "Gemini" },
           design: { ready: imageReady, status: imageReady ? "configured" : "credentials-needed", provider: "Gemini image generation" },
