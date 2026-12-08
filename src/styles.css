@@ -2394,3 +2394,26 @@ main.page-chat .aurora-streaming-cursor { display:inline-block; width:2px; heigh
  .aurora-chat-composer-hint{display:none}
  .aurora-chat-composer-tools{gap:5px}
 }
+
+
+/* Voice controls are first-class parts of the main conversation. */
+.aurora-chat-read-aloud{
+  display:inline-flex;align-items:center;gap:6px;margin-left:auto;padding:5px 9px;
+  border:1px solid rgba(139,171,220,.16);border-radius:999px;
+  background:rgba(81,121,181,.09);color:#a9c9ee;cursor:pointer;
+}
+.aurora-chat-read-aloud:hover{background:rgba(81,121,181,.2);border-color:rgba(122,176,255,.34);color:#f0f6ff}
+.aurora-chat-read-aloud small{font-size:10px;font-weight:600}
+.aurora-chat-top-actions button[aria-pressed="true"]{color:#9ce7ff;background:rgba(72,160,218,.13)}
+@media(min-width:900px){
+  .aurora-chat-route{min-height:calc(100dvh - 118px)}
+  .aurora-chat-page{min-height:calc(100dvh - 118px);display:flex;flex-direction:column}
+  .aurora-chat-thread{flex:1;min-height:280px}
+}
+@media(max-width:560px){
+  .aurora-chat-route{min-height:calc(100svh - 155px)}
+  .aurora-chat-page{min-height:calc(100svh - 155px);display:flex;flex-direction:column;padding-bottom:8px}
+  .aurora-chat-thread{flex:1;min-height:230px}
+  .aurora-chat-read-aloud{padding:5px 7px}
+  .aurora-chat-read-aloud small{font-size:9px}
+}
