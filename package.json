@@ -34,7 +34,7 @@
     "test:aurora-stage13": "node scripts/test-aurora-stage13-acceptance.cjs",
     "test:aurora-device-continuity": "node scripts/test-aurora-device-continuity.cjs",
     "test:aurora-nearby-device-adapter": "node scripts/test-aurora-nearby-device-adapter.cjs",
-    "test:aurora-stage11": "node scripts/test-aurora-learning-universe.cjs && node scripts/test-aurora-creative-universe.cjs && node scripts/test-aurora-stage11-transcription.cjs && node scripts/test-aurora-stage11-media-search.cjs && node scripts/test-aurora-stage11-image-generation.cjs",
+    "test:aurora-stage11": "node scripts/test-aurora-learning-universe.cjs && node scripts/test-aurora-creative-universe.cjs && node scripts/test-aurora-stage11-transcription.cjs && node scripts/test-aurora-stage11-media-search.cjs && node scripts/test-aurora-stage11-image-generation.cjs && npm run test:aurora-creative-studio",
     "test:aurora-voicetext-bridge": "node scripts/test-aurora-voicetext-bridge.cjs",
     "test:aurora-transcription-background": "node scripts/test-aurora-transcription-background.cjs",
     "test:aurora-predictive": "node scripts/test-aurora-predictive-intelligence.cjs",
@@ -71,7 +71,8 @@
     "test:aurora-chat-message-guard": "node scripts/test-aurora-chat-message-guard.mjs",
     "aurora:media": "npm --prefix cloudflare/aurora-api run media --",
     "aurora:media:providers": "npm --prefix cloudflare/aurora-api run media:providers",
-    "aurora:media:doctor": "npm --prefix cloudflare/aurora-api run media:doctor"
+    "aurora:media:doctor": "npm --prefix cloudflare/aurora-api run media:doctor",
+    "test:aurora-creative-studio": "node scripts/test-aurora-creative-production-studio.cjs"
   },
   "dependencies": {
     "framer-motion": "^12.23.12",

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { auroraRuntime } from "../core/aurora-runtime";
 import { auroraNative, auroraApiUrl } from "../lib/aurora-native";
+import CreativeProductionStudio from "./CreativeProductionStudio";
 import { BookOpen, Captions, FolderKanban, Plus, Save, Trash2, Download, RefreshCw, Mic, Square, FileText } from "lucide-react";
 
 const subjects=["biology","chemistry","physics","mathematics","english","computer_science","microbiology","other"];
@@ -365,11 +366,13 @@ function CreativeLearningWorkspace({ authSession, autoStartOnFileSelect = false,
  return <section className="creative-learning-workspace">
   <div className="clw-heading"><div><p className="panel-eyebrow">AURORA CREATIVE + LEARNING</p><h2>Your project universe</h2><p>Keep projects, drafts, captions and revision work together on this device.</p></div><button type="button" onClick={refresh} aria-label="Refresh workspace"><RefreshCw size={16}/></button></div>
   <div className="clw-tabs">
+   <button className={tab==="studio"?"active":""} onClick={()=>setTab("studio")}><FileText size={15}/> Studio</button>
    <button className={tab==="projects"?"active":""} onClick={()=>setTab("projects")}><FolderKanban size={15}/> Projects</button>
    <button className={tab==="captions"?"active":""} onClick={()=>setTab("captions")}><Captions size={15}/> Captions</button>
    <button className={tab==="learning"?"active":""} onClick={()=>setTab("learning")}><BookOpen size={15}/> Learning</button>
   </div>
   {notice&&<p className="clw-notice" role="status">{notice}</p>}
+  {tab==="studio"&&<CreativeProductionStudio authSession={authSession} projectId={selected} onSaveBrief={({title,content})=>{if(!selected){setNotice("Create or select a project first.");return false;}const saved=run(()=>auroraRuntime.saveCreativeDraft({projectId:selected,title,content,userApproved:true}),"Production brief saved to your project.");return Boolean(saved);}}/>}\n  {tab==="studio"&&<CreativeProductionStudio authSession={authSession} projectId={selected} onSaveBrief={({title,content})=>{if(!selected){setNotice("Create or select a project first.");return false;}const saved=run(()=>auroraRuntime.saveCreativeDraft({projectId:selected,title,content,userApproved:true}),"Production brief saved to your project.");return Boolean(saved);}}/>}
   {tab==="projects"&&<div className="clw-grid">
    <div className="clw-panel"><h3><Plus size={16}/> New project</h3><label>Project name<input value={projectTitle} onChange={e=>setProjectTitle(e.target.value)} placeholder="e.g. Cell biology explainer"/></label><label>Type<select value={projectType} onChange={e=>setProjectType(e.target.value)}>{projectTypes.map(v=><option key={v}>{v}</option>)}</select></label><label>Goal<textarea value={projectGoal} onChange={e=>setProjectGoal(e.target.value)} rows={2} placeholder="What are you making or learning?"/></label><button className="clw-primary" onClick={createProject} disabled={!projectTitle.trim()}><Plus size={15}/> Create project</button></div>
    <div className="clw-panel"><h3>Project library</h3>{projects.length===0?<p className="clw-empty">Your projects will appear here.</p>:projects.map(p=><div className={"clw-project "+(p.id===selected?"selected":"")} key={p.id}><button className="clw-project-pick" onClick={()=>setSelected(p.id)}><strong>{p.title}</strong><small>{p.type} · {p.status}</small></button><button className="clw-icon-button" onClick={()=>removeProject(p)} aria-label={"Delete "+p.title}><Trash2 size={15}/></button></div>)}</div>

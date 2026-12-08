@@ -13,6 +13,7 @@ import { handleVoices } from './voices';
 import { handleWeather } from './weather';
 import { handleVoiceText } from './voicetext';
 import { handleMediaSearch } from './media-search';
+import { handleCreativeCapabilities, handleCreativeGenerate, handleCreativeVideoTask } from './creative';
 import { handleAdmin, handleAdminCode, handleVersionedChat } from './admin';
 import { handleAgentFactory, handlePublishedAgentCatalog, handleAgentOutcome, runScheduledAgentFactory, AuroraAgentFactoryDurableObject } from './agent-factory';
 export { AuroraAgentFactoryDurableObject };
@@ -358,6 +359,11 @@ export default {
       if (request.method !== "POST" || !workerRouteOriginAllowed(request, env) || voiceConfigured) return handleVoice(request, env);
       return proxyToLegacy(request, env);
     }
+
+    if (url.pathname === "/api/creative-capabilities") return handleCreativeCapabilities(request, env);
+    if (url.pathname === "/api/creative-generate") return handleCreativeGenerate(request, env);
+    if (url.pathname === "/api/creative-video-task") return handleCreativeVideoTask(request, env);
+    if (url.pathname === "/api/creative-video-download") return handleCreativeVideoTask(request, env, true);
 
     if (url.pathname === "/api/media-generate") {
       const mediaConfigured = Boolean((env.SUPABASE_URL || env.VITE_SUPABASE_URL || env.VITE_SUPABASE_API) && (env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY) && env.GEMINI_API_KEY);
