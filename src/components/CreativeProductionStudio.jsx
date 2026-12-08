@@ -180,7 +180,7 @@ function CreativeProductionStudio({ authSession, projectId, onSaveBrief }) {
         {audioUrl && <audio controls preload="metadata" src={audioUrl} className="aurora-generated-audio">Your browser does not support audio playback.</audio>}
       </div>
     </div>}
-    {mode !== "voiceover" && <div className="clw-grid">
+    {(mode === "video" || mode === "music" || mode === "design") && <div className="clw-grid">
       <div className="clw-panel clw-wide">
         <h4>{mode === "video" ? "Video production planner" : mode === "music" ? "Music composition planner" : "Visual design planner"}</h4>
         <p className="clw-help">{mode === "video" ? "Build a structured video brief and storyboard. Video generation is not falsely presented as active; connect a video provider adapter and credentials to enable rendering." : mode === "music" ? "Capture the musical direction, mood and arrangement for a soundtrack. Music generation will activate when a supported provider adapter is configured." : "Capture the art direction for a visual project. Use the existing AI Image Creator for image rendering when Gemini is configured."}</p>
