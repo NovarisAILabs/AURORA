@@ -361,9 +361,15 @@ async function runMcpServer(server: Connector, query: string, targetUrl: string)
   const output = chunks.join("\n").trim() ||
     (result?.structuredContent ? JSON.stringify(result.structuredContent) : "");
   if (!output) return null;
+  const uiResourceUri = typeof selected?._meta?.ui?.resourceUri === "string" && selected._meta.ui.resourceUri.startsWith("ui://")
+    ? selected._meta.ui.resourceUri : "";
   return {
     server: server.id, label: server.label, tool: selected.name,
-    text: output.slice(0, MAX_TEXT), sources: extractSourceUrls(output)
+    text: output.slice(0, MAX_TEXT), sources: extractSourceUrls(output),
+    ...(uiResourceUri ? { app: { serverId: server.id, resourceUri: uiResourceUri,
+      toolName: String(selected.name), title: String(selected.title || selected.name || server.label).slice(0, 100),
+      arguments: args, toolResult: { content: Array.isArray(result?.content) ? result.content.slice(0, 12) : [],
+        structuredContent: result?.structuredContent && typeof result.structuredContent === "object" ? result.structuredContent : undefined } } } : {})
   };
 }
 
