@@ -15,7 +15,7 @@ assert.match(worker, /status: imageReady \? "configured" : "credentials-needed"/
 
 for (const token of [
   "AI image creator", "/api/media-generate", "Generate image", "Download image",
-  "Text-to-speech voiceover", "/api/voice", "Generate voiceover", "audio/mpeg",
+  "Text-to-speech voiceover", "/api/voice", "Generate voiceover", "Download MP3",
   "Video production planner", "Music composition planner", "Storyboard",
   "Save production brief to project", "Provider readiness", "adapter-pending"
 ]) assert.ok(studio.includes(token), "Creative Production Studio contract missing: " + token);
