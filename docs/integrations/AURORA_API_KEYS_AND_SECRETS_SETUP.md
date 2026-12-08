@@ -190,3 +190,15 @@ AURORA can optionally read a user-supplied public webpage using Cloudflare Brows
 | AURORA_CLOUDFLARE_BROWSER_ENABLED | Optional; defaults true when credentials exist | Set false to disable the integration |
 
 The integration only runs when the user explicitly asks AURORA to read/browse a message containing a public HTTP(S) URL. It uses one Markdown Quick Action per request, does not launch a persistent browser session, and caps returned text. If Cloudflare returns a daily-limit response, AURORA falls back to its existing search/provider path. Keep the account on the Workers Free plan and monitor the Browser Run usage dashboard. Never put the API token in a VITE_ variable, source file, APK, or chat message.
+
+
+## Creative Production Studio provider secrets
+
+Configure these only as server-side Cloudflare Worker secrets, never as `VITE_` variables or committed values:
+
+- `GEMINI_API_KEY` — image generation.
+- `ELEVENLABS_API_KEY` — speech voiceovers and Eleven Music v2.5.
+- `ELEVENLABS_VOICE_ID` (or a supported named voice ID) — text-to-speech voice selection.
+- `RUNWAY_API_KEY` — Runway text-to-video generation and task retrieval.
+
+Creative Studio checks readiness without returning secret values. Video generation creates an asynchronous Runway task; AURORA polls task status and proxies completed video downloads so temporary provider URLs are not exposed to the client. Music generation returns MP3 audio for user preview/download. Provider usage may incur account credits; the UI requires explicit confirmation before starting generation.
