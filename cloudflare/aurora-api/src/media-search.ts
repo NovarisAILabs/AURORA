@@ -7,37 +7,34 @@ interface MediaSearchEnv {
 }
 
 type MediaKind = "image" | "video";
+type ProviderJob = { id: string; run: () => Promise<any[]> };
 
 const clean = (value: unknown, max = 180): string =>
-  String(value || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+  String(value || "").replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim().slice(0, max);
 
 function safeHttpsUrl(value: unknown): string {
   try {
     const url = new URL(String(value || ""));
     return url.protocol === "https:" && !url.username && !url.password ? url.href : "";
-  } catch {
-    return "";
-  }
+  } catch { return ""; }
 }
 
 function corsHeaders(request: Request, env: MediaSearchEnv): Headers {
   const origin = request.headers.get("Origin") || "";
   const configured = (env.AURORA_ALLOWED_ORIGIN || "").split(",")
-    .map((value: string) => value.trim().replace(/\/+$/, "")).filter(Boolean);
+    .map((value: string) => value.trim().replace(/\\/+$/, "")).filter(Boolean);
   const allowed = new Set([
-    new URL(request.url).origin,
-    "https://localhost", "http://localhost", "capacitor://localhost",
-    "ionic://localhost", "https://aurora-ten-gold.vercel.app", ...configured
+    new URL(request.url).origin, "https://localhost", "http://localhost",
+    "capacitor://localhost", "ionic://localhost", "https://aurora-ten-gold.vercel.app", ...configured
   ]);
   let preview = false;
   try {
     const parsed = new URL(origin);
     preview = parsed.protocol === "https:" &&
-      /^aurora-[a-z0-9-]+-smart-bm\.vercel\.app$/i.test(parsed.hostname);
+      /^aurora-[a-z0-9-]+-smart-bm\\.vercel\\.app$/i.test(parsed.hostname);
   } catch {}
   const headers = new Headers({
-    "Vary": "Origin",
-    "Cache-Control": "no-store",
+    "Vary": "Origin", "Cache-Control": "no-store",
     "Content-Type": "application/json; charset=utf-8",
     "Access-Control-Allow-Methods": "GET, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization, apikey, x-client-info",
@@ -55,34 +52,51 @@ function metadataText(value: any): string {
   return clean(value && typeof value === "object" ? value.value : value);
 }
 
+function normalizedImage(
+  provider: string, title: unknown, preview: unknown, original: unknown, page: unknown,
+  attribution: unknown, license: unknown, licenseUrl?: unknown, id?: unknown
+): any | null {
+  const previewUrl = safeHttpsUrl(preview);
+  const downloadUrl = safeHttpsUrl(original) || previewUrl;
+  const pageUrl = safeHttpsUrl(page);
+  if (!previewUrl || !downloadUrl) return null;
+  return {
+    id: provider.toLowerCase().replace(/[^a-z0-9]+/g, "-") + ":" + clean(id || downloadUrl, 300),
+    title: clean(title) || "Image result", kind: "image", mimeType: "image/*",
+    previewUrl, downloadUrl, pageUrl: pageUrl || previewUrl, provider,
+    attribution: clean(attribution) || "See source page",
+    license: clean(license) || "Usage rights not verified; check source terms",
+    licenseUrl: safeHttpsUrl(licenseUrl), downloadable: Boolean(original && safeHttpsUrl(original))
+  };
+}
+
 async function commonsSearch(query: string, type: string): Promise<any[]> {
   const params = new URLSearchParams({
-    action: "query", generator: "search", gsrsearch: query,
-    gsrnamespace: "6", gsrwhat: "text", gsrlimit: "20",
-    prop: "imageinfo", iiprop: "url|mime|extmetadata",
-    iiurlwidth: "640", format: "json", origin: "*"
+    action: "query", generator: "search", gsrsearch: query, gsrnamespace: "6",
+    gsrwhat: "text", gsrlimit: "20", prop: "imageinfo",
+    iiprop: "url|mime|extmetadata", iiurlwidth: "640", format: "json", origin: "*"
   });
   const response = await fetch("https://commons.wikimedia.org/w/api.php?" + params, {
-    headers: { Accept: "application/json", "User-Agent": "AURORA/1.0 media discovery" },
+    headers: { Accept: "application/json", "User-Agent": "AURORA/1.0 (media discovery)" },
     signal: AbortSignal.timeout(9000)
   });
-  if (!response.ok) throw new Error("Wikimedia Commons search failed");
+  if (!response.ok) throw new Error("Wikimedia Commons returned HTTP " + response.status);
   const data: any = await response.json();
   return Object.values(data?.query?.pages || {}).map((page: any) => {
     const info = page.imageinfo?.[0] || {};
     const mime = String(info.mime || "").toLowerCase();
-    if (!/^(image|video)\//.test(mime) ||
+    if (!/^(image|video)\\//.test(mime) ||
         (type === "video" && !mime.startsWith("video/")) ||
         (type === "image" && !mime.startsWith("image/"))) return null;
     const downloadUrl = safeHttpsUrl(info.url);
     const previewUrl = safeHttpsUrl(info.thumburl || info.url);
     if (!downloadUrl || !previewUrl) return null;
     const meta = info.extmetadata || {};
-    const title = clean(String(page.title || "").replace(/^File:/, "")) || "Commons media";
     return {
-      id: "commons:" + downloadUrl, title,
-      kind: mime.startsWith("video/") ? "video" : "image",
-      mimeType: mime, previewUrl, downloadUrl,
+      id: "commons:" + downloadUrl,
+      title: clean(String(page.title || "").replace(/^File:/, "")) || "Commons media",
+      kind: mime.startsWith("video/") ? "video" : "image", mimeType: mime,
+      previewUrl, downloadUrl,
       pageUrl: "https://commons.wikimedia.org/wiki/" + encodeURIComponent(page.title || ""),
       provider: "Wikimedia Commons",
       license: metadataText(meta.LicenseShortName) || "Check source licence",
@@ -93,81 +107,142 @@ async function commonsSearch(query: string, type: string): Promise<any[]> {
   }).filter(Boolean);
 }
 
-async function archiveSearch(query: string): Promise<any[]> {
+async function openverseImageSearch(query: string): Promise<any[]> {
+  const params = new URLSearchParams({ q: query, page_size: "20" });
+  const response = await fetch("https://api.openverse.org/v1/images/?" + params, {
+    headers: { Accept: "application/json", "User-Agent": "AURORA/1.0 (free media discovery)" },
+    signal: AbortSignal.timeout(10000)
+  });
+  if (!response.ok) throw new Error("Openverse returned HTTP " + response.status);
+  const data: any = await response.json();
+  return (Array.isArray(data?.results) ? data.results : []).map((item: any) =>
+    normalizedImage(
+      "Openverse", item.title, item.thumbnail || item.url, item.url,
+      item.foreign_landing_url, item.creator,
+      [item.license, item.license_version].filter(Boolean).join(" "),
+      item.license_url, item.id
+    )
+  ).filter(Boolean);
+}
+
+async function nasaImageSearch(query: string): Promise<any[]> {
+  const params = new URLSearchParams({ q: query, media_type: "image", page_size: "20" });
+  const response = await fetch("https://images-api.nasa.gov/search?" + params, {
+    headers: { Accept: "application/json", "User-Agent": "AURORA/1.0 (NASA media discovery)" },
+    signal: AbortSignal.timeout(10000)
+  });
+  if (!response.ok) throw new Error("NASA Images returned HTTP " + response.status);
+  const data: any = await response.json();
+  return (Array.isArray(data?.collection?.items) ? data.collection.items : []).map((item: any) => {
+    const meta = item.data?.[0] || {};
+    const image = (Array.isArray(item.links) ? item.links : []).find((link: any) => link.render === "image") || item.links?.[0];
+    return normalizedImage(
+      "NASA Image and Video Library", meta.title, image?.href, image?.href,
+      meta.nasa_id ? "https://images.nasa.gov/details/" + encodeURIComponent(meta.nasa_id) : "",
+      [meta.photographer, meta.center].filter(Boolean).join(" / "),
+      "NASA media usage guidance; verify third-party credits and source notes",
+      "", meta.nasa_id || image?.href
+    );
+  }).filter(Boolean);
+}
+
+async function libraryOfCongressImageSearch(query: string): Promise<any[]> {
+  const params = new URLSearchParams({ q: query, fo: "json", c: "20" });
+  const response = await fetch("https://www.loc.gov/photos/?" + params, {
+    headers: { Accept: "application/json", "User-Agent": "AURORA/1.0 (Library of Congress discovery)" },
+    signal: AbortSignal.timeout(10000)
+  });
+  if (!response.ok) throw new Error("Library of Congress returned HTTP " + response.status);
+  const data: any = await response.json();
+  return (Array.isArray(data?.results) ? data.results : []).map((item: any) => {
+    const image = Array.isArray(item.image_url) ? item.image_url[0] : item.image_url;
+    return normalizedImage(
+      "Library of Congress", item.title, image, image, item.url,
+      Array.isArray(item.contributor) ? item.contributor.join(", ") : item.contributor,
+      item.rights || item.access_restricted || "Check item rights statement",
+      "", item.id || item.url
+    );
+  }).filter(Boolean);
+}
+
+async function archiveImageSearch(query: string): Promise<any[]> {
+  const params = new URLSearchParams({
+    q: query + " AND mediatype:image", "fl[]": "identifier,title,creator,licenseurl,rights",
+    rows: "12", page: "1", output: "json"
+  });
+  const response = await fetch("https://archive.org/advancedsearch.php?" + params, {
+    headers: { Accept: "application/json" }, signal: AbortSignal.timeout(9000)
+  });
+  if (!response.ok) throw new Error("Internet Archive image search returned HTTP " + response.status);
+  const docs = (await response.json() as any)?.response?.docs || [];
+  return docs.map((item: any) => {
+    const id = String(item.identifier || "").replace(/[^A-Za-z0-9._-]/g, "");
+    if (!id) return null;
+    return normalizedImage(
+      "Internet Archive", item.title || id,
+      "https://archive.org/services/img/" + encodeURIComponent(id),
+      "https://archive.org/services/img/" + encodeURIComponent(id),
+      "https://archive.org/details/" + encodeURIComponent(id),
+      item.creator, item.licenseurl || item.rights || "Check item details and rights",
+      item.licenseurl, id
+    );
+  }).filter(Boolean);
+}
+
+async function archiveVideoSearch(query: string): Promise<any[]> {
   const searchUrl = "https://archive.org/advancedsearch.php?q=" +
     encodeURIComponent(query + " AND mediatype:movies") +
     "&fl[]=identifier,title,mediatype&rows=8&page=1&output=json";
   const response = await fetch(searchUrl, {
-    headers: { Accept: "application/json" },
-    signal: AbortSignal.timeout(9000)
+    headers: { Accept: "application/json" }, signal: AbortSignal.timeout(9000)
   });
-  if (!response.ok) throw new Error("Internet Archive search failed");
+  if (!response.ok) throw new Error("Internet Archive video search returned HTTP " + response.status);
   const docs = (await response.json() as any)?.response?.docs || [];
   const items = await Promise.all(docs.slice(0, 6).map(async (doc: any) => {
     const id = String(doc.identifier || "").replace(/[^A-Za-z0-9._-]/g, "");
     if (!id) return null;
     try {
       const metadataResponse = await fetch("https://archive.org/metadata/" + encodeURIComponent(id), {
-        headers: { Accept: "application/json" },
-        signal: AbortSignal.timeout(7000)
+        headers: { Accept: "application/json" }, signal: AbortSignal.timeout(7000)
       });
       if (!metadataResponse.ok) return null;
       const metadata: any = await metadataResponse.json();
       const files = Array.isArray(metadata.files) ? metadata.files : [];
-      const file = files.find((item: any) =>
-        /\.(mp4|webm|mov)$/i.test(String(item.name || "")) &&
-        !String(item.source || "").includes("derivative")
-      );
+      const file = files.find((entry: any) => /\\.(mp4|webm|mov)$/i.test(String(entry.name || "")) &&
+        !String(entry.source || "").includes("derivative"));
       if (!file || typeof file.name !== "string" || file.name.length > 500 ||
           file.name.startsWith("/") || file.name.split("/").some((part: string) => part === "." || part === "..")) return null;
       const encodedPath = file.name.split("/").map(encodeURIComponent).join("/");
       const downloadUrl = safeHttpsUrl("https://archive.org/download/" + encodeURIComponent(id) + "/" + encodedPath);
       if (!downloadUrl) return null;
-      const licenseUrl = safeHttpsUrl(metadata.metadata?.licenseurl || "");
       return {
-        id: "archive:" + id, title: clean(doc.title) || id,
-        kind: "video",
-        mimeType: /\.webm$/i.test(file.name) ? "video/webm" : "video/mp4",
-        previewUrl: "https://archive.org/services/img/" + encodeURIComponent(id),
-        downloadUrl,
+        id: "archive:" + id, title: clean(doc.title) || id, kind: "video",
+        mimeType: /\\.webm$/i.test(file.name) ? "video/webm" : "video/mp4",
+        previewUrl: "https://archive.org/services/img/" + encodeURIComponent(id), downloadUrl,
         pageUrl: "https://archive.org/details/" + encodeURIComponent(id),
         provider: "Internet Archive",
         license: clean(metadata.metadata?.licenseurl || metadata.metadata?.rights || "Check item rights and usage terms"),
-        licenseUrl,
-        attribution: clean(metadata.metadata?.creator || "See item details"),
-        downloadable: true
+        licenseUrl: safeHttpsUrl(metadata.metadata?.licenseurl || ""),
+        attribution: clean(metadata.metadata?.creator || "See item details"), downloadable: true
       };
-    } catch {
-      return null;
-    }
+    } catch { return null; }
   }));
   return items.filter(Boolean);
 }
 
-
-type ImageProvider = "brave" | "pexels" | "unsplash";
-function imageItem(input: any, provider: string, fallbackTitle: string, preview: unknown, original: unknown, page: unknown, attribution: string, license: string): any | null {
-  const previewUrl = safeHttpsUrl(preview);
-  const downloadUrl = safeHttpsUrl(original);
-  const pageUrl = safeHttpsUrl(page);
-  if (!previewUrl || !downloadUrl) return null;
-  return {
-    id: provider + ":" + downloadUrl,
-    title: clean(input?.title || fallbackTitle) || "Image result",
-    kind: "image", mimeType: "image/*", previewUrl, downloadUrl,
-    pageUrl: pageUrl || previewUrl, provider, attribution: clean(attribution) || "See source page",
-    license: clean(license) || "Usage rights not verified; check source terms",
-    licenseUrl: "", downloadable: false
-  };
+function imageItem(input: any, provider: string, fallbackTitle: string, preview: unknown, original: unknown,
+  page: unknown, attribution: string, license: string): any | null {
+  return normalizedImage(provider, input?.title || fallbackTitle, preview, original, page, attribution, license);
 }
+
 async function braveImageSearch(query: string, env: MediaSearchEnv): Promise<any[]> {
   if (!env.BRAVE_SEARCH_API_KEY) return [];
   const params = new URLSearchParams({ q: query, count: "20", safesearch: "strict", search_lang: "en" });
   const response = await fetch("https://api.search.brave.com/res/v1/images/search?" + params, {
-    headers: { "Accept": "application/json", "X-Subscription-Token": env.BRAVE_SEARCH_API_KEY },
+    headers: { Accept: "application/json", "X-Subscription-Token": env.BRAVE_SEARCH_API_KEY },
     signal: AbortSignal.timeout(10000)
   });
-  if (!response.ok) throw new Error("Brave image search failed");
+  if (!response.ok) throw new Error("Brave image search returned HTTP " + response.status);
   const data: any = await response.json();
   return (Array.isArray(data?.results) ? data.results : []).map((item: any) => imageItem(
     item, "Brave Search", item.title, item.thumbnail?.src || item.thumbnail?.original,
@@ -176,14 +251,15 @@ async function braveImageSearch(query: string, env: MediaSearchEnv): Promise<any
     "Usage rights not verified; check the original source"
   )).filter(Boolean);
 }
+
 async function pexelsImageSearch(query: string, env: MediaSearchEnv): Promise<any[]> {
   if (!env.PEXELS_API_KEY) return [];
   const params = new URLSearchParams({ query, per_page: "20", orientation: "landscape" });
   const response = await fetch("https://api.pexels.com/v1/search?" + params, {
-    headers: { "Authorization": env.PEXELS_API_KEY, "Accept": "application/json" },
+    headers: { Authorization: env.PEXELS_API_KEY, Accept: "application/json" },
     signal: AbortSignal.timeout(10000)
   });
-  if (!response.ok) throw new Error("Pexels image search failed");
+  if (!response.ok) throw new Error("Pexels returned HTTP " + response.status);
   const data: any = await response.json();
   return (Array.isArray(data?.photos) ? data.photos : []).map((item: any) => imageItem(
     item, "Pexels", item.alt || "Pexels photograph", item.src?.large || item.src?.medium,
@@ -192,14 +268,15 @@ async function pexelsImageSearch(query: string, env: MediaSearchEnv): Promise<an
     "Pexels licence; verify current terms"
   )).filter(Boolean);
 }
+
 async function unsplashImageSearch(query: string, env: MediaSearchEnv): Promise<any[]> {
   if (!env.UNSPLASH_ACCESS_KEY) return [];
   const params = new URLSearchParams({ query, per_page: "20", content_filter: "high" });
   const response = await fetch("https://api.unsplash.com/search/photos?" + params, {
-    headers: { "Authorization": "Client-ID " + env.UNSPLASH_ACCESS_KEY, "Accept-Version": "v1" },
+    headers: { Authorization: "Client-ID " + env.UNSPLASH_ACCESS_KEY, "Accept-Version": "v1" },
     signal: AbortSignal.timeout(10000)
   });
-  if (!response.ok) throw new Error("Unsplash image search failed");
+  if (!response.ok) throw new Error("Unsplash returned HTTP " + response.status);
   const data: any = await response.json();
   return (Array.isArray(data?.results) ? data.results : []).map((item: any) => imageItem(
     item, "Unsplash", item.alt_description || item.description || "Unsplash photograph",
@@ -208,13 +285,14 @@ async function unsplashImageSearch(query: string, env: MediaSearchEnv): Promise<
     "Unsplash licence; follow API attribution and hotlinking requirements"
   )).filter(Boolean);
 }
+
 function providerStatus(env: MediaSearchEnv) {
   return {
+    openverse: true, nasa: true, libraryOfCongress: true,
+    wikimediaCommons: true, internetArchive: true,
     brave: Boolean(env.BRAVE_SEARCH_API_KEY),
     pexels: Boolean(env.PEXELS_API_KEY),
-    unsplash: Boolean(env.UNSPLASH_ACCESS_KEY),
-    wikimediaCommons: true,
-    internetArchive: true
+    unsplash: Boolean(env.UNSPLASH_ACCESS_KEY)
   };
 }
 
@@ -228,32 +306,46 @@ export async function handleMediaSearch(request: Request, env: MediaSearchEnv): 
     return json({ error: "Use GET." }, headers, 405);
   }
   const url = new URL(request.url);
-  if (url.searchParams.get("mode") === "providers") return json({ providers: providerStatus(env), keyHandling: "server-side-only", fallback: "parallel-provider-aggregation" }, headers);
+  if (url.searchParams.get("mode") === "providers") {
+    return json({ providers: providerStatus(env), keyHandling: "server-side-only",
+      strategy: "free-first", fallback: "parallel-provider-aggregation" }, headers);
+  }
   const query = (url.searchParams.get("q") || "").trim().slice(0, 140);
   const requestedType = url.searchParams.get("type") || "all";
   const type = (["all", "image", "video"].includes(requestedType) ? requestedType : "all") as "all" | MediaKind;
   if (query.length < 2) return json({ error: "Describe the image or video you need." }, headers, 400);
 
-  const jobs: Promise<any[]>[] = type === "video" ? [commonsSearch(query, type), archiveSearch(query)] : [
-    commonsSearch(query, type), braveImageSearch(query, env), pexelsImageSearch(query, env), unsplashImageSearch(query, env)
+  const jobs: ProviderJob[] = type === "video" ? [
+    { id: "wikimediaCommons", run: () => commonsSearch(query, type) },
+    { id: "internetArchive", run: () => archiveVideoSearch(query) }
+  ] : [
+    { id: "wikimediaCommons", run: () => commonsSearch(query, "image") },
+    { id: "openverse", run: () => openverseImageSearch(query) },
+    { id: "nasa", run: () => nasaImageSearch(query) },
+    { id: "libraryOfCongress", run: () => libraryOfCongressImageSearch(query) },
+    { id: "internetArchive", run: () => archiveImageSearch(query) },
+    { id: "brave", run: () => braveImageSearch(query, env) },
+    { id: "pexels", run: () => pexelsImageSearch(query, env) },
+    { id: "unsplash", run: () => unsplashImageSearch(query, env) }
   ];
-  if (type === "all") jobs.push(archiveSearch(query));
-  const settled = await Promise.allSettled(jobs);
+  if (type === "all") jobs.push({ id: "internetArchiveVideos", run: () => archiveVideoSearch(query) });
+
+  const settled = await Promise.allSettled(jobs.map(job => job.run()));
   const results = settled.flatMap(result => result.status === "fulfilled" ? result.value : []);
+  const failedProviders = settled.flatMap((result, index) =>
+    result.status === "rejected" ? [jobs[index].id] : []);
   const seen = new Set<string>();
   const unique = results.filter((item: any) => {
-    if (seen.has(item.downloadUrl)) return false;
-    seen.add(item.downloadUrl);
+    const key = item.downloadUrl || item.pageUrl || item.id;
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
     return true;
-  }).slice(0, 20);
-  if (!unique.length) {
-    return json({ query, type, providers: providerStatus(env), results: [],
-      error: "No matching media was found. Configure image-provider secrets or try another description."
-    }, headers, 200);
-  }
+  }).slice(0, 30);
+
   return json({
-    query, type, source: [...new Set(unique.map((item: any) => item.provider))],
-    providers: providerStatus(env), results: unique,
+    query, type, strategy: "free-first",
+    source: [...new Set(unique.map((item: any) => item.provider))],
+    providers: providerStatus(env), failedProviders, results: unique,
     rightsNotice: "Check each item's licence, attribution and usage terms before reusing or publishing it. AURORA does not bypass restrictions."
   }, headers);
 }
