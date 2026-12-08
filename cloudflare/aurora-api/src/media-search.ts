@@ -102,6 +102,7 @@ async function commonsSearch(query: string, type: string): Promise<any[]> {
       license: metadataText(meta.LicenseShortName) || "Check source licence",
       licenseUrl: safeHttpsUrl(meta.LicenseUrl?.value || ""),
       attribution: metadataText(meta.Artist) || "See original file page",
+      description: metadataText(meta.ImageDescription) || metadataText(meta.ObjectName),
       downloadable: true
     };
   }).filter(Boolean);
@@ -286,6 +287,21 @@ async function unsplashImageSearch(query: string, env: MediaSearchEnv): Promise<
   )).filter(Boolean);
 }
 
+function searchTokens(query: string): string[] {
+  const stop = new Set(["the", "a", "an", "and", "or", "of", "in", "on", "for", "with", "to"]);
+  return query.toLowerCase().normalize("NFKD").replace(/[^a-z0-9\\s-]/g, " ")
+    .split(/\\s+/).filter(token => token.length > 2 && !stop.has(token));
+}
+
+function relevanceScore(item: any, tokens: string[]): number {
+  if (!tokens.length) return 1;
+  const haystack = [item.title, item.description, item.attribution]
+    .map((value: unknown) => String(value || "").toLowerCase())
+    .join(" ").normalize("NFKD").replace(/[^a-z0-9\\s-]/g, " ");
+  const matched = tokens.filter(token => haystack.includes(token)).length;
+  return matched / tokens.length;
+}
+
 function providerStatus(env: MediaSearchEnv) {
   return {
     openverse: true, nasa: true, libraryOfCongress: true,
@@ -334,18 +350,29 @@ export async function handleMediaSearch(request: Request, env: MediaSearchEnv): 
   const results = settled.flatMap(result => result.status === "fulfilled" ? result.value : []);
   const failedProviders = settled.flatMap((result, index) =>
     result.status === "rejected" ? [jobs[index].id] : []);
+  const providerErrors = settled.flatMap((result, index) => {
+    if (result.status !== "rejected") return [];
+    const reason: any = result.reason;
+    return [{ provider: jobs[index].id,
+      error: clean(reason?.message || reason || "Provider request failed", 240) }];
+  });
+  const tokens = searchTokens(query);
   const seen = new Set<string>();
-  const unique = results.filter((item: any) => {
-    const key = item.downloadUrl || item.pageUrl || item.id;
-    if (!key || seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  }).slice(0, 30);
+  const unique = results
+    .map((item: any) => ({ ...item, relevanceScore: relevanceScore(item, tokens) }))
+    .filter((item: any) => item.relevanceScore >= (tokens.length > 1 ? 0.75 : 1))
+    .sort((a: any, b: any) => b.relevanceScore - a.relevanceScore)
+    .filter((item: any) => {
+      const key = item.downloadUrl || item.pageUrl || item.id;
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }).slice(0, 30);
 
   return json({
     query, type, strategy: "free-first",
     source: [...new Set(unique.map((item: any) => item.provider))],
-    providers: providerStatus(env), failedProviders, results: unique,
+    providers: providerStatus(env), failedProviders, providerErrors, results: unique,
     rightsNotice: "Check each item's licence, attribution and usage terms before reusing or publishing it. AURORA does not bypass restrictions."
   }, headers);
 }
