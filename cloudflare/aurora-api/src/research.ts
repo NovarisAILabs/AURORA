@@ -7,6 +7,47 @@ interface ResearchEnv {
 const MCP_VERSION = '2025-03-26';
 const TIMEOUT = 10000;
 const MAX_TEXT = 7000;
+type SearchIntentKind = "current_events" | "science" | "software" | "comparison" | "general";
+type SearchPlan = { intent: SearchIntentKind; topic: string; queries: string[]; freshness: "current" | "evergreen" };
+
+const SEARCH_STOPWORDS = new Set([
+ "a","an","the","is","are","was","were","be","been","to","of","for","in","on","at","by","with","from","and","or","but",
+ "about","what","which","who","when","where","why","how","tell","me","please","can","you","could","would","should",
+ "do","does","did","explain","research","search","find","look","up","online","web","internet","latest","current","recent",
+ "today","now","this","that","these","those","it","its","their","them","give","show","need","want","some","more","information","details"
+]);
+function searchTopic(query: string, context = ""): string {
+ const value = String(query || "").trim();
+ const followUp = /\\b(it|its|they|them|their|there|that|those|what about|and)\\b/i.test(value);
+ const source = followUp && context.trim() ? context.slice(-500) + " " + value : value;
+ const tokens = source.toLowerCase().match(/[a-z0-9][a-z0-9'-]*/g) || [];
+ const topic = tokens.filter(token => !SEARCH_STOPWORDS.has(token)).join(" ").trim();
+ return (topic || value).slice(0, 140);
+}
+export function shouldSearchWeb(query: string): boolean {
+ const value = String(query || "").trim();
+ if (value.length < 3 || /^(hi|hello|hey|thanks|thank you|ok|okay)[!. ]*$/i.test(value)) return false;
+ return /https?:\\/\\/|\\b(search|research|investigate|browse|look up|find online|on the internet|online sources|sources for|latest|current|recent|today|right now|this week|breaking|headlines|news about|price today|current price|release notes|official documentation|compare sources|fact check|verify)\\b/i.test(value);
+}
+export function planSearchIntent(query: string, context = ""): SearchPlan {
+ const raw=String(query||"").trim().replace(/\\s+/g," ").slice(0,500);
+ const topic=searchTopic(raw,context), value=(raw+" "+context).toLowerCase();
+ const current=/\\b(latest|current|recent|today|right now|this week|breaking|news|price|release|202[5-9])\\b/i.test(value);
+ let intent:SearchIntentKind="general";
+ if(/\\b(news|headlines|breaking|election|announcement|today|latest update)\\b/i.test(value))intent="current_events";
+ else if(/\\b(amoeba|amoebae|biology|biological|cell|cells|organism|organisms|microbe|microbes|bacteria|bacterium|science|scientific|microscopy|physics|chemistry|anatomy|ecology|species|habitat|reproduction)\\b/i.test(value))intent="science";
+ else if(/\\b(api|sdk|documentation|docs|framework|library|software|programming|javascript|typescript|python|cloudflare|supabase|github)\\b/i.test(value))intent="software";
+ else if(/\\b(compare|versus|vs\\.?|difference|better|pros and cons|alternatives)\\b/i.test(raw))intent="comparison";
+ const queries:string[]=[];
+ const add=(q:string)=>{const clean=q.trim().replace(/\\s+/g," ");if(clean.length>2&&!queries.includes(clean))queries.push(clean.slice(0,220));};
+ if(intent==="current_events"){add(raw);add(topic+" official latest update 2026");add(topic+" recent developments reliable sources");}
+ else if(intent==="science"){add(raw);add(topic+" scientific explanation structure function characteristics");add(topic+" habitat classification evidence authoritative biology source");}
+ else if(intent==="software"){add(raw);add(topic+" official documentation");add(topic+" latest release changelog compatibility");}
+ else if(intent==="comparison"){add(raw);add(topic+" evidence based comparison key differences");}
+ else {add(raw);add(topic+" reliable sources overview key facts");}
+ return {intent,topic,queries:queries.slice(0,3),freshness:current?"current":"evergreen"};
+}
+
 function json(body: unknown, headers: Headers, status = 200): Response {
   headers.set('Content-Type','application/json; charset=utf-8'); headers.set('Cache-Control','no-store');
   return new Response(JSON.stringify(body),{status,headers});
@@ -54,7 +95,7 @@ async function parseMcp(response:Response):Promise<any>{
   } return JSON.parse(body);
 }
 async function exaSearch(query:string,env:ResearchEnv):Promise<any|null>{
-  if(env.AURORA_EXA_ENABLED==='false')return null;
+  if(env.AURORA_EXA_ENABLED!=='true')return null;
   const endpoint=env.AURORA_EXA_MCP_URL||'https://mcp.exa.ai/mcp'; let sid='';let id=0;
   const rpc=async(method:string,params:Record<string,unknown>={})=>{
     const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json, text/event-stream',...(sid?{'Mcp-Session-Id':sid}:{})},body:JSON.stringify({jsonrpc:'2.0',id:++id,method,params}),signal:AbortSignal.timeout(TIMEOUT)});
@@ -76,7 +117,15 @@ async function fallbackSearch(query:string):Promise<any|null>{
   const r=await fetch('https://html.duckduckgo.com/html/?q='+encodeURIComponent(query),{headers:{'User-Agent':'Mozilla/5.0 (compatible; AURORA/1.0)','Accept':'text/html'},signal:AbortSignal.timeout(6500)});
   if(!r.ok)return null;const html=await r.text(),results:any[]=[];
   const re=/<a[^>]+class=[\"'][^\"']*result__a[^\"']*[\"'][^>]+href=[\"']([^\"']+)[\"'][^>]*>([\s\S]*?)<\/a>/gi;let m;
-  while((m=re.exec(html))&&results.length<5){const title=m[2].replace(/<[^>]*>/g,' ').replace(/&amp;/g,'&').replace(/&quot;/g,'\\"').replace(/\s+/g,' ').trim();let target='';try{const u=new URL(m[1],'https://duckduckgo.com');target=u.searchParams.get('uddg')||u.href;target=safeUrl(target)||'';}catch{}if(target&&title&&!results.some(x=>x.url===target))results.push({title,url:target,snippet:''});}
+  while((m=re.exec(html))&&results.length<8){
+    const title=m[2].replace(/<[^>]*>/g,' ').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/\\s+/g,' ').trim();
+    const tail=html.slice(re.lastIndex,re.lastIndex+1800);
+    const snippetMatch=tail.match(/class=["'][^"']*result__snippet[^"']*["'][^>]*>([\\s\\S]*?)<\\/(?:a|div)>/i);
+    const snippet=snippetMatch?snippetMatch[1].replace(/<[^>]*>/g,' ').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/\\s+/g,' ').trim():'';
+    let target='';
+    try{const u=new URL(m[1],'https://duckduckgo.com');target=u.searchParams.get('uddg')||u.href;target=safeUrl(target)||'';}catch{}
+    if(target&&title&&!results.some(x=>x.url===target))results.push({title,url:target,snippet});
+  }
   return results.length?{source:'DuckDuckGo',results}:null;
 }
 async function readPage(url:string,env:ResearchEnv):Promise<any|null>{
@@ -96,9 +145,31 @@ export async function handleResearch(request:Request,env:ResearchEnv):Promise<Re
   const query=typeof input?.query==='string'?input.query.trim().slice(0,240):'',raw=typeof input?.url==='string'?input.url:'',url=raw?safeUrl(raw):null;
   if(raw&&!url)return json({error:'Only public HTTP or HTTPS webpage URLs can be read.'},h,400);
   if(query.length<2&&!url)return json({error:'Provide a search query or a public webpage URL.'},h,400);
+  const context=typeof input?.context==='string'?input.context.trim().slice(-1800):'';
+  const plan=planSearchIntent(query,context);
   const failures:string[]=[];
-  if(url){try{const page=await readPage(url,env);if(page)return json({query,source:page.source,results:page.results},h)}catch(e:any){failures.push(String(e?.message||'Browser reader unavailable').slice(0,120))}}
-  if(query.length>=2){try{const exa=await exaSearch(query,env);if(exa)return json({query,...exa},h)}catch(e:any){failures.push(String(e?.message||'Exa unavailable').slice(0,120))}
-    try{const fallback=await fallbackSearch(query);if(fallback)return json({query,...fallback},h)}catch(e:any){failures.push(String(e?.message||'Search fallback unavailable').slice(0,120))}}
-  return json({error:'Research is temporarily unavailable.',providersTried:failures},h,502);
+  if(url){try{const page=await readPage(url,env);if(page)return json({query,plan,source:page.source,results:page.results},h)}catch(e:any){failures.push(String(e?.message||'Browser reader unavailable').slice(0,120))}}
+  if(query.length>=2){
+    if(env.AURORA_EXA_ENABLED==='true'){
+      try{const exa=await exaSearch(plan.queries[0]||query,env);if(exa)return json({query,plan,...exa},h)}
+      catch(e:any){failures.push(String(e?.message||'Search provider unavailable').slice(0,120))}
+    }
+    const settled=await Promise.allSettled(plan.queries.map(term=>fallbackSearch(term)));
+    const merged:any[]=[];
+    for(const item of settled){
+      if(item.status==='rejected'){failures.push(String((item.reason as any)?.message||'Search provider unavailable').slice(0,120));continue;}
+      if(!item.value)continue;
+      for(const result of item.value.results||[])if(!merged.some(existing=>existing.url===result.url))merged.push(result);
+    }
+    if(merged.length){
+      const ranked=merged.map(item=>{
+        const text=(item.title+' '+item.snippet).toLowerCase();
+        const terms=plan.topic.toLowerCase().split(/\\s+/).filter(Boolean);
+        const score=terms.length?terms.filter(term=>text.includes(term)).length/terms.length:0;
+        return {...item,relevanceScore:score};
+      }).sort((a,b)=>b.relevanceScore-a.relevanceScore).slice(0,8);
+      return json({query,plan,source:'Web search',results:ranked},h);
+    }
+  }
+  return json({error:'Live web search did not return usable results.',plan,providersTried:failures},h,502);
 }
