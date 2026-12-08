@@ -7,7 +7,7 @@ assert.match(app, /const rawTime = result\?\.updatedAt \|\| result\?\.fetchedAt 
 assert.match(app, /ageMinutes > 15/);
 assert.match(app, /status: failed \? "error" : stale \? "stale" : "info"/);
 assert.match(app, /"metrics", "status"\]\.includes\(data\.type\)/);
-assert.match(app, /status: "STATUS UPDATE"/);
+assert.match(app, /status\s*:\s*"STATUS UPDATE"/);
 assert.match(app, /data\.type === "status" &&/);
 assert.match(app, /buildPulseStatusCard\(liveToolResult, "AURORA tool status"\)/);
 assert.match(app, /buildPulseStatusCard\(\{ error: error\?\.message/);
