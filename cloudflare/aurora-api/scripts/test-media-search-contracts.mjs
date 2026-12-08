@@ -33,8 +33,15 @@ assert.ok(source.includes("https://api.unsplash.com/search/photos?"), "Unsplash 
 assert.match(source, /rightsNotice/, "results must retain rights guidance");
 assert.match(source, /keyHandling: "server-side-only"/, "provider status must not expose secrets");
 assert.match(source, /strategy: "free-first"/, "free providers must be the default strategy");
-assert.match(source, /classifyMediaIntent/, "queries should be classified before provider selection");
-assert.match(source, /providerPlan\(intent\)/, "provider selection should depend on detected intent");
+assert.match(source, /classifyMediaIntents/, "queries should be classified before provider selection");
+assert.match(source, /providerPlan\(intents\)/, "provider selection should combine all detected intents");
+assert.match(source, /classifyMediaIntents/, "queries should support multiple simultaneous media intents");
+assert.match(source, /wikimediaCommonsVideos/, "mixed image and video searches should use Wikimedia video results");
+assert.match(source, /has\("video", "videos", "footage", "clip", "clips", "film", "films"/, "video language should be detected even for mixed media searches");
+assert.doesNotMatch(source, /"recording", "recordings"/, "ambiguous recording requests must not trigger video routing");
+assert.match(source, /type === "video" \|\| type === "all"/, "all mode may register video providers, but routing must select them only for explicit video intent");
+assert.match(source, /replace\(\/\[\^a-z0-9\\s-\]\/g/, "token normalization should preserve whitespace separators");
+assert.match(source, /split\(\/\\s\+\//, "query tokenization should split on whitespace");
 assert.match(source, /runStage\(selectedPrimary\)/, "only primary providers should run in the first pass");
 assert.match(source, /strongCount < plan.target/, "fallback providers should run only when first-pass quality or coverage is insufficient");
 assert.match(source, /intent-routed-adaptive/, "responses should expose the adaptive routing strategy");
