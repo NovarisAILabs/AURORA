@@ -26,11 +26,15 @@ function searchTopic(query: string, context = ""): string {
 }
 export function shouldSearchWeb(query: string, context = ""): boolean {
  const value = String(query || "").trim();
- if (value.length < 3 || /^(hi|hello|hey|thanks|thank you|ok|okay)[!. ]*$/i.test(value)) return false;
+ if (value.length < 3 || /^(hi|hello|hey|thanks|thank you|ok|okay|yes|yep|yeah|no|nah|sure|got it)[!. ]*$/i.test(value)) return false;
  const explicit = /https?:\/\/|\b(search|research|investigate|browse|look up|find online|on the internet|online sources|sources for|latest|current|recent|today|right now|this week|breaking|headlines|news about|price today|current price|release notes|official documentation|compare sources|fact check|verify)\b/i.test(value);
  const followUp = /\b(what about|and|also|how about|why|when|where|which|its|their|those|that)\b/i.test(value);
  const previousSearch = /\b(search|research|investigate|browse|latest|current|online|web)\b/i.test(context);
- return explicit || (followUp && previousSearch);
+ // Short descriptive replies (for example, “An amoeba”) often complete a research request
+ // after the assistant asks the user to clarify or name the subject. Keep them
+ // attached to the recent search context, but do not search simple acknowledgements.
+ const contextualContinuation = previousSearch && value.length <= 100;
+ return explicit || (previousSearch && (followUp || contextualContinuation));
 }
 export function planSearchIntent(query: string, context = ""): SearchPlan {
  const raw=String(query||"").trim().replace(/\s+/g," ").slice(0,500);
