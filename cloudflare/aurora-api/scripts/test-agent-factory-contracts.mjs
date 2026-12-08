@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 const root=process.cwd();
 const factory=await readFile(resolve(root,"src/agent-factory.ts"),"utf8");
 const worker=await readFile(resolve(root,"src/index.ts"),"utf8");
-const config=JSON.parse((await readFile(resolve(root,"wrangler.jsonc"),"utf8")).replace(/\/\/.*$/gm,""));
+const config=JSON.parse((await readFile(resolve(root,"wrangler.jsonc"),"utf8")).replace(/(^|[^:\\])\/\/.*$/gm,"$1"));
 const adminUi=await readFile(resolve(root,"../../src/components/AdminAgentFactoryPanel.jsx"),"utf8");
 const publicUi=await readFile(resolve(root,"../../src/components/AgentWorkspace.jsx"),"utf8");
 assert.match(factory,/class AuroraAgentFactoryDurableObject/);
