@@ -3,10 +3,10 @@ const fs = require("node:fs");
 const app = fs.readFileSync("src/App.jsx", "utf8");
 const css = fs.readFileSync("src/styles.css", "utf8");
 const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
-for (const type of ["flow", "diagram", "chart", "interactive", "checklist", "card", "live", "research", "action", "map", "metrics", "status"]) {
+for (const type of ["flow", "diagram", "chart", "interactive", "checklist", "card", "live", "research", "action", "map", "metrics", "status", "generative-ui", "mcp-app"]) {
   assert.ok(app.includes('"'+type+'"') || app.includes(type), "renderer should support "+type+" cards");
 }
-assert.match(app, /function StructuredVisual\(\{ data \}\)/);
+assert.match(app, /function StructuredVisual\(\{ data, onAction \}\)/);
 assert.match(app, /\/api\/media-search\?type=image&q=/, "visual requests should use the federated Cloudflare media-search endpoint");
 assert.match(app, /item\.previewUrl \|\| item\.image/, "visual cards should support federated preview URLs and legacy image results");
 assert.match(app, /item\.pageUrl \|\| item\.url/, "visual cards should link to the original source page");

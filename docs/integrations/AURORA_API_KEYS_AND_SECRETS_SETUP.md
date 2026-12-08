@@ -36,7 +36,15 @@ At least one provider key is required for cloud AI chat. For resilience, configu
 
 Use the same project URL and anon/publishable key in both pairs. Do not use a service-role key here. Cloud memory sync also requires the aurora_memories table and owner-scoped RLS policies; environment variables alone do not create the schema or policies.
 
-### C. Voice output
+### C. Embedded third-party app cards (optional)
+
+| Variable | Requirement | Purpose |
+|---|---|---|
+| VITE_AURORA_MCP_APP_ORIGINS | Optional; blank by default | Comma-separated exact HTTPS origins approved to render isolated third-party app cards in chat |
+
+Only add origins for app providers that have been reviewed. Wildcards, HTTP origins, lookalike domains and same-origin frames are rejected. This enables the AURORA sandboxed embed surface; a complete MCP Apps host/resource handshake and provider-specific authentication still require a dedicated connector integration.
+
+### D. Voice output
 | Variable | Requirement | Purpose |
 |---|---|---|
 | ELEVENLABS_API_KEY | Optional | ElevenLabs text-to-speech and voice list |
@@ -49,7 +57,7 @@ Use the same project URL and anon/publishable key in both pairs. Do not use a se
 
 The code also accepts the legacy typo ELEVENLAB_API_KEY; use ELEVENLABS_API_KEY for new setup. Browser speech fallback does not require ElevenLabs.
 
-### D. AURORA ↔ VoiceText private bridge
+### E. AURORA ↔ VoiceText private bridge
 Set these on the main AURORA Vercel project:
 
 | Variable | Requirement | Purpose |
@@ -61,7 +69,7 @@ Set these on the main AURORA Vercel project:
 
 The token must exactly match AURORA_PLUGIN_TOKEN on the VoiceText service. Generate it privately with a password manager or secure random generator. Never use a VITE_ prefix.
 
-### E. Optional shared provider preference
+### F. Optional shared provider preference
 | Variable | Requirement | Purpose |
 |---|---|---|
 | UPSTASH_REDIS_REST_URL | Optional; pair with token | Shared provider preference across serverless instances |
@@ -69,7 +77,7 @@ The token must exactly match AURORA_PLUGIN_TOKEN on the VoiceText service. Gener
 
 AURORA works without Redis; provider preference then uses browser and best-effort server-instance state.
 
-### F. Admin-only capabilities
+### G. Admin-only capabilities
 | Variable | Requirement | Purpose |
 |---|---|---|
 | ADMIN_EMAIL_ALLOWLIST | Optional | Comma-separated emails permitted to access Admin; code has a default allowlist |
