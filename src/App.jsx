@@ -2929,8 +2929,8 @@ export default function App() {
                   <div className="admin-executor-foot"><span><LockKeyhole size={13}/> Admin session required</span><span>Only verified actions are executed</span></div>
                 </div>
               </>}
-              <AdminWorkspacePanel />
               <AdminAgentFactoryPanel accessToken={authSession?.access_token || ""}/>
+              <AdminWorkspacePanel />
               <button className="outline-action" type="button" onClick={() => navigate("home")}><ArrowLeft size={16}/> Back to AURORA</button>
             </motion.section>
           )}
