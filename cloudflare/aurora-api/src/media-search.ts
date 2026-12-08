@@ -453,6 +453,7 @@ export async function handleMediaSearch(request: Request, env: MediaSearchEnv): 
   const registry = new Map(providerJobRegistry(query, type, env).map(job => [job.id, job]));
   const selectedPrimary = plan.primary.filter(id => registry.has(id));
   const selectedFallback = plan.fallback.filter(id => registry.has(id));
+  if (type === "all" && registry.has("internetArchiveVideos")) selectedFallback.push("internetArchiveVideos");
   const attempted: string[] = [];
   const providerErrors: Array<{ provider: string; error: string }> = [];
   let results: any[] = [];
