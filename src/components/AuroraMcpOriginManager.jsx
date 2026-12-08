@@ -29,7 +29,7 @@ export default function AuroraMcpOriginManager({ accessToken = "" }) {
   return <section className="aurora-mcp-origin-manager" style={{ display:"grid",gap:10,padding:12,border:"1px solid rgba(110,190,255,.2)",borderRadius:14,background:"rgba(17,39,61,.28)" }}>
     <div style={{display:"flex",alignItems:"center",gap:8}}><ShieldCheck size={17}/><strong style={{fontSize:13}}>MCP app origin approvals</strong></div>
     <p style={{margin:0,fontSize:11,lineHeight:1.5,color:"#9fb7ca"}}>{message}</p>
-    <button type="button" className="setting-row" disabled={busy} onClick={discover} style={{justifyContent:"center",minHeight:38}}>{busy?<span className="mini-loader"/>:<RefreshCw size={14}/>} Discover app origins</button>
+    <button type="button" className="setting-row" disabled={busy || !accessToken} onClick={discover} style={{justifyContent:"center",minHeight:38}}>{busy?<span className="mini-loader"/>:<RefreshCw size={14}/>} {accessToken ? "Discover app origins" : "Sign in to discover app origins"}</button>
     {candidates.map(item => <div key={item.origin} style={{display:"grid",gap:5,padding:"9px 0",borderTop:"1px solid rgba(150,190,220,.12)"}}>
       <strong style={{fontSize:12,overflowWrap:"anywhere"}}>{item.origin}</strong>
       <small style={{color:"#9fb7ca"}}>{item.title || item.serverLabel} · {item.evidence}</small>
