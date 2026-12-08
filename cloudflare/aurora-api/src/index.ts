@@ -1,5 +1,5 @@
 import { handleChat } from './chat';
-import { getMcpStatus, discoverMcpAppOrigins } from './mcp';
+import { getMcpStatus, discoverMcpAppOrigins, discoverMcpApps, readMcpAppResource, callMcpAppTool } from './mcp';
 import { researchMemoryConfigured } from './research-memory';
 import { providerCatalog } from './model-router';
 import type { ProviderEnvironment } from './provider-registry';
@@ -319,6 +319,47 @@ export default {
 
     // Preserve Vercel rewrite aliases so existing clients can move to the
     // Cloudflare origin without changing their endpoint paths.
+    if (["/api/mcp/apps", "/api/mcp/app-resource", "/api/mcp/app-tool-call"].includes(url.pathname)) {
+      const methods = url.pathname === "/api/mcp/apps" ? "GET, OPTIONS" : "POST, OPTIONS";
+      const headers = corsHeaders(request, env, methods);
+      const origin = request.headers.get("Origin") || "";
+      if (origin && !headers.has("Access-Control-Allow-Origin")) return jsonWithHeaders({ error: "Origin not allowed." }, headers, 403);
+      if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
+      const expectedMethod = url.pathname === "/api/mcp/apps" ? "GET" : "POST";
+      if (request.method !== expectedMethod) return jsonWithHeaders({ error: "Method not allowed." }, headers, 405);
+      const supabaseUrl = String(env.SUPABASE_URL || env.VITE_SUPABASE_URL || env.VITE_SUPABASE_API || "")
+        .trim().replace(/\/$/, "").replace(/\/(?:rest\/v1|auth\/v1)$/i, "");
+      const supabaseKey = String(env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY || "").trim();
+      const tokenMatch = (request.headers.get("Authorization") || "").match(/^Bearer\s+([^\s]+)$/i);
+      if (!supabaseUrl || !supabaseKey) return jsonWithHeaders({ error: "Account verification is not configured." }, headers, 503);
+      if (!tokenMatch) return jsonWithHeaders({ error: "Sign in is required." }, headers, 401);
+      try {
+        const identity = await fetch(supabaseUrl + "/auth/v1/user", {
+          headers: { apikey: supabaseKey, Authorization: "Bearer " + tokenMatch[1] },
+          signal: AbortSignal.timeout(5000)
+        });
+        if (!identity.ok) return jsonWithHeaders({ error: "A valid sign-in is required." }, headers, 401);
+      } catch {
+        return jsonWithHeaders({ error: "Account verification is temporarily unavailable." }, headers, 503);
+      }
+      try {
+        if (url.pathname === "/api/mcp/apps") return jsonWithHeaders(await discoverMcpApps(env), headers);
+        const declared = Number(request.headers.get("Content-Length") || 0);
+        if (declared > 20000) return jsonWithHeaders({ error: "MCP app request is too large." }, headers, 413);
+        const body: any = await request.json().catch(() => null);
+        if (!body || typeof body !== "object" || Array.isArray(body)) return jsonWithHeaders({ error: "A JSON request body is required." }, headers, 400);
+        if (url.pathname === "/api/mcp/app-resource") {
+          const resource = await readMcpAppResource(env, String(body.serverId || ""), String(body.resourceUri || ""));
+          return jsonWithHeaders(resource, headers);
+        }
+        const result = await callMcpAppTool(env, String(body.serverId || ""), String(body.resourceUri || ""),
+          String(body.toolName || ""), body.arguments || {});
+        return jsonWithHeaders({ result }, headers);
+      } catch (error: any) {
+        return jsonWithHeaders({ error: String(error?.message || "MCP Apps request failed").slice(0, 240) }, headers, 502);
+      }
+    }
+
     if (url.pathname === "/api/mcp/app-origins") {
       const headers = corsHeaders(request, env, "GET, OPTIONS");
       const origin = request.headers.get("Origin") || "";

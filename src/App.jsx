@@ -195,7 +195,7 @@ function renderInlineText(text, keyPrefix) {
     return part;
   });
 }
-function FormattedMessage({ content, onChoice, isStreaming = false }) {
+function FormattedMessage({ content, onChoice, isStreaming = false, accessToken = "" }) {
   const outputPlan = planAuroraOutput(content);
   const markdownAst = parseStreamingMarkdown(content, { complete: !isStreaming });
   const lines = markdownAst.source.split("\n");
@@ -253,7 +253,7 @@ function FormattedMessage({ content, onChoice, isStreaming = false }) {
     if (!codeLines.length) return;
     const raw = codeLines.join("\n");
     const structured = findStructuredBlock(raw.trim());
-    if (structured) blocks.push(<StructuredVisual data={structured} onAction={onChoice} key={"visual-" + blocks.length} />);
+    if (structured) blocks.push(<StructuredVisual data={structured} onAction={onChoice} accessToken={accessToken} key={"visual-" + blocks.length} />);
     else {
       const highlighted = closed ? highlightAuroraCode(raw, codeLanguage) : null;
       blocks.push(<div className={"message-code-shell" + (!closed ? " is-streaming" : "")} data-language={codeLanguage || "plain"} key={"code-" + blocks.length}><div className="message-code-toolbar"><span>{(codeLanguage || "CODE").toUpperCase()}</span><button type="button" onClick={() => { try { void navigator.clipboard?.writeText(raw); } catch {} }}><Copy size={12}/> Copy</button></div><pre className="message-code-block"><code>{highlighted ? highlighted.map((token, index) => <span className={"code-token code-token-" + token.type} key={index}>{token.value}</span>) : raw}</code></pre></div>);
@@ -273,7 +273,7 @@ function FormattedMessage({ content, onChoice, isStreaming = false }) {
   visibleLines.forEach((line, index) => {
     if (inferredFlow && index === flowStart) {
       flushList(); flushTasks(); flushTable();
-      blocks.push(<StructuredVisual data={inferredFlow} onAction={onChoice} key={"inferred-flow-" + index} />);
+      blocks.push(<StructuredVisual data={inferredFlow} onAction={onChoice} accessToken={accessToken} key={"inferred-flow-" + index} />);
       skipFlow = true;
       return;
     }
@@ -295,7 +295,7 @@ function FormattedMessage({ content, onChoice, isStreaming = false }) {
     if (task) { flushList(); taskItems.push({ text: task[2], checked: task[1].toLowerCase() === "x" }); return; }
     flushTasks();
     const structured = findStructuredBlock(trimmed);
-    if (structured) { flushList(); blocks.push(<StructuredVisual data={structured} onAction={onChoice} key={"visual-" + index} />); return; }
+    if (structured) { flushList(); blocks.push(<StructuredVisual data={structured} onAction={onChoice} accessToken={accessToken} key={"visual-" + index} />); return; }
     const bullet = trimmed.match(/^[-*]\s+(.+)/), numbered = trimmed.match(/^\d+[.)]\s+(.+)/);
     if (bullet || numbered) {
       const nextType = numbered ? "number" : "bullet";
@@ -346,7 +346,7 @@ function FormattedMessage({ content, onChoice, isStreaming = false }) {
     {choices.length > 0 && <div className="message-choice-group" aria-label="Suggested replies">{choices.map((choice, index) => <button type="button" className="message-choice" key={choice + index} onClick={() => onChoice(choice)}>{choice}<ArrowUpRight size={12} aria-hidden="true"/></button>)}</div>}
   </div>;
 }
-function AuroraStreamingFormattedMessage({ content, onChoice, onComplete }) {
+function AuroraStreamingFormattedMessage({ content, onChoice, onComplete, accessToken = "" }) {
   const [visibleLength, setVisibleLength] = useState(0);
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
@@ -373,7 +373,7 @@ function AuroraStreamingFormattedMessage({ content, onChoice, onComplete }) {
     }, 24);
     return () => window.clearInterval(timer);
   }, [content]);
-  return <span className="aurora-streaming-text"><FormattedMessage content={content.slice(0, visibleLength)} onChoice={onChoice} isStreaming={visibleLength < content.length}/>{visibleLength < content.length && <span className="aurora-streaming-cursor" aria-label="AURORA is writing"/>}</span>;
+  return <span className="aurora-streaming-text"><FormattedMessage content={content.slice(0, visibleLength)} onChoice={onChoice} isStreaming={visibleLength < content.length} accessToken={accessToken}/>{visibleLength < content.length && <span className="aurora-streaming-cursor" aria-label="AURORA is writing"/>}</span>;
 }
 
 function InteractiveChecklist({ items }) {
@@ -453,14 +453,14 @@ function AgentCollaborationReceipt({ collaboration }) {
   </section>;
 }
 
-function StructuredVisual({ data, onAction }) {
+function StructuredVisual({ data, onAction, accessToken = "" }) {
   const safeColor = (value, fallback) => typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
   const safeUrl = (value) => { try { const url = new URL(String(value || "")); return url.protocol === "https:" || url.protocol === "http:" ? url.href : ""; } catch { return ""; } };
   const title = typeof data?.title === "string" ? data.title : "";
   const description = typeof data?.description === "string" ? data.description : "";
   if (!data || !title) return null;
   if (data.type === "generative-ui") return <AuroraGenerativeCard data={data} onAction={onAction}/>;
-  if (data.type === "mcp-app") return <AuroraMcpAppCard data={data} allowedOrigins={AURORA_MCP_APP_ALLOWED_ORIGINS} onAction={onAction}/>;
+  if (data.type === "mcp-app") return <AuroraMcpAppCard data={data} allowedOrigins={AURORA_MCP_APP_ALLOWED_ORIGINS} accessToken={accessToken} onAction={onAction}/>;
   if ((data.type === "flow" || data.type === "diagram") && Array.isArray(data.steps) && data.steps.length) {
     const steps = data.steps.slice(0, 10);
     return <section className={"aurora-flow-card aurora-flow-card-" + data.type} aria-label={title}>
@@ -2908,7 +2908,7 @@ export default function App() {
                 notice={notice}
                 onNewChat={() => { if (busy) return; setMessages([]); setDraft(""); setNotice(""); }}
                 onRegenerate={message => { const index = messages.indexOf(message); const previousUserIndex = messages.slice(0, index).map((item, i) => ({ item, i })).reverse().find(entry => entry.item.role === "user")?.i; if (previousUserIndex == null) return; const prompt = messages[previousUserIndex].content; setMessages(current => current.slice(0, previousUserIndex)); sendMessageRef.current?.(prompt); }}
-                renderMessage={message => <>{message.streaming ? <AuroraStreamingFormattedMessage content={String(message.content||"")} onChoice={choice=>sendMessage(choice)} onComplete={()=>setMessages(current=>current.map(item=>item.id===message.id?{...item,streaming:false}:item))}/> : <FormattedMessage content={String(message.content||"")} onChoice={choice=>sendMessage(choice)}/>}{message.artifact && <div className="aurora-chat-artifact-note">Project preview is available in the workspace.</div>}</>}
+                renderMessage={message => <>{message.streaming ? <AuroraStreamingFormattedMessage content={String(message.content||"")} onChoice={choice=>sendMessage(choice)} accessToken={authVerified ? authSession?.access_token || "" : ""} onComplete={()=>setMessages(current=>current.map(item=>item.id===message.id?{...item,streaming:false}:item))}/> : <FormattedMessage content={String(message.content||"")} onChoice={choice=>sendMessage(choice)} accessToken={authVerified ? authSession?.access_token || "" : ""}/>}{message.artifact && <div className="aurora-chat-artifact-note">Project preview is available in the workspace.</div>}</>}
                 composerRef={chatComposerRef}
                 onAttach={() => setAttachmentOpen(true)}
                 onVoice={() => { void toggleMic(); }}
