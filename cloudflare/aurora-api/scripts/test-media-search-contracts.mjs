@@ -38,6 +38,8 @@ assert.match(source, /providerPlan\(intents\)/, "provider selection should combi
 assert.match(source, /classifyMediaIntents/, "queries should support multiple simultaneous media intents");
 assert.match(source, /wikimediaCommonsVideos/, "mixed image and video searches should use Wikimedia video results");
 assert.match(source, /has\("video", "videos", "footage", "clip", "clips", "film", "films"/, "video language should be detected even for mixed media searches");
+assert.doesNotMatch(source, /"recording", "recordings"/, "ambiguous recording requests must not trigger video routing");
+assert.match(source, /type === "video" \|\| type === "all"/, "all mode may register video providers, but routing must select them only for explicit video intent");
 assert.match(source, /replace\(\/\[\^a-z0-9\\s-\]\/g/, "token normalization should preserve whitespace separators");
 assert.match(source, /split\(\/\\s\+\//, "query tokenization should split on whitespace");
 assert.match(source, /runStage\(selectedPrimary\)/, "only primary providers should run in the first pass");
