@@ -22,6 +22,15 @@ function CreativeProductionStudio({ authSession, projectId, onSaveBrief }) {
   const [voice, setVoice] = useState("jessica");
   const [audioUrl, setAudioUrl] = useState("");
   const [audioBusy, setAudioBusy] = useState(false);
+  const [creditConsent, setCreditConsent] = useState(false);
+  const [musicUrl, setMusicUrl] = useState("");
+  const [musicBusy, setMusicBusy] = useState(false);
+  const [instrumental, setInstrumental] = useState(true);
+  const [videoTaskId, setVideoTaskId] = useState("");
+  const [videoStatus, setVideoStatus] = useState("");
+  const [videoBusy, setVideoBusy] = useState(false);
+  const [videoDownloadBusy, setVideoDownloadBusy] = useState(false);
+  const [videoAspect, setVideoAspect] = useState("16:9");
   const [title, setTitle] = useState("");
   const [brief, setBrief] = useState("");
   const [mood, setMood] = useState("Cinematic");
@@ -43,10 +52,11 @@ function CreativeProductionStudio({ authSession, projectId, onSaveBrief }) {
   };
 
   useEffect(() => { refreshCapabilities(); }, []);
-  useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl); }, [audioUrl]);
+  useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl); if (musicUrl) URL.revokeObjectURL(musicUrl); }, [audioUrl, musicUrl]);
 
   const generateImage = async () => {
     if (!authSession?.access_token) { setNotice("Sign in before generating an image."); return; }
+    if (!creditConsent) { setNotice("Confirm that generation may use provider credits."); return; }
     if (imagePrompt.trim().length < 8) { setNotice("Describe the image in at least 8 characters."); return; }
     setImageBusy(true); setGeneratedImage(null); setNotice("Generating your image…");
     try {
@@ -73,6 +83,7 @@ function CreativeProductionStudio({ authSession, projectId, onSaveBrief }) {
 
   const generateVoiceover = async () => {
     if (!authSession?.access_token) { setNotice("Sign in before generating a voiceover."); return; }
+    if (!creditConsent) { setNotice("Confirm that generation may use provider credits."); return; }
     if (!voiceText.trim()) { setNotice("Write or paste the narration first."); return; }
     setAudioBusy(true); setNotice("Generating your voiceover…");
     try {
@@ -94,6 +105,77 @@ function CreativeProductionStudio({ authSession, projectId, onSaveBrief }) {
       setNotice("Voiceover generated. Preview it and download it when ready.");
     } catch (error) { setNotice(error?.message || "Voiceover generation failed."); }
     finally { setAudioBusy(false); }
+  };
+
+  const generateMusic = async () => {
+    if (!authSession?.access_token || !creditConsent) { setNotice("Sign in and confirm provider-credit usage first."); return; }
+    const prompt = [brief.trim(), scenes.trim() ? "Arrangement: " + scenes.trim().replace(/\n/g, "; ") : ""].filter(Boolean).join("\n");
+    if (prompt.length < 8) { setNotice("Describe the music style, mood and instruments first."); return; }
+    setMusicBusy(true); setNotice("Generating music…");
+    try {
+      const response = await fetch(auroraApiUrl("/api/creative-generate"), {
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + authSession.access_token },
+        body: JSON.stringify({ kind: "music", prompt, duration: Math.max(3, Math.min(600, Number(duration) || 30)), instrumental })
+      });
+      if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.error || "Music generation is unavailable."); }
+      const blob = await response.blob();
+      if (!blob.size || blob.size > 25 * 1024 * 1024 || (blob.type && !blob.type.includes("audio"))) throw new Error("The music provider returned an invalid audio file.");
+      if (musicUrl) URL.revokeObjectURL(musicUrl);
+      setMusicUrl(URL.createObjectURL(blob)); setNotice("Music generated. Preview and download it when ready.");
+    } catch (error) { setNotice(error?.message || "Music generation failed."); }
+    finally { setMusicBusy(false); }
+  };
+
+  const generateVideo = async () => {
+    if (!authSession?.access_token || !creditConsent) { setNotice("Sign in and confirm provider-credit usage first."); return; }
+    const prompt = [brief.trim(), scenes.trim() ? "Storyboard: " + scenes.trim().replace(/\n/g, "; ") : ""].filter(Boolean).join("\n").slice(0, 1000);
+    if (prompt.length < 8) { setNotice("Describe the video and its scenes first."); return; }
+    setVideoBusy(true); setVideoTaskId(""); setVideoStatus("SUBMITTING");
+    try {
+      const response = await fetch(auroraApiUrl("/api/creative-generate"), {
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + authSession.access_token },
+        body: JSON.stringify({ kind: "video", prompt, duration: Number(duration) === 10 ? 10 : 5, aspectRatio: videoAspect })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Video generation is unavailable.");
+      if (!data.taskId) throw new Error("The video provider did not return a task ID.");
+      setVideoTaskId(data.taskId); setVideoStatus(data.status || "PENDING"); setNotice("Video task created. Check its status while it renders.");
+    } catch (error) { setVideoStatus("FAILED"); setNotice(error?.message || "Video generation failed."); }
+    finally { setVideoBusy(false); }
+  };
+
+  const checkVideoStatus = async () => {
+    if (!videoTaskId || !authSession?.access_token) return;
+    setVideoBusy(true);
+    try {
+      const response = await fetch(auroraApiUrl("/api/creative-video-task?id=" + encodeURIComponent(videoTaskId)), { headers: { Authorization: "Bearer " + authSession.access_token }, cache: "no-store" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Could not check the video task.");
+      setVideoStatus(data.status || "UNKNOWN");
+      setNotice(data.status === "SUCCEEDED" ? "Video is ready to download." : data.status === "FAILED" ? "Video generation failed at the provider." : "Video is still processing. Check again later.");
+    } catch (error) { setNotice(error?.message || "Could not check video status."); }
+    finally { setVideoBusy(false); }
+  };
+
+  const downloadVideo = async () => {
+    if (!videoTaskId || videoStatus !== "SUCCEEDED" || !authSession?.access_token) return;
+    setVideoDownloadBusy(true);
+    try {
+      const response = await fetch(auroraApiUrl("/api/creative-video-download?id=" + encodeURIComponent(videoTaskId)), { headers: { Authorization: "Bearer " + authSession.access_token } });
+      if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.error || "Video download failed."); }
+      const blob = await response.blob();
+      if (!blob.size || blob.size > 500 * 1024 * 1024) throw new Error("The generated video file is empty or too large.");
+      const url = URL.createObjectURL(blob), anchor = document.createElement("a");
+      anchor.href = url; anchor.download = "aurora-generated-video.mp4"; document.body.appendChild(anchor); anchor.click(); anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 30000); setNotice("Video download started.");
+    } catch (error) { setNotice(error?.message || "Video download failed."); }
+    finally { setVideoDownloadBusy(false); }
+  };
+
+  const downloadMusic = () => {
+    if (!musicUrl) return;
+    const anchor = document.createElement("a"); anchor.href = musicUrl; anchor.download = "aurora-generated-music.mp3";
+    document.body.appendChild(anchor); anchor.click(); anchor.remove();
   };
 
   const saveNarration = () => {
