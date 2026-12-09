@@ -126,6 +126,25 @@ export function validateAuroraVisualBlock(input) {
     output.metrics = (Array.isArray(input.metrics) ? input.metrics : []).slice(0, 6).map(metric => ({ label: text(metric?.label, 80), value: text(String(metric?.value ?? ""), 48), detail: text(metric?.detail, 120) }));
     output.data = (Array.isArray(input.data) ? input.data : []).slice(0, 12).map(row => ({ label: text(row?.label || row?.name, 80), value: Number(row?.value) })).filter(row => row.label && Number.isFinite(row.value));
   }
+  if (type === "metrics") {
+    output.metrics = (Array.isArray(input.metrics) ? input.metrics : []).slice(0, 6).map(metric => ({
+      label: text(metric?.label, 80), value: text(String(metric?.value ?? ""), 48), detail: text(metric?.detail, 120)
+    }));
+  }
+  if (type === "status") {
+    output.status = ["error", "stale", "info", "live"].includes(input.status) ? input.status : "info";
+    output.freshness = text(input.freshness, 120);
+    output.updatedAt = text(input.updatedAt, 80);
+  }
+  if (type === "map") {
+    output.address = text(input.address, 240);
+    output.mapUrl = safeVisualUrl(input.mapUrl);
+  }
+  if (type === "action") {
+    output.actions = (Array.isArray(input.actions) ? input.actions : []).slice(0, 3).map(action => ({
+      label: text(action?.label || action?.title, 100), description: text(action?.description, 240), url: safeVisualUrl(action?.url)
+    }));
+  }
   return { ok: true, value: output };
 }
 export function normalizeAuroraVisualResponse(input) {
