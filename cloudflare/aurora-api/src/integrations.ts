@@ -171,6 +171,6 @@ export async function handleIntegrations(request: Request, env: OAuthEnv): Promi
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
   if (url.pathname === "/api/integrations/oauth/callback") return request.method === "GET" ? callback(request, env) : json({ error: "Use GET." }, 405);
   if (url.pathname === "/api/integrations/oauth/start") return start(request, env, headers);
-  if (url.pathname === "/api/integrations/connections") return connections(request, env, headers);
+  if (url.pathname === "/api/integrations/connections" || url.pathname === "/api/integrations/connections/github") return connections(request, env, headers);
   return json({ error: "Unknown integrations route." }, 404, headers);
 }
