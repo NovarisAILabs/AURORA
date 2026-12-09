@@ -35,9 +35,44 @@ export function AuroraVisualImageCard({ image }) {
     </div>}
   </>;
 }
+function chartPoint(cx, cy, radius, angle) {
+  const radians = (angle - 90) * Math.PI / 180;
+  return [cx + radius * Math.cos(radians), cy + radius * Math.sin(radians)];
+}
+function chartArc(start, end, radius = 88) {
+  const [sx, sy] = chartPoint(110, 110, radius, end);
+  const [ex, ey] = chartPoint(110, 110, radius, start);
+  const large = end - start > 180 ? 1 : 0;
+  return `M 110 110 L ${sx} ${sy} A ${radius} ${radius} 0 ${large} 0 ${ex} ${ey} Z`;
+}
+function ChartVisual({ data }) {
+  const rows = data.data || [];
+  const values = rows.map(row => Number(row.value));
+  const max = Math.max(1, ...values), min = Math.min(0, ...values);
+  const chartType = data.chartType || "bar";
+  if (["pie", "donut"].includes(chartType)) {
+    const positive = rows.filter(row => row.value > 0);
+    const total = positive.reduce((sum, row) => sum + row.value, 0) || 1;
+    let cursor = 0;
+    const slices = positive.map(row => {
+      const start = cursor, end = cursor + row.value / total * 360;
+      cursor = end;
+      return { ...row, start, end, percent: row.value / total * 100 };
+    });
+    return <div className="aurora-visual-chart"><div className="aurora-visual-chart-plot"><svg viewBox="0 0 220 220" role="img" aria-label={data.title + " pie chart"}>{slices.map((slice, index) => <path key={index} d={chartArc(slice.start, slice.end, chartType === "donut" ? 82 : 88)} className={"aurora-chart-slice slice-" + (index % 6)}>{/* accessible slice label */}<title>{slice.label}: {slice.value}{data.unit ? " " + data.unit : ""} ({slice.percent.toFixed(1)}%)</title></path>)}{chartType === "donut" && <circle cx="110" cy="110" r="48" className="aurora-chart-donut-hole"/>}</svg></div><div className="aurora-visual-chart-legend">{slices.map((slice,index)=><div key={index}><i className={"aurora-chart-swatch slice-" + (index % 6)}/><span>{slice.label}</span><strong>{slice.value.toLocaleString()}{data.unit ? " " + data.unit : ""}</strong></div>)}</div></div>;
+  }
+  if (["line", "area", "scatter"].includes(chartType)) {
+    const points = rows.map((row,index) => ({ ...row, x: rows.length < 2 ? 320 : 38 + index * 564 / (rows.length - 1), y: 218 - ((row.value - min) / Math.max(1, max - min)) * 180 }));
+    const coordinates = points.map(point => point.x + "," + point.y).join(" ");
+    const area = "38,218 " + coordinates + " 602,218";
+    return <div className="aurora-visual-chart"><svg className="aurora-visual-chart-line" viewBox="0 0 640 270" role="img" aria-label={data.title + " " + chartType + " chart"}><path d="M38 38 V218 H602" className="aurora-chart-axis"/>{chartType === "area" && <polygon points={area} className="aurora-chart-area"/>}{chartType !== "scatter" && <polyline points={coordinates} className="aurora-chart-line-path"/>}{points.map((point,index)=><g key={index}><circle cx={point.x} cy={point.y} r="5" className="aurora-chart-point"><title>{point.label}: {point.value}{data.unit ? " " + data.unit : ""}</title></circle><text x={point.x} y="244" textAnchor="middle" className="aurora-chart-label-svg">{point.label.slice(0,14)}</text></g>)}</svg></div>;
+  }
+  return <div className="aurora-visual-chart aurora-visual-chart-bars">{rows.map((row,index)=><div className="aurora-chart-row" key={index}><span>{row.label}</span><div><i style={{width:Math.max(1,Math.max(0,row.value)/max*100)+"%"}}/></div><strong>{row.value.toLocaleString()}{data.unit ? " " + data.unit : ""}</strong></div>)}</div>;
+}
 export function AuroraVisualProtocolBlock({ data }) {
   if (!data) return null;
   if (data.type === "image") return <AuroraVisualImageCard image={data.image}/>;
+  if (data.type === "chart") return <section className="aurora-visual-protocol-card" aria-label={data.title}><h4>{data.title}</h4>{data.description && <p>{data.description}</p>}<ChartVisual data={data}/></section>;
   if (data.type === "gallery") return <section className={"aurora-visual-gallery layout-" + data.layout} aria-label={data.title}>
     <header><strong>{data.title}</strong>{data.description && <p>{data.description}</p>}</header>
     <div className="aurora-visual-gallery-grid">{data.images.map((image, index) => <AuroraVisualImageCard image={image} key={image.url + index}/>)}</div>
