@@ -926,7 +926,7 @@ async function getSupabaseAccessToken() {
 }
 
 async function integrationApi(path, init = {}) {
-  const baseUrl = String(appEnv.VITE_AURORA_API_URL || appEnv.VITE_AURORA_API_ORIGIN || "");
+  const baseUrl = String(appEnv.VITE_AURORA_API_BASE_URL || "");
   const url = resolveAuroraApiUrl(path, { baseUrl });
   const token = await getSupabaseAccessToken();
   if (!token) throw new Error("Sign in to AURORA before using connected apps.");
