@@ -91,6 +91,20 @@ try {
   assert.equal(sameOriginResearch.headers.get('access-control-allow-origin'), base,
     'Cloudflare-hosted frontend research must accept its own origin');
 
+  const googleDriveUnauthorized = await expectStatus('/api/integrations/google/drive/files', 401, {
+    headers: { Origin: base }
+  });
+  assert.equal(googleDriveUnauthorized.headers.get('access-control-allow-origin'), base,
+    'Google Drive routes must preserve same-origin CORS while requiring a signed-in user');
+  const googleCalendarUnauthorized = await expectStatus('/api/integrations/google/calendar/events', 401, {
+    headers: { Origin: base }
+  });
+  assert.equal(googleCalendarUnauthorized.headers.get('access-control-allow-origin'), base,
+    'Google Calendar routes must preserve same-origin CORS while requiring a signed-in user');
+  await expectStatus('/api/integrations/google/drive/files', 403, {
+    headers: { Origin: 'https://untrusted.invalid' }
+  });
+
   const metadataResponse = await expectStatus('/api/meta?handler=health', 200, {
     headers: { Origin: allowedOrigin }
   });
