@@ -7,6 +7,7 @@ import { handleCalling } from './calling';
 export { AuroraCallsDurableObject } from './calling';
 import { handleResearch } from './research';
 import { handleData } from './data';
+import { handleIntegrations } from './integrations';
 import { handleVoice } from './voice';
 import { handleMediaGenerate } from './media';
 import { handleVoices } from './voices';
@@ -398,6 +399,10 @@ export default {
 
     if (url.pathname === "/api/search" || url.pathname === "/api/research") {
       return handleResearch(request, env);
+    }
+
+    if (url.pathname.startsWith("/api/integrations/")) {
+      return handleIntegrations(request, env);
     }
 
     if (url.pathname === "/api/auth/user" || url.pathname.startsWith("/api/data/")) {
