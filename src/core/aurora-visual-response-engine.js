@@ -100,6 +100,7 @@ export function validateAuroraVisualBlock(input) {
       label: text(row?.label || row?.name, 100), value: Number(row?.value)
     })).filter(row => row.label && Number.isFinite(row.value));
     output.unit = text(input.unit, 40);
+    output.chartType = ["bar", "line", "area", "pie", "donut", "scatter", "histogram"].includes(input.chartType) ? input.chartType : "bar";
     if (!output.data.length) return { ok: false, reason: "invalid_chart_data" };
   }
   if (["card", "research", "action", "interactive", "checklist", "metrics", "status", "map", "generative-ui"].includes(type)) {
