@@ -5,8 +5,8 @@ import { safeVisualUrl } from "../core/aurora-visual-response-engine.js";
 function VisualImage({ image, onOpen }) {
   const [failed, setFailed] = useState(false);
   if (!image?.url) return null;
-  return <button type="button" className="aurora-visual-image" onClick={onOpen} aria-label={"Open image preview: " + image.title}>
-    {!failed ? <img src={image.thumbnailUrl || image.url} alt={image.alt || image.title} loading="lazy" decoding="async" onError={() => setFailed(true)}/> : <span className="aurora-visual-image-fallback">Image unavailable</span>}
+  return <button type="button" className="aurora-visual-image" onClick={onOpen} disabled={failed} aria-label={"Open image preview: " + image.title}>
+    {!failed ? <img src={image.thumbnailUrl || image.url} alt={image.alt || image.title} loading="lazy" decoding="async" style={image.width && image.height ? { aspectRatio: image.width + " / " + image.height } : undefined} onError={() => setFailed(true)}/> : <span className="aurora-visual-image-fallback">Image unavailable</span>}
     <span className="aurora-visual-image-caption"><strong>{image.title}</strong>{image.caption && <small>{image.caption}</small>}</span>
   </button>;
 }
