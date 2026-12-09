@@ -166,8 +166,8 @@ function renderInlineText(text, keyPrefix) {
       seenImages.add(imageUrl);
       const rawAlt = markdownImage[1] || "AURORA visual reference";
       const imageLabel = rawAlt.split(/[|;]/)[0].trim() || "Open visual reference";
-      const metadata = Object.fromEntries([...rawAlt.matchAll(/(?:^|[|;])\s*(creator|photographer|publisher|provider|license|source|caption)\s*:\s*([^|;]+)/gi)].map(match => [match[1].toLowerCase(), match[2].trim()]));
-      return <AuroraVisualImageCard key={key} image={{ url: imageUrl, thumbnailUrl: imageUrl, title: imageLabel, alt: imageLabel, caption: metadata.caption || "", creator: metadata.creator || metadata.photographer || "", publisher: metadata.publisher || metadata.provider || "", license: metadata.license || "", sourceUrl: metadata.source || "" }}/>;
+      const metadata = Object.fromEntries([...rawAlt.matchAll(/(?:^|[|;])\s*(creator|photographer|attribution|publisher|provider|license|source|caption)\s*:\s*([^|;]+)/gi)].map(match => [match[1].toLowerCase(), match[2].trim()]));
+      return <AuroraVisualImageCard key={key} image={{ url: imageUrl, thumbnailUrl: imageUrl, title: imageLabel, alt: imageLabel, caption: metadata.caption || "", creator: metadata.creator || metadata.photographer || "", attribution: metadata.attribution || "", publisher: metadata.publisher || metadata.provider || "", license: metadata.license || "", sourceUrl: metadata.source || "" }}/>;
     }
     const markdownLink = part.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/);
     if (markdownLink) {
