@@ -23,37 +23,25 @@ export default function IntegrationDirectory({ query = "" }) {
   const [providerConnections, setProviderConnections] = useState([]);
   const [expanded, setExpanded] = useState("");
   async function loadProviderConnections() {
-    const token = await auroraRuntime.getSupabaseAccessToken();
-    if (!token) { setProviderConnections([]); return; }
-    try {
-      const response = await fetch("/api/integrations/connections", { headers: { Authorization: "Bearer " + token } });
-      if (!response.ok) { setProviderConnections([]); return; }
-      const data = await response.json(); setProviderConnections(Array.isArray(data.connections) ? data.connections : []);
-    } catch { setProviderConnections([]); }
+    try { setProviderConnections(await auroraRuntime.providerConnections.list()); }
+    catch { setProviderConnections([]); }
   }
   const refresh = () => { setRevision(value => value + 1); loadProviderConnections(); };
   useEffect(() => { loadProviderConnections(); }, []);
-  async function connectGitHub() {
-    setBusy("github"); setMessage("");
+  async function connectProvider(provider) {
+    setBusy(provider); setMessage("");
     try {
-      const token = await auroraRuntime.getSupabaseAccessToken();
-      if (!token) throw new Error("Sign in to AURORA before connecting GitHub.");
-      const response = await fetch("/api/integrations/oauth/start", { method: "POST", headers: { Authorization: "Bearer " + token } });
-      const data = await response.json();
-      if (!response.ok || !data.authorizeUrl) throw new Error(data.error || "GitHub authorization is not configured yet.");
-      window.location.assign(data.authorizeUrl);
-    } catch (error) { setMessage(error?.message || "Could not start GitHub authorization."); setBusy(""); }
+      const authorizeUrl = await auroraRuntime.providerConnections.connect(provider);
+      window.location.assign(authorizeUrl);
+    } catch (error) { setMessage(error?.message || "Could not start authorization."); setBusy(""); }
   }
-  async function disconnectGitHub() {
-    setBusy("github"); setMessage("");
+  async function disconnectProvider(provider) {
+    setBusy(provider); setMessage("");
     try {
-      const token = await auroraRuntime.getSupabaseAccessToken();
-      if (!token) throw new Error("Sign in to AURORA before disconnecting GitHub.");
-      const response = await fetch("/api/integrations/connections/github", { method: "DELETE", headers: { Authorization: "Bearer " + token } });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Could not disconnect GitHub.");
-      setMessage("GitHub was disconnected and its authorization revoked."); await loadProviderConnections();
-    } catch (error) { setMessage(error?.message || "Could not disconnect GitHub."); }
+      await auroraRuntime.providerConnections.disconnect(provider);
+      setMessage("The " + (provider === "google" ? "Google" : "GitHub") + " account was disconnected and its authorization revoked.");
+      await loadProviderConnections();
+    } catch (error) { setMessage(error?.message || "Could not disconnect account."); }
     finally { setBusy(""); }
   }
   const engine = auroraRuntime.integrations;
@@ -88,7 +76,8 @@ export default function IntegrationDirectory({ query = "" }) {
     <div style={{display:"flex",alignItems:"center",gap:7,fontSize:11,fontWeight:800}}><Plug size={14}/> Available apps</div>
     {visibleProviders.map(item => {
       const connected = connections.find(connection => connection.id === item.id && connection.status === "connected");
-      const providerConnection = providerConnections.find(connection => connection.provider === item.id);
+      const providerKey = item.id.startsWith("google-") ? "google" : item.id;
+      const providerConnection = providerConnections.find(connection => connection.provider === providerKey);
       const isExpanded = expanded === item.id;
       return <article key={item.id} style={card}>
         <div style={{display:"flex",alignItems:"center",gap:9}}>
@@ -100,7 +89,7 @@ export default function IntegrationDirectory({ query = "" }) {
         {(connected || providerConnection) && <small style={{fontSize:10,color:"#78e2b0"}}>Authorized as {(providerConnection?.account_label || connected?.accountLabel) || "your account"}</small>}
         <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>
           <button type="button" style={action} aria-expanded={isExpanded} onClick={()=>setExpanded(isExpanded?"":item.id)}>{isExpanded?"Hide details":"How setup works"}</button>
-          {item.id === "github" && (providerConnection ? <button type="button" style={action} disabled={Boolean(busy)} onClick={disconnectGitHub}>{busy === "github" ? "Working…" : "Disconnect GitHub"}</button> : <button type="button" style={action} disabled={Boolean(busy)} onClick={connectGitHub}>{busy === "github" ? "Preparing…" : "Connect GitHub"}</button>)}
+          {["github", "google-drive", "google-calendar"].includes(item.id) && (providerConnection ? <button type="button" style={action} disabled={Boolean(busy)} onClick={()=>disconnectProvider(providerKey)}>{busy === providerKey ? "Working…" : "Disconnect " + (providerKey === "google" ? "Google" : "GitHub")}</button> : <button type="button" style={action} disabled={Boolean(busy)} onClick={()=>connectProvider(providerKey)}>{busy === providerKey ? "Preparing…" : "Connect " + (providerKey === "google" ? "Google" : "GitHub")}</button>)}
           {item.url && <a style={action} href={item.url} target="_blank" rel="noopener noreferrer">{item.action} <ExternalLink size={11}/></a>}
         </div>
         {isExpanded && <div style={{padding:9,borderRadius:10,background:"rgba(255,255,255,.045)",fontSize:10,lineHeight:1.55,color:"#c7d5e5"}}>{item.note}</div>}
