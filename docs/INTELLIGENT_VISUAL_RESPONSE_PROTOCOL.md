@@ -44,7 +44,7 @@ The example URLs and attribution values above are placeholders. AURORA must only
 - `gallery`: de-duplicated images using `grid`, `pair` or `carousel`.
 - `comparison`: two to four comparable items.
 - `table`: headers and rows.
-- `chart`: numeric label/value data and optional unit.
+- `chart`: numeric label/value data and optional unit; supports bar, line, area, pie, donut, scatter and histogram presentations.
 - `timeline`, `diagram`, `flow`: ordered steps.
 - `expandable`: titled sections with supporting content.
 - `source`: verified HTTPS source links.
@@ -59,7 +59,7 @@ The example URLs and attribution values above are placeholders. AURORA must only
 - `generated: true` identifies AI-generated imagery.
 - `width` and `height` preserve natural image proportions.
 
-Only HTTPS URLs are accepted for structured image and source blocks. URLs with credentials or unsupported protocols are rejected. Duplicate image URLs are removed within a gallery. Missing or invalid blocks are dropped without discarding the text answer.
+Chat image search reuses AURORA’s existing `/api/media-search` provider router and `/api/media-image` preview proxy. Search results retain their original `pageUrl`, provider, attribution and license metadata in the chat image card. The configured media-search adapters include public/free-first sources and optional keyed providers; unavailable providers are reported by the existing media service.\n\nOnly HTTPS URLs are accepted for structured image and source blocks. URLs with credentials or unsupported protocols are rejected. Duplicate image URLs are removed within a gallery. Missing or invalid blocks are dropped without discarding the text answer.
 
 ## Placement
 
