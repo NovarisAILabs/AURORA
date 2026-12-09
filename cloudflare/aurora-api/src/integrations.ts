@@ -6,6 +6,8 @@ interface OAuthEnv {
   AURORA_INTEGRATION_ENCRYPTION_KEY?: string;
   GITHUB_OAUTH_CLIENT_ID?: string;
   GITHUB_OAUTH_CLIENT_SECRET?: string;
+  GOOGLE_OAUTH_CLIENT_ID?: string;
+  GOOGLE_OAUTH_CLIENT_SECRET?: string;
   AURORA_APP_ORIGIN?: string;
   AURORA_ALLOWED_ORIGIN?: string;
 }
@@ -88,26 +90,32 @@ async function consumeState(env: OAuthEnv, state: string) {
 }
 async function start(request: Request, env: OAuthEnv, headers: Headers) {
   if (request.method !== "POST") return json({ error: "Use POST." }, 405, headers);
-  const c = config(env);
-  if (!c.url || !c.anon || !c.service || !env.GITHUB_OAUTH_CLIENT_ID || !env.GITHUB_OAUTH_CLIENT_SECRET || !env.AURORA_INTEGRATION_ENCRYPTION_KEY) {
-    return json({ error: "GitHub OAuth is not configured on the AURORA Worker yet." }, 503, headers);
-  }
   const user = await identity(env, bearer(request));
   if (!user) return json({ error: "A valid AURORA sign-in is required." }, 401, headers);
+  let body: any = {};
+  try { body = await request.json(); } catch {}
+  const provider = String(body?.provider || "github");
+  const google = provider === "google";
+  if (!google && provider !== "github") return json({ error: "Unsupported provider." }, 400, headers);
+  const clientId = google ? env.GOOGLE_OAUTH_CLIENT_ID : env.GITHUB_OAUTH_CLIENT_ID;
+  const clientSecret = google ? env.GOOGLE_OAUTH_CLIENT_SECRET : env.GITHUB_OAUTH_CLIENT_SECRET;
+  const c = config(env);
+  if (!c.url || !c.anon || !c.service || !clientId || !clientSecret || !env.AURORA_INTEGRATION_ENCRYPTION_KEY) return json({ error: "This OAuth provider is not configured on the AURORA Worker yet." }, 503, headers);
   const state = randomToken(), verifier = randomToken(48), challenge = await sha256(verifier);
   const callback = new URL("/api/integrations/oauth/callback", request.url).href;
   const inserted = await db(env, "aurora_oauth_states", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({
-    state_hash: await sha256(state), user_id: user.id, provider: PROVIDER, code_verifier: verifier,
+    state_hash: await sha256(state), user_id: user.id, provider, code_verifier: verifier,
     redirect_uri: callback, expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString()
   }) });
-  if (!inserted.ok) return json({ error: "Could not prepare a secure GitHub authorization." }, 502, headers);
-  const authorize = new URL("https://github.com/login/oauth/authorize");
-  authorize.searchParams.set("client_id", String(env.GITHUB_OAUTH_CLIENT_ID));
+  if (!inserted.ok) return json({ error: "Could not prepare a secure authorization." }, 502, headers);
+  const authorize = new URL(google ? "https://accounts.google.com/o/oauth2/v2/auth" : "https://github.com/login/oauth/authorize");
+  authorize.searchParams.set("client_id", String(clientId));
   authorize.searchParams.set("redirect_uri", callback);
-  authorize.searchParams.set("scope", SCOPES.join(" "));
+  authorize.searchParams.set("scope", (google ? ["openid", "email", "profile", "https://www.googleapis.com/auth/drive.file", "https://www.googleapis.com/auth/calendar.readonly"] : ["read:user", "user:email"]).join(" "));
   authorize.searchParams.set("state", state);
   authorize.searchParams.set("code_challenge", challenge);
   authorize.searchParams.set("code_challenge_method", "S256");
+  if (google) { authorize.searchParams.set("response_type", "code"); authorize.searchParams.set("access_type", "offline"); authorize.searchParams.set("include_granted_scopes", "true"); }
   return json({ authorizeUrl: authorize.href }, 200, headers);
 }
 async function callback(request: Request, env: OAuthEnv) {
