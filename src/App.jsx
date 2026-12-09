@@ -2113,14 +2113,19 @@ export default function App() {
             visualResults = results.filter(item => typeof item.image === "string" && /^https:\/\//i.test(item.image));
           }
         }
-        const cleanLabel = value => String(value || "Visual reference").replace(/[\[\]()]/g, "").replace(/\s+/g, " ").slice(0, 100);
+        const cleanLabel = value => String(value || "Visual reference").replace(/[\[\]()|;]/g, " ").replace(/\s+/g, " ").slice(0, 100);
         const visualCards = visualResults.slice(0, 4).map(item => {
-          const imageUrl = item.previewUrl || item.image;
-          const sourceUrl = item.pageUrl || item.url || imageUrl;
-          const credit = item.attribution ? "\n\n" + cleanLabel(item.attribution) : "";
-          const rights = item.license ? "\n\n" + cleanLabel(item.license) : "";
-          return "![" + cleanLabel(item.title) + "](" + imageUrl + ")\n[Open original source](" + sourceUrl + ")" + credit + rights;
-        });
+          const imageUrl = safeVisualUrl(item.previewUrl || item.image);
+          const sourceUrl = safeVisualUrl(item.pageUrl || item.url || imageUrl);
+          if (!imageUrl) return "";
+          const metadata = [
+            item.attribution ? "Attribution: " + cleanLabel(item.attribution) : "",
+            item.provider ? "Publisher: " + cleanLabel(item.provider) : "",
+            item.license ? "License: " + cleanLabel(item.license) : "",
+            sourceUrl ? "Source: " + sourceUrl : ""
+          ].filter(Boolean).join(" | ");
+          return "![" + cleanLabel(item.title) + (metadata ? " | " + metadata : "") + "](" + imageUrl + ")" + (sourceUrl ? "\n[Open original source](" + sourceUrl + ")" : "");
+        }).filter(Boolean);
         const sourceList = results.slice(0, 5).map((item, index) => {
           const sourceUrl = item.pageUrl || item.url || item.previewUrl || item.image;
           const provider = item.provider ? " — " + cleanLabel(item.provider) : "";
