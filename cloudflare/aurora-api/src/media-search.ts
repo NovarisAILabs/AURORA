@@ -63,7 +63,7 @@ function normalizedImage(
   return {
     id: provider.toLowerCase().replace(/[^a-z0-9]+/g, "-") + ":" + clean(id || downloadUrl, 300),
     title: clean(title) || "Image result", kind: "image", mimeType: "image/*",
-    previewUrl, downloadUrl, pageUrl: pageUrl || previewUrl, provider,
+    previewUrl, downloadUrl, pageUrl: pageUrl || previewUrl, provider, retrievedAt: new Date().toISOString(),
     attribution: clean(attribution) || "See source page",
     license: clean(license) || "Usage rights not verified; check source terms",
     licenseUrl: safeHttpsUrl(licenseUrl), downloadable: Boolean(original && safeHttpsUrl(original))
@@ -96,7 +96,7 @@ async function commonsSearch(query: string, type: string): Promise<any[]> {
       id: "commons:" + downloadUrl,
       title: clean(String(page.title || "").replace(/^File:/, "")) || "Commons media",
       kind: mime.startsWith("video/") ? "video" : "image", mimeType: mime,
-      previewUrl, downloadUrl,
+      previewUrl, downloadUrl, retrievedAt: new Date().toISOString(),
       pageUrl: "https://commons.wikimedia.org/wiki/" + encodeURIComponent(page.title || ""),
       provider: "Wikimedia Commons",
       license: metadataText(meta.LicenseShortName) || "Check source licence",

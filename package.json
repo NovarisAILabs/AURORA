@@ -74,6 +74,7 @@
     "aurora:media:providers": "npm --prefix cloudflare/aurora-api run media:providers",
     "aurora:media:doctor": "npm --prefix cloudflare/aurora-api run media:doctor",
     "test:aurora-progressive-ui": "node scripts/test-aurora-progressive-ui.mjs && node scripts/test-aurora-code-highlight.mjs",
+    "test:aurora-visual-response": "node scripts/test-aurora-visual-response-engine.mjs",
     "test:aurora-google-workspace": "node scripts/test-aurora-google-workspace-actions.cjs"
   },
   "dependencies": {

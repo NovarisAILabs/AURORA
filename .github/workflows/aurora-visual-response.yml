@@ -1,0 +1,32 @@
+name: AURORA Visual Response Engine
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/core/aurora-visual-response-engine.js"
+      - "src/components/AuroraVisualResponse.*"
+      - "src/App.jsx"
+      - "src/core/aurora-output-intelligence-engine.js"
+      - "scripts/test-aurora-visual-response-engine.mjs"
+      - "package.json"
+      - ".github/workflows/aurora-visual-response.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  visual-response:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Validate visual response protocol
+        run: npm run test:aurora-visual-response
+      - name: Build AURORA chat
+        run: npm run build
