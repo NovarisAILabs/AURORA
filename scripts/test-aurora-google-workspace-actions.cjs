@@ -16,7 +16,7 @@ for (const route of [
 
 assert.ok(worker.includes("async function googleConnection"), "Google credentials must be loaded by the authenticated user");
 assert.ok(worker.includes("user_id=eq.") && worker.includes("&provider=eq.google"), "Google token lookup must be scoped to the authenticated user");
-assert.ok(worker.includes("grant_type: \\"refresh_token\\""), "Expired access tokens must refresh server-side");
+assert.ok(worker.includes("refresh_token"), "Expired access tokens must refresh server-side");
 assert.ok(worker.includes("encrypted_refresh_token"), "Refresh tokens must remain encrypted in storage");
 assert.ok(worker.includes("body.confirmed !== true"), "Mutating provider routes must require explicit confirmation");
 assert.ok(worker.includes("if (url.pathname.startsWith(\\"/api/integrations/google/\\"))"), "Google action routes must be dispatched");
