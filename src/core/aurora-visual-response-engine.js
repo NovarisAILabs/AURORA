@@ -118,6 +118,7 @@ export function validateAuroraVisualBlock(input) {
     output.value = Number.isFinite(Number(input.value)) ? Number(input.value) : output.min;
     output.label = text(input.label, 100);
     output.options = (Array.isArray(input.options) ? input.options : []).slice(0, 8).map(item => typeof item === "string" ? text(item, 120) : ({ title: text(item?.title || item?.label, 120), description: text(item?.description || item?.text, 300) }));
+    output.metrics = (Array.isArray(input.metrics) ? input.metrics : []).slice(0, 6).map(metric => ({ label: text(metric?.label, 80), value: text(String(metric?.value ?? ""), 48), detail: text(metric?.detail, 120) }));
     output.data = (Array.isArray(input.data) ? input.data : []).slice(0, 12).map(row => ({ label: text(row?.label || row?.name, 80), value: Number(row?.value) })).filter(row => row.label && Number.isFinite(row.value));
   }
   return { ok: true, value: output };
