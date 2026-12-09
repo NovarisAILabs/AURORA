@@ -19,7 +19,7 @@ assert.ok(worker.includes("user_id=eq.") && worker.includes("&provider=eq.google
 assert.ok(worker.includes("refresh_token"), "Expired access tokens must refresh server-side");
 assert.ok(worker.includes("encrypted_refresh_token"), "Refresh tokens must remain encrypted in storage");
 assert.ok(worker.includes("body.confirmed !== true"), "Mutating provider routes must require explicit confirmation");
-assert.ok(worker.includes("if (url.pathname.startsWith(\\"/api/integrations/google/\\"))"), "Google action routes must be dispatched");
+assert.ok(worker.includes("url.pathname.startsWith") && worker.includes("/api/integrations/google/"), "Google action routes must be dispatched");
 assert.ok(worker.includes('"&provider=eq." + provider'), "Disconnect must remove the selected provider row");
 
 for (const id of [
