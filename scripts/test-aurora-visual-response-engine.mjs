@@ -1,0 +1,17 @@
+import assert from "node:assert/strict";
+import { normalizeAuroraVisualResponse, planAuroraComposition, validateAuroraVisualBlock, safeAuroraSourceUrl } from "../src/core/aurora-visual-response-engine.js";
+assert.equal(safeAuroraSourceUrl("javascript:alert(1)"), "");
+assert.equal(safeAuroraSourceUrl("http://example.com"), "");
+assert.equal(safeAuroraSourceUrl("https://example.com/a"), "https://example.com/a");
+assert.equal(validateAuroraVisualBlock({type:"image",image:{url:"javascript:alert(1)"}}), null);
+const gallery=validateAuroraVisualBlock({type:"gallery",layout:"grid",images:[{url:"https://images.example/a.jpg",sourceUrl:"https://example.com/photo",title:"Diagram",alt:"A labelled diagram",origin:"retrieved"},{url:"javascript:bad"}]});
+assert.equal(gallery.images.length,1);
+assert.equal(gallery.images[0].sourceUrl,"https://example.com/photo");
+assert.equal(gallery.images[0].origin,"retrieved");
+assert.equal(validateAuroraVisualBlock({type:"chart",data:[{label:"A",value:3},{label:"B",value:"bad"}]}).data.length,1);
+assert.equal(validateAuroraVisualBlock({type:"table",columns:["A","B"],rows:[["one","two"]]}).rows.length,1);
+assert.equal(validateAuroraVisualBlock({type:"unknown",title:"No"}),null);
+assert.equal(normalizeAuroraVisualResponse([{type:"citation",sources:[{title:"Verified",url:"https://example.com"}]},{type:"script",html:"alert(1)"}]).length,1);
+assert.equal(planAuroraComposition({prompt:"What is photosynthesis?",content:"Photosynthesis converts light energy.",blocks:[]}).strategy,"text-first");
+assert.equal(planAuroraComposition({prompt:"Show images",blocks:[{type:"image",url:"https://images.example/a.jpg",title:"Leaf"}]}).strategy,"contextual-mixed");
+console.log("AURORA visual response validation and composition contracts passed.");
