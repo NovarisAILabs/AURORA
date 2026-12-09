@@ -33,6 +33,7 @@ function normalizeImage(item) {
     caption: text(item.caption, 360),
     alt: text(item.alt || item.title || item.caption || "Visual reference", 240) || "Visual reference",
     creator: text(item.creator || item.author, 120),
+    attribution: text(item.attribution, 180),
     publisher: text(item.publisher || item.provider, 120),
     license: text(item.license, 120),
     sourceUrl,
