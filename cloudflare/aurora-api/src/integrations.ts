@@ -130,9 +130,11 @@ async function callback(request: Request, env: OAuthEnv) {
     const clientId = google ? env.GOOGLE_OAUTH_CLIENT_ID : env.GITHUB_OAUTH_CLIENT_ID;
     const clientSecret = google ? env.GOOGLE_OAUTH_CLIENT_SECRET : env.GITHUB_OAUTH_CLIENT_SECRET;
     if (!clientId || !clientSecret) return fail(provider, "provider_not_configured");
+    const tokenFields = { client_id: String(clientId), client_secret: String(clientSecret), code, redirect_uri: row.redirect_uri, code_verifier: row.code_verifier, grant_type: "authorization_code" };
     const tokenResponse = await fetch(google ? "https://oauth2.googleapis.com/token" : "https://github.com/login/oauth/access_token", {
-      method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json" },
-      body: JSON.stringify({ client_id: clientId, client_secret: clientSecret, code, redirect_uri: row.redirect_uri, code_verifier: row.code_verifier, grant_type: "authorization_code" }),
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": google ? "application/x-www-form-urlencoded" : "application/json" },
+      body: google ? new URLSearchParams(tokenFields).toString() : JSON.stringify(tokenFields),
       signal: AbortSignal.timeout(10000)
     });
     const token = await tokenResponse.json() as any;
