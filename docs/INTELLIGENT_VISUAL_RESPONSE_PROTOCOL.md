@@ -54,7 +54,9 @@ The example URLs and attribution values above are placeholders. AURORA must only
 
 - `url` is the display image URL.
 - `thumbnailUrl` is an optional optimized preview URL.
-- `sourceUrl` is the original webpage, not the direct image URL.\n- `originalUrl` preserves the direct original image URL separately from the optimized preview.\n- `mimeType` and `retrievedAt` preserve the source format and retrieval timestamp when supplied by the media provider.
+- `sourceUrl` is the original webpage, not the direct image URL.
+- `originalUrl` preserves the direct original image URL separately from the optimized preview.
+- `mimeType` and `retrievedAt` preserve the source format and retrieval timestamp when supplied by the media provider.
 - `creator`, `publisher` and `license` are optional and must not be guessed.
 - `generated: true` identifies AI-generated imagery.
 - `width` and `height` preserve natural image proportions.
