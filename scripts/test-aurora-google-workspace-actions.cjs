@@ -19,16 +19,18 @@ assert.ok(worker.includes("user_id=eq.") && worker.includes("&provider=eq.google
 assert.ok(worker.includes("refresh_token"), "Expired access tokens must refresh server-side");
 assert.ok(worker.includes("encrypted_refresh_token"), "Refresh tokens must remain encrypted in storage");
 assert.ok(worker.includes("body.confirmed !== true"), "Mutating provider routes must require explicit confirmation");
+assert.ok(worker.includes('request.method === "PATCH"') && worker.includes("uploadType=media"), "Drive text-file updates must use an authenticated media PATCH");
+assert.ok(worker.includes("AURORA currently edits supported text files only"), "Drive update must reject unsupported document formats clearly");
 assert.ok(worker.includes("url.pathname.startsWith") && worker.includes("/api/integrations/google/"), "Google action routes must be dispatched");
 assert.ok(worker.includes('"&provider=eq." + provider'), "Disconnect must remove the selected provider row");
 
 for (const id of [
-  "google.drive.search", "google.drive.read_file", "google.drive.create_text_file",
+  "google.drive.search", "google.drive.read_file", "google.drive.create_text_file", "google.drive.update_text_file",
   "google.calendar.list_events", "google.calendar.create_event",
   "google.calendar.update_event", "google.calendar.delete_event"
 ]) assert.ok(runtime.includes(id), "Missing shared Action Engine capability: " + id);
 
-for (const id of ["google.drive.create_text_file", "google.calendar.create_event", "google.calendar.update_event", "google.calendar.delete_event"]) {
+for (const id of ["google.drive.create_text_file", "google.drive.update_text_file", "google.calendar.create_event", "google.calendar.update_event", "google.calendar.delete_event"]) {
   const at = runtime.indexOf('id: "' + id + '"');
   const block = runtime.slice(at, at + 900);
   assert.ok(block.includes("approvalRequired: true") || block.includes('risk: "high"'), id + " must require approval");
