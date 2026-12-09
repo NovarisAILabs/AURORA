@@ -7,7 +7,7 @@ export const AURORA_VISUAL_PROTOCOL_VERSION = 1;
 export const AURORA_VISUAL_COMPONENTS = Object.freeze([
   "card", "image", "gallery", "comparison", "chart", "table", "diagram",
   "timeline", "expandable", "source", "metrics", "status", "checklist",
-  "flow", "interactive", "research", "action", "map", "generative-ui", "mcp-app"
+  "flow", "interactive", "research", "action", "map", "generative-ui"
 ]);
 const MAX_TEXT = 4000;
 const MAX_ITEMS = 24;
