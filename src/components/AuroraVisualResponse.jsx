@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { safeVisualUrl } from "../core/aurora-visual-response-engine.js";
 
@@ -69,13 +69,32 @@ function ChartVisual({ data }) {
   }
   return <div className="aurora-visual-chart aurora-visual-chart-bars">{rows.map((row,index)=><div className="aurora-chart-row" key={index}><span>{row.label}</span><div><i style={{width:Math.max(1,Math.max(0,row.value)/max*100)+"%"}}/></div><strong>{row.value.toLocaleString()}{data.unit ? " " + data.unit : ""}</strong></div>)}</div>;
 }
+function GalleryCarousel({ images, title }) {
+  const rail = useRef(null);
+  const [active, setActive] = useState(0);
+  const go = direction => {
+    const next = Math.max(0, Math.min(images.length - 1, active + direction));
+    setActive(next);
+    rail.current?.children[next]?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+  };
+  return <div className="aurora-gallery-carousel">
+    <button type="button" onClick={() => go(-1)} disabled={active === 0} aria-label="Previous image"><ChevronLeft size={18}/></button>
+    <div className="aurora-gallery-carousel-rail" ref={rail} onScroll={event => {
+      const node = event.currentTarget, children = Array.from(node.children);
+      const nearest = children.reduce((best, child, index) => Math.abs(child.offsetLeft - node.scrollLeft) < Math.abs(children[best].offsetLeft - node.scrollLeft) ? index : best, 0);
+      setActive(nearest);
+    }}>{images.map((image, index) => <div className="aurora-gallery-carousel-item" key={image.url + index}><AuroraVisualImageCard image={image}/></div>)}</div>
+    <button type="button" onClick={() => go(1)} disabled={active >= images.length - 1} aria-label="Next image"><ChevronRight size={18}/></button>
+    <div className="aurora-gallery-carousel-dots" aria-label={title + " image position"}>{images.map((image,index)=><button type="button" key={image.url + index} className={active === index ? "is-active" : ""} onClick={() => go(index-active)} aria-label={"Show image " + (index+1)}/>)}</div>
+  </div>;
+}
 export function AuroraVisualProtocolBlock({ data }) {
   if (!data) return null;
   if (data.type === "image") return <AuroraVisualImageCard image={data.image}/>;
   if (data.type === "chart") return <section className="aurora-visual-protocol-card" aria-label={data.title}><h4>{data.title}</h4>{data.description && <p>{data.description}</p>}<ChartVisual data={data}/></section>;
   if (data.type === "gallery") return <section className={"aurora-visual-gallery layout-" + data.layout} aria-label={data.title}>
     <header><strong>{data.title}</strong>{data.description && <p>{data.description}</p>}</header>
-    <div className="aurora-visual-gallery-grid">{data.images.map((image, index) => <AuroraVisualImageCard image={image} key={image.url + index}/>)}</div>
+    {data.layout === "carousel" ? <GalleryCarousel images={data.images} title={data.title}/> : <div className="aurora-visual-gallery-grid">{data.images.map((image, index) => <AuroraVisualImageCard image={image} key={image.url + index}/>)}</div>}
   </section>;
   if (data.type === "comparison") return <section className="aurora-visual-protocol-card"><h4>{data.title}</h4>{data.description && <p>{data.description}</p>}<div className="aurora-visual-comparison">{data.items.map((item, index) => <article key={index}>{item.image && <AuroraVisualImageCard image={item.image}/>}<strong>{item.title}</strong><p>{item.description}</p></article>)}</div></section>;
   if (data.type === "table") return <section className="aurora-visual-protocol-card"><h4>{data.title}</h4>{data.description && <p>{data.description}</p>}<div className="aurora-visual-table-wrap" role="region" aria-label={data.title} tabIndex="0"><table><thead><tr>{data.headers.map((cell, index) => <th key={index}>{cell}</th>)}</tr></thead><tbody>{data.rows.map((row, index) => <tr key={index}>{data.headers.map((_, col) => <td key={col}>{row[col] || "—"}</td>)}</tr>)}</tbody></table></div></section>;
