@@ -166,8 +166,8 @@ function renderInlineText(text, keyPrefix) {
       seenImages.add(imageUrl);
       const rawAlt = markdownImage[1] || "AURORA visual reference";
       const imageLabel = rawAlt.split(/[|;]/)[0].trim() || "Open visual reference";
-      const metadata = Object.fromEntries([...rawAlt.matchAll(/(?:^|[|;])\s*(creator|photographer|attribution|publisher|provider|license|source|caption)\s*:\s*([^|;]+)/gi)].map(match => [match[1].toLowerCase(), match[2].trim()]));
-      return <AuroraVisualImageCard key={key} image={{ url: imageUrl, thumbnailUrl: imageUrl, title: imageLabel, alt: imageLabel, caption: metadata.caption || "", creator: metadata.creator || metadata.photographer || "", attribution: metadata.attribution || "", publisher: metadata.publisher || metadata.provider || "", license: metadata.license || "", sourceUrl: metadata.source || "" }}/>;
+      const metadata = Object.fromEntries([...rawAlt.matchAll(/(?:^|[|;])\s*(creator|photographer|attribution|publisher|provider|license|source|caption|original|mime|retrieved)\s*:\s*([^|;]+)/gi)].map(match => [match[1].toLowerCase(), match[2].trim()]));
+      return <AuroraVisualImageCard key={key} image={{ url: imageUrl, thumbnailUrl: imageUrl, title: imageLabel, alt: imageLabel, caption: metadata.caption || "", creator: metadata.creator || metadata.photographer || "", attribution: metadata.attribution || "", publisher: metadata.publisher || metadata.provider || "", license: metadata.license || "", sourceUrl: metadata.source || "", originalUrl: metadata.original || "", mimeType: metadata.mime || "", retrievedAt: metadata.retrieved || "" }}/>;
     }
     const markdownLink = part.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/);
     if (markdownLink) {
@@ -2122,6 +2122,9 @@ export default function App() {
             item.attribution ? "Attribution: " + cleanLabel(item.attribution) : "",
             item.provider ? "Publisher: " + cleanLabel(item.provider) : "",
             item.license ? "License: " + cleanLabel(item.license) : "",
+            item.downloadable && item.downloadUrl ? "Original: " + item.downloadUrl : "",
+            item.mimeType ? "MIME: " + cleanLabel(item.mimeType) : "",
+            item.retrievedAt ? "Retrieved: " + cleanLabel(item.retrievedAt) : "",
             sourceUrl ? "Source: " + sourceUrl : ""
           ].filter(Boolean).join(" | ");
           return "![" + cleanLabel(item.title) + (metadata ? " | " + metadata : "") + "](" + imageUrl + ")" + (sourceUrl ? "\n[Open original source](" + sourceUrl + ")" : "");
