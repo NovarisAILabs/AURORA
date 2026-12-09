@@ -23,35 +23,22 @@ export default function IntegrationDirectory({ query = "" }) {
   const [providerConnections, setProviderConnections] = useState([]);
   const [expanded, setExpanded] = useState("");
   async function loadProviderConnections() {
-    const token = await auroraRuntime.getSupabaseAccessToken();
-    if (!token) { setProviderConnections([]); return; }
-    try {
-      const response = await fetch("/api/integrations/connections", { headers: { Authorization: "Bearer " + token } });
-      if (!response.ok) { setProviderConnections([]); return; }
-      const data = await response.json(); setProviderConnections(Array.isArray(data.connections) ? data.connections : []);
-    } catch { setProviderConnections([]); }
+    try { setProviderConnections(await auroraRuntime.providerConnections.list()); }
+    catch { setProviderConnections([]); }
   }
   const refresh = () => { setRevision(value => value + 1); loadProviderConnections(); };
   useEffect(() => { loadProviderConnections(); }, []);
   async function connectProvider(provider) {
     setBusy(provider); setMessage("");
     try {
-      const token = await auroraRuntime.getSupabaseAccessToken();
-      if (!token) throw new Error("Sign in to AURORA before connecting this account.");
-      const response = await fetch("/api/integrations/oauth/start", { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify({ provider }) });
-      const data = await response.json();
-      if (!response.ok || !data.authorizeUrl) throw new Error(data.error || "Authorization is not configured yet.");
-      window.location.assign(data.authorizeUrl);
+      const authorizeUrl = await auroraRuntime.providerConnections.connect(provider);
+      window.location.assign(authorizeUrl);
     } catch (error) { setMessage(error?.message || "Could not start authorization."); setBusy(""); }
   }
   async function disconnectProvider(provider) {
     setBusy(provider); setMessage("");
     try {
-      const token = await auroraRuntime.getSupabaseAccessToken();
-      if (!token) throw new Error("Sign in to AURORA before disconnecting this account.");
-      const response = await fetch("/api/integrations/connections/" + provider, { method: "DELETE", headers: { Authorization: "Bearer " + token } });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Could not disconnect this account.");
+      await auroraRuntime.providerConnections.disconnect(provider);
       setMessage("The " + (provider === "google" ? "Google" : "GitHub") + " account was disconnected and its authorization revoked.");
       await loadProviderConnections();
     } catch (error) { setMessage(error?.message || "Could not disconnect account."); }
