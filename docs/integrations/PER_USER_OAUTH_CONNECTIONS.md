@@ -33,11 +33,12 @@ All routes below require the signed-in AURORA user's Supabase bearer token. The 
 - `POST /api/integrations/google/drive/search` — search the user's app-authorized Drive files.
 - `GET /api/integrations/google/drive/files/:fileId/content` — read Google Docs as text, Sheets as CSV, and supported text files. Other file types return metadata and a clear unsupported-reader note.
 - `POST /api/integrations/google/drive/files` — create a plain-text file. The request must include `confirmed: true`; the AURORA Action Engine sends this only after its approval gate.
+- `PATCH /api/integrations/google/drive/files/:fileId/content` — replace the contents of an existing supported text file after approval. AURORA checks the existing file type first and currently permits plain text, Markdown, CSV and tab-separated text. Google Docs and Sheets are readable/exportable, but direct in-place editing of those native formats is not enabled yet.
 - `GET /api/integrations/google/calendar/events` — list events from the primary calendar within a validated time range.
 - `POST /api/integrations/google/calendar/events` — create an event after explicit Action Engine approval.
 - `PATCH /api/integrations/google/calendar/events/:eventId` — update supported event fields after approval.
 - `DELETE /api/integrations/google/calendar/events/:eventId` — delete an event after approval.
 
-The shared AURORA Action Engine registers `google.drive.search`, `google.drive.read_file`, `google.drive.create_text_file`, `google.calendar.list_events`, `google.calendar.create_event`, `google.calendar.update_event`, and `google.calendar.delete_event`. Read operations are read-only capabilities. File creation and calendar mutations require an Action Engine approval. Calendar write access is restricted to calendars owned by the signed-in Google account; the initial action adapter currently targets the primary calendar.
+The shared AURORA Action Engine registers `google.drive.search`, `google.drive.read_file`, `google.drive.create_text_file`, `google.drive.update_text_file`, `google.calendar.list_events`, `google.calendar.create_event`, `google.calendar.update_event`, and `google.calendar.delete_event`. Read operations are read-only capabilities. File creation, file updates and calendar mutations require an Action Engine approval. Calendar write access is restricted to calendars owned by the signed-in Google account; the initial action adapter currently targets the primary calendar.
 
 Google access tokens are refreshed server-side when near expiry. Refresh tokens and access tokens remain encrypted in Supabase and are never returned to the browser.

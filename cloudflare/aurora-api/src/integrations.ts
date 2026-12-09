@@ -292,6 +292,24 @@ async function googleWorkspace(request: Request, env: OAuthEnv, headers: Headers
       if (content.length > 500000) return json({ file: meta, content: content.slice(0, 500000), truncated: true }, 200, headers);
       return json({ file: meta, content, truncated: false }, 200, headers);
     }
+    if (path.startsWith("drive/files/") && path.endsWith("/content") && request.method === "PATCH") {
+      requireScope(GOOGLE_DRIVE_SCOPE);
+      const id = decodeURIComponent(path.slice("drive/files/".length, -"/content".length));
+      if (!/^[A-Za-z0-9_-]{5,200}$/.test(id)) return json({ error: "Invalid Google Drive file ID." }, 400, headers);
+      let body: any = {}; try { body = await request.json(); } catch {}
+      const content = String(body.content ?? "");
+      if (body.confirmed !== true || content.length > 100000) return json({ error: "File content under 100 KB and explicit action approval are required." }, 400, headers);
+      const metaResponse = await googleApi(accessToken, "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(id) + "?fields=id,name,mimeType,modifiedTime,webViewLink");
+      const meta = await metaResponse.json() as any;
+      if (!metaResponse.ok) return json({ error: safeGoogleError(metaResponse.status) }, metaResponse.status === 401 ? 401 : 502, headers);
+      if (!/^text\/(plain|markdown|csv|tab-separated-values)$/.test(String(meta.mimeType || ""))) return json({ error: "AURORA currently edits supported text files only. Google Docs and Sheets remain readable, but direct in-place editing is not enabled for those formats." }, 415, headers);
+      const response = await googleApi(accessToken, "https://www.googleapis.com/upload/drive/v3/files/" + encodeURIComponent(id) + "?uploadType=media&fields=id,name,mimeType,modifiedTime,webViewLink", {
+        method: "PATCH", headers: { "Content-Type": meta.mimeType }, body: content
+      });
+      const data = await response.json() as any;
+      if (!response.ok) return json({ error: safeGoogleError(response.status) }, 502, headers);
+      return json({ updated: true, file: data }, 200, headers);
+    }
     if (path === "drive/files" && request.method === "POST") {
       requireScope(GOOGLE_DRIVE_SCOPE);
       let body: any = {}; try { body = await request.json(); } catch {}
