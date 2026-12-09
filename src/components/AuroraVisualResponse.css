@@ -87,3 +87,9 @@
 .aurora-gallery-carousel-dots{grid-column:1/-1;display:flex;justify-content:center;gap:6px;padding:4px}
 .aurora-gallery-carousel-dots button{width:7px;height:7px;padding:0;border:0;border-radius:50%;background:rgba(180,200,230,.35)}
 .aurora-gallery-carousel-dots button.is-active{width:19px;border-radius:8px;background:#7bdff3}
+
+.aurora-image-lightbox-content{overflow:auto}
+.aurora-image-lightbox-content>img{cursor:zoom-in;transition:transform .18s ease}
+.aurora-image-lightbox-content>img.is-zoomed{max-width:none;max-height:none;width:auto;height:auto;min-width:100%;cursor:zoom-out}
+.aurora-image-zoom-toggle{padding:8px 12px;border:1px solid rgba(255,255,255,.2);border-radius:999px;background:rgba(255,255,255,.08);color:#eaf4ff;font-size:11px}
+.aurora-image-zoom-toggle:disabled{opacity:.45}
