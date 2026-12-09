@@ -530,7 +530,7 @@ function findStructuredBlock(line) {
   if (!candidate.startsWith("{") || !candidate.endsWith("}")) return null;
   try {
     const parsed = JSON.parse(candidate);
-    const protocolTypes = ["image", "gallery", "comparison", "table", "timeline", "expandable", "source"];
+    const protocolTypes = ["image", "gallery", "comparison", "table", "chart", "timeline", "expandable", "source"];
     if (protocolTypes.includes(parsed?.type)) {
       const validated = validateAuroraVisualBlock(parsed);
       return validated.ok ? validated.value : null;
