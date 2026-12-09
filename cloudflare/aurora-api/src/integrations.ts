@@ -155,6 +155,72 @@ async function callback(request: Request, env: OAuthEnv) {
     return Response.redirect(app + "/?integration=" + provider + "&status=connected", 302);
   } catch { return fail("unknown", "authorization_failed"); }
 }
+async function googleAccessToken(env: OAuthEnv, userId: string, requiredScope: string) {
+  const query = "aurora_provider_connections?select=account_label,scopes,encrypted_access_token,encrypted_refresh_token,token_expires_at&user_id=eq." + encodeURIComponent(userId) + "&provider=eq.google";
+  const selected = await db(env, query);
+  if (!selected.ok) throw new Error("Could not load the signed-in user's Google connection.");
+  const rows = await selected.json() as any[];
+  const row = rows?.[0];
+  if (!row) throw new Error("Connect a Google account before using this feature.");
+  const scopes = Array.isArray(row.scopes) ? row.scopes : [];
+  if (!scopes.includes(requiredScope)) throw new Error("The connected Google account has not granted the required permission.");
+  let accessToken = await decrypt(env, String(row.encrypted_access_token || ""));
+  const expiresAt = row.token_expires_at ? Date.parse(row.token_expires_at) : 0;
+  if (expiresAt && expiresAt < Date.now() + 60000) {
+    if (!row.encrypted_refresh_token) throw new Error("Google authorization expired. Reconnect the account.");
+    const refreshToken = await decrypt(env, String(row.encrypted_refresh_token));
+    const refreshed = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+      body: new URLSearchParams({ client_id: String(env.GOOGLE_OAUTH_CLIENT_ID || ""), client_secret: String(env.GOOGLE_OAUTH_CLIENT_SECRET || ""), refresh_token: refreshToken, grant_type: "refresh_token" }).toString(),
+      signal: AbortSignal.timeout(10000)
+    });
+    const data = await refreshed.json() as any;
+    if (!refreshed.ok || !data.access_token) throw new Error("Google token refresh failed. Reconnect the account.");
+    accessToken = String(data.access_token);
+    const updated = await db(env, "aurora_provider_connections?user_id=eq." + encodeURIComponent(userId) + "&provider=eq.google", {
+      method: "PATCH", headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ encrypted_access_token: await encrypt(env, accessToken), token_expires_at: data.expires_in ? new Date(Date.now() + Number(data.expires_in) * 1000).toISOString() : null, updated_at: new Date().toISOString() })
+    });
+    if (!updated.ok) throw new Error("Could not safely update refreshed Google credentials.");
+  }
+  return { accessToken, accountLabel: String(row.account_label || "") };
+}
+async function googleWorkspaceAction(request: Request, env: OAuthEnv, headers: Headers, user: any) {
+  const url = new URL(request.url);
+  if (request.method !== "GET") return json({ error: "Google Workspace actions are read-only and use GET." }, 405, headers);
+  try {
+    if (url.pathname === "/api/integrations/google/drive/files") {
+      const search = String(url.searchParams.get("q") || "").trim().slice(0, 120);
+      const pageSize = Math.max(1, Math.min(50, Number(url.searchParams.get("pageSize") || 20) || 20));
+      const token = await googleAccessToken(env, user.id, "https://www.googleapis.com/auth/drive.file");
+      const params = new URLSearchParams({ pageSize: String(pageSize), orderBy: "modifiedTime desc", fields: "nextPageToken,files(id,name,mimeType,modifiedTime,webViewLink,size)", q: "trashed = false" });
+      if (search) params.set("q", "trashed = false and name contains '" + search.replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'");
+      const pageToken = url.searchParams.get("pageToken");
+      if (pageToken && pageToken.length <= 2048) params.set("pageToken", pageToken);
+      const response = await fetch("https://www.googleapis.com/drive/v3/files?" + params.toString(), { headers: { Authorization: "Bearer " + token.accessToken }, signal: AbortSignal.timeout(10000) });
+      const data = await response.json() as any;
+      if (!response.ok) return json({ error: "Google Drive could not complete the file search.", providerStatus: response.status }, 502, headers);
+      return json({ provider: "google_drive", accountLabel: token.accountLabel, files: Array.isArray(data.files) ? data.files : [], nextPageToken: data.nextPageToken || null }, 200, headers);
+    }
+    if (url.pathname === "/api/integrations/google/calendar/events") {
+      const token = await googleAccessToken(env, user.id, "https://www.googleapis.com/auth/calendar.readonly");
+      const timeMin = url.searchParams.get("timeMin") || new Date().toISOString();
+      const timeMax = url.searchParams.get("timeMax") || "";
+      if (!Number.isFinite(Date.parse(timeMin)) || (timeMax && (!Number.isFinite(Date.parse(timeMax)) || Date.parse(timeMax) <= Date.parse(timeMin)))) return json({ error: "Provide valid timeMin and timeMax values." }, 400, headers);
+      const params = new URLSearchParams({ timeMin: new Date(timeMin).toISOString(), singleEvents: "true", orderBy: "startTime", maxResults: String(Math.max(1, Math.min(100, Number(url.searchParams.get("maxResults") || 25) || 25))), fields: "items(id,summary,description,start,end,location,htmlLink,status,organizer),nextPageToken" });
+      if (timeMax) params.set("timeMax", new Date(timeMax).toISOString());
+      const pageToken = url.searchParams.get("pageToken");
+      if (pageToken && pageToken.length <= 2048) params.set("pageToken", pageToken);
+      const response = await fetch("https://www.googleapis.com/calendar/v3/calendars/primary/events?" + params.toString(), { headers: { Authorization: "Bearer " + token.accessToken }, signal: AbortSignal.timeout(10000) });
+      const data = await response.json() as any;
+      if (!response.ok) return json({ error: "Google Calendar could not load events.", providerStatus: response.status }, 502, headers);
+      return json({ provider: "google_calendar", accountLabel: token.accountLabel, events: Array.isArray(data.items) ? data.items : [], nextPageToken: data.nextPageToken || null }, 200, headers);
+    }
+  } catch (error: any) {
+    return json({ error: String(error?.message || "Google Workspace request failed.") }, 400, headers);
+  }
+  return json({ error: "Unknown Google Workspace action." }, 404, headers);
+}
 async function connections(request: Request, env: OAuthEnv, headers: Headers) {
   if (!["GET", "DELETE"].includes(request.method)) return json({ error: "Use GET or DELETE." }, 405, headers);
   const user = await identity(env, bearer(request));
@@ -163,7 +229,7 @@ async function connections(request: Request, env: OAuthEnv, headers: Headers) {
     const provider = new URL(request.url).pathname.endsWith("/google") ? "google" : "github";
     const query = "aurora_provider_connections?select=encrypted_access_token&user_id=eq." + encodeURIComponent(user.id) + "&provider=eq." + provider;
     const selected = await db(env, query);
-    if (!selected.ok) return json({ error: "Could not verify the GitHub connection." }, 502, headers);
+    if (!selected.ok) return json({ error: "Could not verify the provider connection." }, 502, headers);
     const rows = await selected.json() as any[];
     if (!rows?.length) return json({ disconnected: true }, 200, headers);
     try {
@@ -177,9 +243,9 @@ async function connections(request: Request, env: OAuthEnv, headers: Headers) {
           });
       if (!revoke.ok && revoke.status !== 404) return json({ error: "Provider did not confirm token revocation; the connection was kept." }, 502, headers);
     } catch {
-      return json({ error: "Could not safely revoke the GitHub authorization; the connection was kept." }, 502, headers);
+      return json({ error: "Could not safely revoke the provider authorization; the connection was kept." }, 502, headers);
     }
-    const removed = await db(env, "aurora_provider_connections?user_id=eq." + encodeURIComponent(user.id) + "&provider=eq.github", { method: "DELETE" });
+    const removed = await db(env, "aurora_provider_connections?user_id=eq." + encodeURIComponent(user.id) + "&provider=eq." + provider, { method: "DELETE" });
     return removed.ok ? json({ disconnected: true, revoked: true }, 200, headers) : json({ error: "GitHub authorization was revoked, but AURORA could not clear the saved connection." }, 502, headers);
   }
   const result = await db(env, "aurora_provider_connections?select=provider,account_id,account_label,scopes,connected_at,updated_at&user_id=eq." + encodeURIComponent(user.id));
@@ -192,6 +258,11 @@ export async function handleIntegrations(request: Request, env: OAuthEnv): Promi
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
   if (url.pathname === "/api/integrations/oauth/callback") return request.method === "GET" ? callback(request, env) : json({ error: "Use GET." }, 405);
   if (url.pathname === "/api/integrations/oauth/start") return start(request, env, headers);
+  if (url.pathname === "/api/integrations/google/drive/files" || url.pathname === "/api/integrations/google/calendar/events") {
+    const user = await identity(env, bearer(request));
+    if (!user) return json({ error: "A valid AURORA sign-in is required." }, 401, headers);
+    return googleWorkspaceAction(request, env, headers, user);
+  }
   if (url.pathname === "/api/integrations/connections" || url.pathname === "/api/integrations/connections/github" || url.pathname === "/api/integrations/connections/google") return connections(request, env, headers);
   return json({ error: "Unknown integrations route." }, 404, headers);
 }
