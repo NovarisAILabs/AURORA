@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Activity, CheckCircle2, Link2, Plug, RefreshCw, ShieldCheck, Unplug, Wifi, WifiOff, ExternalLink, Github, CalendarDays, HardDrive, Folder, Database, Globe } from "lucide-react";
 import { auroraRuntime } from "../core/aurora-runtime";
 
@@ -8,7 +8,7 @@ const action = { display:"inline-flex", alignItems:"center", justifyContent:"cen
 const labels = { mcp:"MCP servers", rest:"REST APIs", oauth:"OAuth & official SDKs", webhook:"Webhooks & events", browser:"Controlled browser sessions", android:"Android native bridges", local:"Local execution bridges", realtime:"WebSocket & realtime" };
 
 const providers = [
-  { id:"github", name:"GitHub", group:"Development", detail:"Repositories, issues, pull requests and code workflows.", mode:"Personal account", Icon:Github, url:"https://github.com/settings/apps", action:"GitHub app settings", note:"Each user authorizes their own GitHub account. AURORA's GitHub OAuth / MCP adapter must be deployed before the in-app Connect action can be enabled." },
+  { id:"github", name:"GitHub", group:"Development", detail:"Repositories, issues, pull requests and code workflows.", mode:"Personal account", Icon:Github, url:"https://github.com/settings/apps", action:"GitHub app settings", note:"Each user authorizes their own GitHub account. The initial authorization requests identity-only access; repository permissions are not silently requested." },
   { id:"google-drive", name:"Google Drive", group:"Files & productivity", detail:"Search and work with files and documents you approve.", mode:"Personal account", Icon:HardDrive, url:"https://console.cloud.google.com/apis/library/drive.googleapis.com", action:"Google Drive API setup", note:"Each user authorizes their own Google account. The platform owner first configures Google OAuth and enables the Drive integration." },
   { id:"google-calendar", name:"Google Calendar", group:"Productivity", detail:"Read calendars and manage events with your permission.", mode:"Personal account", Icon:CalendarDays, url:"https://console.cloud.google.com/apis/library/calendar-json.googleapis.com", action:"Google Calendar API setup", note:"Each user authorizes their own Google account. Calendar scopes and write actions will be separately permission-gated." },
   { id:"filesystem", name:"Filesystem", group:"Files & devices", detail:"Access only folders a user explicitly selects.", mode:"Per-device permission", Icon:Folder, url:"", action:"Local bridge required", note:"No general public URL exists. AURORA needs a trusted device/local bridge and folder picker; it must never receive unrestricted filesystem access." },
@@ -20,8 +20,42 @@ export default function IntegrationDirectory({ query = "" }) {
   const [, setRevision] = useState(0);
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
+  const [providerConnections, setProviderConnections] = useState([]);
   const [expanded, setExpanded] = useState("");
-  const refresh = () => setRevision(value => value + 1);
+  async function loadProviderConnections() {
+    const token = await auroraRuntime.getSupabaseAccessToken();
+    if (!token) { setProviderConnections([]); return; }
+    try {
+      const response = await fetch("/api/integrations/connections", { headers: { Authorization: "Bearer " + token } });
+      if (!response.ok) { setProviderConnections([]); return; }
+      const data = await response.json(); setProviderConnections(Array.isArray(data.connections) ? data.connections : []);
+    } catch { setProviderConnections([]); }
+  }
+  const refresh = () => { setRevision(value => value + 1); loadProviderConnections(); };
+  useEffect(() => { loadProviderConnections(); }, []);
+  async function connectGitHub() {
+    setBusy("github"); setMessage("");
+    try {
+      const token = await auroraRuntime.getSupabaseAccessToken();
+      if (!token) throw new Error("Sign in to AURORA before connecting GitHub.");
+      const response = await fetch("/api/integrations/oauth/start", { method: "POST", headers: { Authorization: "Bearer " + token } });
+      const data = await response.json();
+      if (!response.ok || !data.authorizeUrl) throw new Error(data.error || "GitHub authorization is not configured yet.");
+      window.location.assign(data.authorizeUrl);
+    } catch (error) { setMessage(error?.message || "Could not start GitHub authorization."); setBusy(""); }
+  }
+  async function disconnectGitHub() {
+    setBusy("github"); setMessage("");
+    try {
+      const token = await auroraRuntime.getSupabaseAccessToken();
+      if (!token) throw new Error("Sign in to AURORA before disconnecting GitHub.");
+      const response = await fetch("/api/integrations/connections/github", { method: "DELETE", headers: { Authorization: "Bearer " + token } });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not disconnect GitHub.");
+      setMessage("GitHub was disconnected and its authorization revoked."); await loadProviderConnections();
+    } catch (error) { setMessage(error?.message || "Could not disconnect GitHub."); }
+    finally { setBusy(""); }
+  }
   const engine = auroraRuntime.integrations;
   const transports = useMemo(() => engine.transports(), [engine]);
   const connections = useMemo(() => engine.list(), [engine, busy]);
@@ -54,17 +88,19 @@ export default function IntegrationDirectory({ query = "" }) {
     <div style={{display:"flex",alignItems:"center",gap:7,fontSize:11,fontWeight:800}}><Plug size={14}/> Available apps</div>
     {visibleProviders.map(item => {
       const connected = connections.find(connection => connection.id === item.id && connection.status === "connected");
+      const providerConnection = providerConnections.find(connection => connection.provider === item.id);
       const isExpanded = expanded === item.id;
       return <article key={item.id} style={card}>
         <div style={{display:"flex",alignItems:"center",gap:9}}>
           <span style={{width:34,height:34,borderRadius:10,display:"grid",placeItems:"center",background:"rgba(94,170,235,.13)"}}><item.Icon size={18}/></span>
           <div style={{minWidth:0,flex:1}}><strong style={{fontSize:12}}>{item.name}</strong><small style={{display:"block",fontSize:10,color:"#a8b8cb"}}>{item.group} · {item.mode}</small></div>
-          <span style={{fontSize:9,color:connected?"#78e2b0":"#e9c48b",fontWeight:800}}>{connected?"CONNECTED":"SETUP REQUIRED"}</span>
+          <span style={{fontSize:9,color:connected?"#78e2b0":"#e9c48b",fontWeight:800}}>{(connected || providerConnection)?"CONNECTED":item.id==="github"?"READY TO CONNECT":"SETUP REQUIRED"}</span>
         </div>
         <small style={{fontSize:10,color:"#a8b8cb",lineHeight:1.45}}>{item.detail}</small>
-        {connected && <small style={{fontSize:10,color:"#78e2b0"}}>Authorized as {connected.accountLabel || "your account"}</small>}
+        {(connected || providerConnection) && <small style={{fontSize:10,color:"#78e2b0"}}>Authorized as {(providerConnection?.account_label || connected?.accountLabel) || "your account"}</small>}
         <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>
           <button type="button" style={action} aria-expanded={isExpanded} onClick={()=>setExpanded(isExpanded?"":item.id)}>{isExpanded?"Hide details":"How setup works"}</button>
+          {item.id === "github" && (providerConnection ? <button type="button" style={action} disabled={Boolean(busy)} onClick={disconnectGitHub}>{busy === "github" ? "Working…" : "Disconnect GitHub"}</button> : <button type="button" style={action} disabled={Boolean(busy)} onClick={connectGitHub}>{busy === "github" ? "Preparing…" : "Connect GitHub"}</button>)}
           {item.url && <a style={action} href={item.url} target="_blank" rel="noopener noreferrer">{item.action} <ExternalLink size={11}/></a>}
         </div>
         {isExpanded && <div style={{padding:9,borderRadius:10,background:"rgba(255,255,255,.045)",fontSize:10,lineHeight:1.55,color:"#c7d5e5"}}>{item.note}</div>}
