@@ -971,6 +971,51 @@ const providerConnections = Object.freeze({
   })
 });
 
+function hasGoogleScope(connection, scope) {
+  return connection?.provider === "google" && Array.isArray(connection.scopes) && connection.scopes.includes(scope);
+}
+try {
+  actionEngine.registerCapability({
+    id: "google.drive.search_files",
+    label: "Search Google Drive files",
+    category: "integrations",
+    description: "Search file names among files the user has made available to AURORA through Google's drive.file permission. Read-only.",
+    risk: "low", approvalRequired: false, readOnly: true, source: "google_workspace",
+    validate: input => typeof input?.query === "string" && input.query.length <= 120,
+    availability: async () => {
+      try {
+        const connections = await providerConnections.list();
+        const connected = connections.some(item => hasGoogleScope(item, "https://www.googleapis.com/auth/drive.file"));
+        return { available: connected, reason: connected ? null : "Connect Google and grant Drive file access first." };
+      } catch { return { available: false, reason: "Sign in and connect Google first." }; }
+    },
+    execute: async ({ query = "", pageSize, pageToken }) => providerConnections.googleDrive.searchFiles(query, { pageSize, pageToken }),
+    timeoutMs: 15000
+  });
+  actionEngine.registerCapability({
+    id: "google.calendar.list_events",
+    label: "Read Google Calendar events",
+    category: "integrations",
+    description: "Read events from the user's primary Google Calendar. Does not create, edit or delete events.",
+    risk: "low", approvalRequired: false, readOnly: true, source: "google_workspace",
+    validate: input => {
+      if (input?.timeMin != null && !Number.isFinite(Date.parse(input.timeMin))) return "timeMin must be a valid date.";
+      if (input?.timeMax != null && !Number.isFinite(Date.parse(input.timeMax))) return "timeMax must be a valid date.";
+      if (input?.timeMin && input?.timeMax && Date.parse(input.timeMax) <= Date.parse(input.timeMin)) return "timeMax must be later than timeMin.";
+      return true;
+    },
+    availability: async () => {
+      try {
+        const connections = await providerConnections.list();
+        const connected = connections.some(item => hasGoogleScope(item, "https://www.googleapis.com/auth/calendar.readonly"));
+        return { available: connected, reason: connected ? null : "Connect Google and grant read-only Calendar access first." };
+      } catch { return { available: false, reason: "Sign in and connect Google first." }; }
+    },
+    execute: async ({ timeMin, timeMax, maxResults, pageToken }) => providerConnections.googleCalendar.listEvents({ timeMin, timeMax, maxResults, pageToken }),
+    timeoutMs: 15000
+  });
+} catch { /* Keep runtime startup resilient if a capability was already registered. */ }
+
 const auroraRuntime = Object.freeze({
   getSupabaseAccessToken,
   providerConnections,
