@@ -22,7 +22,7 @@ function cors(request: Request, env: OAuthEnv): Headers {
   const origin = request.headers.get("Origin") || "";
   const configured = String(env.AURORA_ALLOWED_ORIGIN || "").split(",").map(x => x.trim().replace(/\/+$/, "")).filter(Boolean);
   const allowed = new Set(["https://localhost", "http://localhost", "capacitor://localhost", "ionic://localhost", ...configured]);
-  const h = new Headers({ "Vary": "Origin", "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, Authorization, apikey, x-client-info", "Access-Control-Max-Age": "86400", "Cache-Control": "no-store" });
+  const h = new Headers({ "Vary": "Origin", "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, Authorization, apikey, x-client-info", "Access-Control-Max-Age": "86400", "Cache-Control": "no-store" });
   if (origin && (origin === new URL(request.url).origin || allowed.has(origin))) h.set("Access-Control-Allow-Origin", origin);
   return h;
 }
