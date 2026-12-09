@@ -12,6 +12,8 @@ function VisualImage({ image, onOpen }) {
 }
 export function AuroraVisualImageCard({ image }) {
   const [open, setOpen] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
+  const [fullFailed, setFullFailed] = useState(false);
   useEffect(() => {
     if (!open) return undefined;
     const close = event => { if (event.key === "Escape") setOpen(false); };
@@ -27,7 +29,7 @@ export function AuroraVisualImageCard({ image }) {
     <VisualImage image={image} onOpen={() => setOpen(true)}/>
     {open && <div className="aurora-image-lightbox" role="dialog" aria-modal="true" aria-label={image.title} onMouseDown={event => { if (event.target === event.currentTarget) setOpen(false); }}>
       <button type="button" className="aurora-image-lightbox-close" onClick={() => setOpen(false)} aria-label="Close image preview"><X size={22}/></button>
-      <div className="aurora-image-lightbox-content"><img src={image.url} alt={image.alt || image.title}/><div className="aurora-image-lightbox-meta"><strong>{image.title}</strong>{image.caption && <p>{image.caption}</p>}
+      <div className="aurora-image-lightbox-content">{!fullFailed ? <img className={zoomed ? "is-zoomed" : ""} src={image.url} alt={image.alt || image.title} onClick={() => setZoomed(value => !value)} onError={() => setFullFailed(true)}/> : <div className="aurora-visual-image-fallback">The full-size image could not be loaded. The preview and source details are still available.</div>}<button type="button" className="aurora-image-zoom-toggle" onClick={() => setZoomed(value => !value)} disabled={fullFailed}>{zoomed ? "Fit image" : "Zoom image"}</button><div className="aurora-image-lightbox-meta"><strong>{image.title}</strong>{image.caption && <p>{image.caption}</p>}
         {image.generated && <small>AI-generated image</small>}
         {!image.generated && (image.creator || image.attribution || image.publisher || image.license) && <small>{[image.creator, image.attribution, image.publisher, image.license].filter(Boolean).join(" · ")}</small>}
         {image.originalUrl && <a href={image.originalUrl} target="_blank" rel="noopener noreferrer">Open original image <ArrowUpRight size={14}/></a>}{sourceUrl && <a href={sourceUrl} target="_blank" rel="noopener noreferrer">Open source page <ArrowUpRight size={14}/></a>}{image.mimeType && <small>Format: {image.mimeType}</small>}{image.retrievedAt && <small>Retrieved: {image.retrievedAt}</small>}
