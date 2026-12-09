@@ -101,7 +101,7 @@ export function validateAuroraVisualBlock(input) {
     output.unit = text(input.unit, 40);
     if (!output.data.length) return { ok: false, reason: "invalid_chart_data" };
   }
-  if (["card", "research", "action", "interactive", "checklist", "metrics", "status", "map", "generative-ui", "mcp-app"].includes(type)) {
+  if (["card", "research", "action", "interactive", "checklist", "metrics", "status", "map", "generative-ui"].includes(type)) {
     output.items = (Array.isArray(input.items) ? input.items : []).slice(0, MAX_ITEMS).map(item => typeof item === "string" ? text(item, 400) : ({
       title: text(item?.title || item?.label, 160), text: text(item?.text || item?.description, 600),
       url: safeVisualUrl(item?.url), status: text(item?.status, 60)
@@ -109,6 +109,16 @@ export function validateAuroraVisualBlock(input) {
     if (Array.isArray(input.sources)) output.sources = input.sources.slice(0, 12).map(source => ({
       title: text(source?.title || source?.name || "Source", 180), url: safeVisualUrl(source?.url)
     })).filter(source => source.url);
+  }
+  if (type === "generative-ui") {
+    output.component = ["metrics", "slider", "choices", "bar-chart", "comparison"].includes(input.component) ? input.component : "comparison";
+    output.min = Number.isFinite(Number(input.min)) ? Number(input.min) : 0;
+    output.max = Number.isFinite(Number(input.max)) ? Number(input.max) : 100;
+    output.step = Number.isFinite(Number(input.step)) ? Number(input.step) : 1;
+    output.value = Number.isFinite(Number(input.value)) ? Number(input.value) : output.min;
+    output.label = text(input.label, 100);
+    output.options = (Array.isArray(input.options) ? input.options : []).slice(0, 8).map(item => typeof item === "string" ? text(item, 120) : ({ title: text(item?.title || item?.label, 120), description: text(item?.description || item?.text, 300) }));
+    output.data = (Array.isArray(input.data) ? input.data : []).slice(0, 12).map(row => ({ label: text(row?.label || row?.name, 80), value: Number(row?.value) })).filter(row => row.label && Number.isFinite(row.value));
   }
   return { ok: true, value: output };
 }
