@@ -24,7 +24,7 @@ Apply migrations `202612090001_aurora_oauth_connections.sql` and `202612090002_g
 - `GET /api/integrations/connections` — requires the user's bearer token and returns connection metadata only.
 - `DELETE /api/integrations/connections/github` or `/api/integrations/connections/google` — revokes and deletes that user's provider connection.
 
-The access token is never returned to the client. GitHub requests identity-only scopes (`read:user user:email`); repository access is not silently requested. Google requests OpenID identity, Drive file access limited to files created/opened with AURORA (`drive.file`), and read-only Calendar access. Calendar write access and broader Drive access are intentionally not requested. Google access and refresh tokens are encrypted before storage. 
+The access token is never returned to the client. GitHub requests identity-only scopes (`read:user user:email`); repository access is not silently requested. Google requests OpenID identity, Drive file access limited to files created/opened with AURORA (`drive.file`), read-only Calendar access, and owned-calendar event management (`calendar.events.owned`). Broader Drive access is intentionally not requested. Users who connected before Calendar event writing was added must reconnect Google to grant the new permission. Google access and refresh tokens are encrypted before storage. 
 
 ## Google Workspace action API
 
