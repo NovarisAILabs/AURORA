@@ -460,7 +460,7 @@ function AgentCollaborationReceipt({ collaboration }) {
 }
 
 function StructuredVisual({ data, onAction, accessToken = "" }) {
-  if (["image", "gallery", "comparison", "table", "timeline", "expandable", "source"].includes(data?.type)) return <AuroraVisualProtocolBlock data={data}/>;
+  if (["image", "gallery", "comparison", "table", "chart", "timeline", "expandable", "source"].includes(data?.type)) return <AuroraVisualProtocolBlock data={data}/>;
   const safeColor = (value, fallback) => typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
   const safeUrl = (value) => { try { const url = new URL(String(value || "")); return url.protocol === "https:" || url.protocol === "http:" ? url.href : ""; } catch { return ""; } };
   const title = typeof data?.title === "string" ? data.title : "";
