@@ -1032,10 +1032,34 @@ try {
 } catch { /* Keep the rest of AURORA available if the Google adapter is unavailable. */ }
 
 
+async function syncGoogleIntegrationRegistries() {
+  const account = (await providerConnections.list()).find(item => item.provider === "google");
+  if (!account) return { connected: false, reason: "google_not_authorized" };
+  const capabilities = googleActionDefinitions.map(item => item.id);
+  const scopes = [
+    "https://www.googleapis.com/auth/drive.file",
+    "https://www.googleapis.com/auth/calendar.readonly",
+    "https://www.googleapis.com/auth/calendar.events.owned"
+  ];
+  const manifest = {
+    id: "google.workspace", name: "Google Workspace", version: "1",
+    description: "Per-user Google Drive and Calendar actions through the shared AURORA Action Engine.",
+    transport: "oauth", scopes, capabilities
+  };
+  let universal = null, ecosystem = null;
+  try { universal = await integrationEngine.connect(manifest, { approved: true, consent: true }); }
+  catch (error) { if (!integrationEngine.list().some(item => item.id === manifest.id && item.status === "connected")) throw error; }
+  try { ecosystem = await connectedEcosystem.connect(manifest, { approved: true, consent: true }); }
+  catch (error) { if (!connectedEcosystem.list().some(item => item.id === manifest.id && item.status === "connected")) throw error; }
+  return { connected: true, accountLabel: account.account_label || "Google account", universal: Boolean(universal || integrationEngine.list().some(item => item.id === manifest.id)), ecosystem: Boolean(ecosystem || connectedEcosystem.list().some(item => item.id === manifest.id)) };
+}
+
+
 const auroraRuntime = Object.freeze({
   getSupabaseAccessToken,
   providerConnections,
   googleWorkspace,
+  syncGoogleIntegrationRegistries: syncGoogleIntegrationRegistries,
   workspace: workspaceStore,
   workspaceCloud: supabaseWorkspaceAdapter,
   workspaceCloudBridge,
