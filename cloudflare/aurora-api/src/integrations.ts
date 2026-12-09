@@ -115,7 +115,7 @@ async function start(request: Request, env: OAuthEnv, headers: Headers) {
   authorize.searchParams.set("state", state);
   authorize.searchParams.set("code_challenge", challenge);
   authorize.searchParams.set("code_challenge_method", "S256");
-  if (google) { authorize.searchParams.set("response_type", "code"); authorize.searchParams.set("access_type", "offline"); authorize.searchParams.set("include_granted_scopes", "true"); }
+  if (google) { authorize.searchParams.set("response_type", "code"); authorize.searchParams.set("access_type", "offline"); authorize.searchParams.set("prompt", "consent"); authorize.searchParams.set("include_granted_scopes", "true"); }
   return json({ authorizeUrl: authorize.href }, 200, headers);
 }
 async function callback(request: Request, env: OAuthEnv) {
