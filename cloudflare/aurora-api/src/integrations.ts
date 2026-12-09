@@ -144,10 +144,18 @@ async function callback(request: Request, env: OAuthEnv) {
     if (!profileResponse.ok || !profile.id) return fail(provider, "account_verification_failed");
     const accountLabel = google ? (profile.email || profile.name || "") : (profile.login || "");
     const scopeList = google ? String(token.scope || "").split(" ").filter(Boolean) : String(token.scope || "").split(",").filter(Boolean);
+    let preservedRefreshToken: string | null = null;
+    if (google && !token.refresh_token) {
+      const existing = await db(env, "aurora_provider_connections?select=encrypted_refresh_token&user_id=eq." + encodeURIComponent(String(row.user_id)) + "&provider=eq.google");
+      if (existing.ok) {
+        const prior = await existing.json() as any[];
+        preservedRefreshToken = prior?.[0]?.encrypted_refresh_token || null;
+      }
+    }
     const saved = await db(env, "aurora_provider_connections", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({
       user_id: row.user_id, provider, account_id: String(profile.id), account_label: String(accountLabel).slice(0, 100),
       scopes: scopeList, encrypted_access_token: await encrypt(env, token.access_token),
-      encrypted_refresh_token: token.refresh_token ? await encrypt(env, token.refresh_token) : null,
+      encrypted_refresh_token: token.refresh_token ? await encrypt(env, token.refresh_token) : preservedRefreshToken,
       token_expires_at: token.expires_in ? new Date(Date.now() + Number(token.expires_in) * 1000).toISOString() : null,
       updated_at: new Date().toISOString()
     }) });
