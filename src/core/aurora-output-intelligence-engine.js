@@ -10,7 +10,7 @@ const patterns = {
 export function planAuroraOutput(content = "") {
   const text = String(content || "");
   const composition = composeAuroraResponse(text);
-  const hasCode = patterns.code.test(text), hasTable = patterns.table.test(text), hasVisual = patterns.visual.test(text);
+  const hasCode = patterns.code.test(text), hasTable = patterns.table.test(text), hasVisual = patterns.visual.test(text) || composition.strategy === "mixed";
   const hasProcedure = patterns.procedure.test(text), isComparison = patterns.comparison.test(text), isEducational = patterns.education.test(text);
   const headings = (text.match(/^\s*#{1,4}\s+.+$/gm) || []).length;
   const paragraphs = text.split(/\n\s*\n/).filter(part => part.trim()).length;
