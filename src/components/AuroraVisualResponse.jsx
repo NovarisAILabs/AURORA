@@ -29,7 +29,7 @@ export function AuroraVisualImageCard({ image }) {
       <button type="button" className="aurora-image-lightbox-close" onClick={() => setOpen(false)} aria-label="Close image preview"><X size={22}/></button>
       <div className="aurora-image-lightbox-content"><img src={image.url} alt={image.alt || image.title}/><div className="aurora-image-lightbox-meta"><strong>{image.title}</strong>{image.caption && <p>{image.caption}</p>}
         {image.generated && <small>AI-generated image</small>}
-        {!image.generated && (image.creator || image.publisher || image.license) && <small>{[image.creator, image.publisher, image.license].filter(Boolean).join(" · ")}</small>}
+        {!image.generated && (image.creator || image.attribution || image.publisher || image.license) && <small>{[image.creator, image.attribution, image.publisher, image.license].filter(Boolean).join(" · ")}</small>}
         {sourceUrl && <a href={sourceUrl} target="_blank" rel="noopener noreferrer">Open original source <ArrowUpRight size={14}/></a>}
       </div></div>
     </div>}
