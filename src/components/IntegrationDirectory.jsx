@@ -9,22 +9,28 @@ const labels = { mcp:"MCP servers", rest:"REST APIs", oauth:"OAuth & official SD
 
 const providers = [
   { id:"github", name:"GitHub", group:"Development", detail:"Repositories, issues, pull requests and code workflows.", mode:"Personal account", Icon:Github, url:"https://github.com/settings/apps", action:"GitHub app settings", note:"Each user authorizes their own GitHub account. The initial authorization requests identity-only access; repository permissions are not silently requested." },
-  { id:"google-drive", name:"Google Drive", group:"Files & productivity", detail:"Search and work with files and documents you approve.", mode:"Personal account", Icon:HardDrive, url:"https://console.cloud.google.com/apis/library/drive.googleapis.com", action:"Google Drive API setup", note:"Each user authorizes their own Google account. The platform owner first configures Google OAuth and enables the Drive integration." },
-  { id:"google-calendar", name:"Google Calendar", group:"Productivity", detail:"Read calendars and manage events with your permission.", mode:"Personal account", Icon:CalendarDays, url:"https://console.cloud.google.com/apis/library/calendar-json.googleapis.com", action:"Google Calendar API setup", note:"Each user authorizes their own Google account. Calendar scopes and write actions will be separately permission-gated." },
+  { id:"google-drive", name:"Google Drive", group:"Files & productivity", detail:"Search and work with files and documents you approve.", mode:"Personal account", Icon:HardDrive, url:"https://console.cloud.google.com/apis/library/drive.googleapis.com", action:"Google Drive API setup", note:"Each user authorizes their own Google account. AURORA can search approved Drive files, read supported text documents and create text files. Files remain in your Google Drive." },
+  { id:"google-calendar", name:"Google Calendar", group:"Productivity", detail:"Read calendars and manage events with your permission.", mode:"Personal account", Icon:CalendarDays, url:"https://console.cloud.google.com/apis/library/calendar-json.googleapis.com", action:"Google Calendar API setup", note:"Each user authorizes their own Google account. AURORA can list events and, after an approval prompt, create, update or delete events on your primary calendar. Reconnect Google if you originally granted read-only access." },
   { id:"filesystem", name:"Filesystem", group:"Files & devices", detail:"Access only folders a user explicitly selects.", mode:"Per-device permission", Icon:Folder, url:"", action:"Local bridge required", note:"No general public URL exists. AURORA needs a trusted device/local bridge and folder picker; it must never receive unrestricted filesystem access." },
   { id:"playwright", name:"Playwright", group:"Browser automation", detail:"Run isolated browser tasks with site and action permissions.", mode:"Platform-managed", Icon:Globe, url:"https://playwright.dev/mcp/installation", action:"Playwright setup guide", note:"The platform operator installs and hosts the browser runtime. Individual users should not need to install Playwright." },
   { id:"postgresql", name:"PostgreSQL", group:"Databases", detail:"Connect approved application data stores using restricted roles.", mode:"Platform-managed", Icon:Database, url:"https://www.postgresql.org/docs/current/", action:"PostgreSQL documentation", note:"This is infrastructure, not a personal account connection. Configure a dedicated least-privilege database role server-side; never expose database credentials in the browser." }
 ];
 
 export default function IntegrationDirectory({ query = "" }) {
-  const [, setRevision] = useState(0);
+  const [revision, setRevision] = useState(0);
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
   const [providerConnections, setProviderConnections] = useState([]);
   const [expanded, setExpanded] = useState("");
   async function loadProviderConnections() {
-    try { setProviderConnections(await auroraRuntime.providerConnections.list()); }
-    catch { setProviderConnections([]); }
+    try {
+      const items = await auroraRuntime.providerConnections.list();
+      setProviderConnections(items);
+      if (items.some(item => item.provider === "google")) {
+        try { await auroraRuntime.syncGoogleIntegrationRegistries(); } catch { /* OAuth remains connected even if local registry sync is unavailable. */ }
+      }
+      setRevision(value => value + 1);
+    } catch { setProviderConnections([]); }
   }
   const refresh = () => { setRevision(value => value + 1); loadProviderConnections(); };
   useEffect(() => { loadProviderConnections(); }, []);
@@ -46,7 +52,7 @@ export default function IntegrationDirectory({ query = "" }) {
   }
   const engine = auroraRuntime.integrations;
   const transports = useMemo(() => engine.transports(), [engine]);
-  const connections = useMemo(() => engine.list(), [engine, busy]);
+  const connections = useMemo(() => engine.list(), [engine, busy, revision]);
   const status = engine.status();
   const filtered = transports.filter(item => ((labels[item.id] || item.label) + " " + item.label + " " + item.id).toLowerCase().includes(String(query).toLowerCase()));
   const visibleProviders = providers.filter(item => (item.name + " " + item.group + " " + item.detail).toLowerCase().includes(String(query).toLowerCase()));
@@ -89,7 +95,7 @@ export default function IntegrationDirectory({ query = "" }) {
         {(connected || providerConnection) && <small style={{fontSize:10,color:"#78e2b0"}}>Authorized as {(providerConnection?.account_label || connected?.accountLabel) || "your account"}</small>}
         <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>
           <button type="button" style={action} aria-expanded={isExpanded} onClick={()=>setExpanded(isExpanded?"":item.id)}>{isExpanded?"Hide details":"How setup works"}</button>
-          {["github", "google-drive", "google-calendar"].includes(item.id) && (providerConnection ? <button type="button" style={action} disabled={Boolean(busy)} onClick={()=>disconnectProvider(providerKey)}>{busy === providerKey ? "Working…" : "Disconnect " + (providerKey === "google" ? "Google" : "GitHub")}</button> : <button type="button" style={action} disabled={Boolean(busy)} onClick={()=>connectProvider(providerKey)}>{busy === providerKey ? "Preparing…" : "Connect " + (providerKey === "google" ? "Google" : "GitHub")}</button>)}
+          {["github", "google-drive", "google-calendar"].includes(item.id) && (providerConnection ? <>{providerKey === "google" && <button type="button" style={action} disabled={Boolean(busy)} onClick={()=>connectProvider(providerKey)}>{busy === providerKey ? "Preparing…" : "Reconnect Google / update permissions"}</button>}<button type="button" style={action} disabled={Boolean(busy)} onClick={()=>disconnectProvider(providerKey)}>{busy === providerKey ? "Working…" : "Disconnect " + (providerKey === "google" ? "Google" : "GitHub")}</button></> : <button type="button" style={action} disabled={Boolean(busy)} onClick={()=>connectProvider(providerKey)}>{busy === providerKey ? "Preparing…" : "Connect " + (providerKey === "google" ? "Google" : "GitHub")}</button>)}
           {item.url && <a style={action} href={item.url} target="_blank" rel="noopener noreferrer">{item.action} <ExternalLink size={11}/></a>}
         </div>
         {isExpanded && <div style={{padding:9,borderRadius:10,background:"rgba(255,255,255,.045)",fontSize:10,lineHeight:1.55,color:"#c7d5e5"}}>{item.note}</div>}

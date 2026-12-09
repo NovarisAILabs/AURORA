@@ -24,4 +24,20 @@ Apply migrations `202612090001_aurora_oauth_connections.sql` and `202612090002_g
 - `GET /api/integrations/connections` — requires the user's bearer token and returns connection metadata only.
 - `DELETE /api/integrations/connections/github` or `/api/integrations/connections/google` — revokes and deletes that user's provider connection.
 
-The access token is never returned to the client. GitHub requests identity-only scopes (`read:user user:email`); repository access is not silently requested. Google requests OpenID identity, Drive file access limited to files created/opened with AURORA (`drive.file`), and read-only Calendar access. Calendar write access and broader Drive access are intentionally not requested. Google access and refresh tokens are encrypted before storage. 
+The access token is never returned to the client. GitHub requests identity-only scopes (`read:user user:email`); repository access is not silently requested. Google requests OpenID identity, Drive file access limited to files created/opened with AURORA (`drive.file`), read-only Calendar access, and owned-calendar event management (`calendar.events.owned`). Broader Drive access is intentionally not requested. Users who connected before Calendar event writing was added must reconnect Google to grant the new permission. Google access and refresh tokens are encrypted before storage. 
+
+## Google Workspace action API
+
+All routes below require the signed-in AURORA user's Supabase bearer token. The Worker selects the Google token by both the authenticated user ID and provider; provider tokens never leave the Worker.
+
+- `POST /api/integrations/google/drive/search` — search the user's app-authorized Drive files.
+- `GET /api/integrations/google/drive/files/:fileId/content` — read Google Docs as text, Sheets as CSV, and supported text files. Other file types return metadata and a clear unsupported-reader note.
+- `POST /api/integrations/google/drive/files` — create a plain-text file. The request must include `confirmed: true`; the AURORA Action Engine sends this only after its approval gate.
+- `GET /api/integrations/google/calendar/events` — list events from the primary calendar within a validated time range.
+- `POST /api/integrations/google/calendar/events` — create an event after explicit Action Engine approval.
+- `PATCH /api/integrations/google/calendar/events/:eventId` — update supported event fields after approval.
+- `DELETE /api/integrations/google/calendar/events/:eventId` — delete an event after approval.
+
+The shared AURORA Action Engine registers `google.drive.search`, `google.drive.read_file`, `google.drive.create_text_file`, `google.calendar.list_events`, `google.calendar.create_event`, `google.calendar.update_event`, and `google.calendar.delete_event`. Read operations are read-only capabilities. File creation and calendar mutations require an Action Engine approval. Calendar write access is restricted to calendars owned by the signed-in Google account; the initial action adapter currently targets the primary calendar.
+
+Google access tokens are refreshed server-side when near expiry. Refresh tokens and access tokens remain encrypted in Supabase and are never returned to the browser.

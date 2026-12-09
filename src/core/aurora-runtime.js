@@ -956,9 +956,118 @@ const providerConnections = Object.freeze({
   }
 });
 
+
+const googleWorkspace = Object.freeze({
+  async request(path, { method = "GET", body } = {}) {
+    const token = await getSupabaseAccessToken();
+    if (!token) throw new Error("Sign in to AURORA before using Google Workspace.");
+    const response = await fetch("/api/integrations/google/" + path, {
+      method, headers: { Authorization: "Bearer " + token, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Google Workspace action failed.");
+    return data;
+  },
+  searchDrive: (input = {}) => googleWorkspace.request("drive/search", { method: "POST", body: { query: String(input.query || ""), pageSize: input.pageSize, pageToken: input.pageToken } }),
+  readDriveFile: (fileId) => googleWorkspace.request("drive/files/" + encodeURIComponent(String(fileId)) + "/content"),
+  createTextFile: (input = {}) => googleWorkspace.request("drive/files", { method: "POST", body: { name: input.name, content: input.content, confirmed: true } }),
+  listCalendarEvents: (input = {}) => {
+    const params = new URLSearchParams();
+    if (input.timeMin) params.set("timeMin", input.timeMin);
+    if (input.timeMax) params.set("timeMax", input.timeMax);
+    return googleWorkspace.request("calendar/events" + (params.size ? "?" + params.toString() : ""));
+  },
+  createCalendarEvent: (input = {}) => googleWorkspace.request("calendar/events", { method: "POST", body: { ...input, confirmed: true } }),
+  updateCalendarEvent: (input = {}) => googleWorkspace.request("calendar/events/" + encodeURIComponent(String(input.eventId)), { method: "PATCH", body: { ...input, confirmed: true } }),
+  deleteCalendarEvent: (eventId) => googleWorkspace.request("calendar/events/" + encodeURIComponent(String(eventId)), { method: "DELETE", body: { confirmed: true } })
+});
+
+async function hasGoogleWorkspaceConnection(requiredScope = "") {
+  try {
+    const account = (await providerConnections.list()).find(item => item.provider === "google");
+    return Boolean(account && (!requiredScope || (Array.isArray(account.scopes) && account.scopes.includes(requiredScope))));
+  } catch { return false; }
+}
+const googleActionDefinitions = [
+  { id: "google.drive.search", label: "Search Google Drive files", category: "integrations", description: "Search files that the user has authorized AURORA to access in Google Drive.", risk: "low", readOnly: true, approvalRequired: false, validate: input => typeof input?.query === "string" && input.query.length <= 160, availability: async () => ({ available: await hasGoogleWorkspaceConnection("https://www.googleapis.com/auth/drive.file"), reason: "Connect Google in Connected Apps and grant Drive file access." }), execute: input => googleWorkspace.searchDrive(input) },
+  { id: "google.drive.read_file", label: "Read a Google Drive text file", category: "integrations", description: "Read an authorized Google document, spreadsheet export or supported text file.", risk: "low", readOnly: true, approvalRequired: false, validate: input => typeof input?.fileId === "string" && /^[A-Za-z0-9_-]{5,200}$/.test(input.fileId), availability: async () => ({ available: await hasGoogleWorkspaceConnection("https://www.googleapis.com/auth/drive.file"), reason: "Connect Google in Connected Apps and grant Drive file access." }), execute: input => googleWorkspace.readDriveFile(input.fileId) },
+  { id: "google.drive.create_text_file", label: "Create a Google Drive text file", category: "integrations", description: "Create a new plain-text file in the user's Google Drive after explicit approval.", risk: "medium", approvalRequired: true, validate: input => typeof input?.name === "string" && input.name.trim().length > 0 && input.name.length <= 120 && typeof input?.content === "string" && input.content.length <= 100000, availability: async () => ({ available: await hasGoogleWorkspaceConnection("https://www.googleapis.com/auth/drive.file"), reason: "Connect Google in Connected Apps and grant Drive file access." }), execute: input => googleWorkspace.createTextFile(input) },
+  { id: "google.calendar.list_events", label: "List Google Calendar events", category: "integrations", description: "Read events from the user's primary Google Calendar within a specified time range.", risk: "low", readOnly: true, approvalRequired: false, validate: input => (!input?.timeMin || Number.isFinite(Date.parse(input.timeMin))) && (!input?.timeMax || Number.isFinite(Date.parse(input.timeMax))), availability: async () => ({ available: await hasGoogleWorkspaceConnection("https://www.googleapis.com/auth/calendar.readonly"), reason: "Connect Google in Connected Apps and grant Calendar read access." }), execute: input => googleWorkspace.listCalendarEvents(input) },
+  { id: "google.calendar.create_event", label: "Create a Google Calendar event", category: "integrations", description: "Create an event on the user's primary calendar after explicit approval.", risk: "medium", approvalRequired: true, validate: input => typeof input?.summary === "string" && input.summary.trim().length > 0 && Number.isFinite(Date.parse(input?.start)) && Number.isFinite(Date.parse(input?.end)) && Date.parse(input.start) < Date.parse(input.end), availability: async () => ({ available: await hasGoogleWorkspaceConnection("https://www.googleapis.com/auth/calendar.events.owned"), reason: "Reconnect Google and grant owned-calendar event permissions." }), execute: input => googleWorkspace.createCalendarEvent(input) },
+  { id: "google.calendar.update_event", label: "Update a Google Calendar event", category: "integrations", description: "Update an event on the user's primary calendar after explicit approval.", risk: "medium", approvalRequired: true, validate: input => typeof input?.eventId === "string" && /^[A-Za-z0-9_@.-]{5,300}$/.test(input.eventId) && (typeof input.summary === "string" || typeof input.description === "string" || typeof input.location === "string" || (input.start && input.end)), availability: async () => ({ available: await hasGoogleWorkspaceConnection("https://www.googleapis.com/auth/calendar.events.owned"), reason: "Reconnect Google and grant owned-calendar event permissions." }), execute: input => googleWorkspace.updateCalendarEvent(input) },
+  { id: "google.calendar.delete_event", label: "Delete a Google Calendar event", category: "integrations", description: "Delete an event from the user's primary calendar only after explicit approval.", risk: "high", approvalRequired: true, validate: input => typeof input?.eventId === "string" && /^[A-Za-z0-9_@.-]{5,300}$/.test(input.eventId), availability: async () => ({ available: await hasGoogleWorkspaceConnection("https://www.googleapis.com/auth/calendar.events.owned"), reason: "Reconnect Google and grant owned-calendar event permissions." }), execute: input => googleWorkspace.deleteCalendarEvent(input.eventId) }
+];
+for (const definition of googleActionDefinitions) {
+  try { actionEngine.registerCapability(definition); } catch (error) {
+    if (error?.code !== "DUPLICATE_CAPABILITY") throw error;
+  }
+}
+try {
+  connectedEcosystem.registerAdapter("google.workspace", {
+    async connect() {
+      const items = await providerConnections.list();
+      const account = items.find(item => item.provider === "google");
+      if (!account) throw new Error("Authorize Google first in Connected Apps.");
+      return { connected: true, accountLabel: account.account_label || "Google account" };
+    },
+    async disconnect() { await providerConnections.disconnect("google"); return { disconnected: true }; }
+  });
+} catch { /* Optional connector registry must not block startup. */ }
+try {
+  integrationEngine.registerAdapter("google.workspace", {
+    async testConnection() {
+      const items = await providerConnections.list();
+      const account = items.find(item => item.provider === "google");
+      return { reachable: Boolean(account), detail: account ? "Google account authorization is active." : "Connect a Google account first." };
+    },
+    async connect() {
+      const items = await providerConnections.list();
+      const account = items.find(item => item.provider === "google");
+      if (!account) throw new Error("Authorize Google first in Connected Apps.");
+      return { connected: true, accountLabel: account.account_label || "Google account" };
+    },
+    async disconnect() { await providerConnections.disconnect("google"); return { disconnected: true }; }
+  });
+} catch { /* Keep the rest of AURORA available if the Google adapter is unavailable. */ }
+
+
+async function syncGoogleIntegrationRegistries() {
+  const account = (await providerConnections.list()).find(item => item.provider === "google");
+  if (!account) {
+    if (integrationEngine.list().some(item => item.id === "google.workspace" && item.status === "connected")) {
+      try { await integrationEngine.disconnect("google.workspace"); } catch { /* Keep honest state if adapter revocation fails. */ }
+    }
+    if (connectedEcosystem.list().some(item => item.id === "google.workspace" && item.status === "connected")) {
+      try { await connectedEcosystem.disconnect("google.workspace"); } catch { /* Keep honest state if adapter revocation fails. */ }
+    }
+    return { connected: false, reason: "google_not_authorized" };
+  }
+  const capabilities = googleActionDefinitions.map(item => item.id);
+  const scopes = [
+    "https://www.googleapis.com/auth/drive.file",
+    "https://www.googleapis.com/auth/calendar.readonly",
+    "https://www.googleapis.com/auth/calendar.events.owned"
+  ];
+  const manifest = {
+    id: "google.workspace", name: "Google Workspace", version: "1",
+    description: "Per-user Google Drive and Calendar actions through the shared AURORA Action Engine.",
+    transport: "oauth", scopes, capabilities
+  };
+  let universal = null, ecosystem = null;
+  try { universal = await integrationEngine.connect(manifest, { approved: true, consent: true }); }
+  catch (error) { if (!integrationEngine.list().some(item => item.id === manifest.id && item.status === "connected")) throw error; }
+  try { ecosystem = await connectedEcosystem.connect(manifest, { approved: true, consent: true }); }
+  catch (error) { if (!connectedEcosystem.list().some(item => item.id === manifest.id && item.status === "connected")) throw error; }
+  return { connected: true, accountLabel: account.account_label || "Google account", universal: Boolean(universal || integrationEngine.list().some(item => item.id === manifest.id)), ecosystem: Boolean(ecosystem || connectedEcosystem.list().some(item => item.id === manifest.id)) };
+}
+
+
 const auroraRuntime = Object.freeze({
   getSupabaseAccessToken,
   providerConnections,
+  googleWorkspace,
+  syncGoogleIntegrationRegistries: syncGoogleIntegrationRegistries,
   workspace: workspaceStore,
   workspaceCloud: supabaseWorkspaceAdapter,
   workspaceCloudBridge,

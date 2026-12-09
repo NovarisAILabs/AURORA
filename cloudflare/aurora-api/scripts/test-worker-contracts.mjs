@@ -91,6 +91,25 @@ try {
   assert.equal(sameOriginResearch.headers.get('access-control-allow-origin'), base,
     'Cloudflare-hosted frontend research must accept its own origin');
 
+  const googleDriveUnauthorized = await expectStatus('/api/integrations/google/drive/search', 401, {
+    method: 'POST', headers: { Origin: base, 'Content-Type': 'application/json' }, body: JSON.stringify({ query: 'report' })
+  });
+  assert.equal(googleDriveUnauthorized.headers.get('access-control-allow-origin'), base,
+    'Google Drive actions must preserve same-origin CORS while requiring a signed-in user');
+  const googleCalendarUnauthorized = await expectStatus('/api/integrations/google/calendar/events', 401, {
+    headers: { Origin: base }
+  });
+  assert.equal(googleCalendarUnauthorized.headers.get('access-control-allow-origin'), base,
+    'Google Calendar actions must preserve same-origin CORS while requiring a signed-in user');
+  await expectStatus('/api/integrations/google/drive/search', 403, {
+    method: 'POST', headers: { Origin: 'https://untrusted.invalid', 'Content-Type': 'application/json' }, body: JSON.stringify({ query: 'report' })
+  });
+  const googlePreflight = await expectStatus('/api/integrations/google/calendar/events/event_123', 204, {
+    method: 'OPTIONS', headers: { Origin: base, 'Access-Control-Request-Method': 'PATCH' }
+  });
+  assert.match(googlePreflight.headers.get('access-control-allow-methods') || '', /PATCH/,
+    'Google Calendar event updates must be allowed by CORS preflight');
+
   const metadataResponse = await expectStatus('/api/meta?handler=health', 200, {
     headers: { Origin: allowedOrigin }
   });
