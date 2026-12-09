@@ -30,7 +30,7 @@ export function AuroraVisualImageCard({ image }) {
       <div className="aurora-image-lightbox-content"><img src={image.url} alt={image.alt || image.title}/><div className="aurora-image-lightbox-meta"><strong>{image.title}</strong>{image.caption && <p>{image.caption}</p>}
         {image.generated && <small>AI-generated image</small>}
         {!image.generated && (image.creator || image.attribution || image.publisher || image.license) && <small>{[image.creator, image.attribution, image.publisher, image.license].filter(Boolean).join(" · ")}</small>}
-        {sourceUrl && <a href={sourceUrl} target="_blank" rel="noopener noreferrer">Open original source <ArrowUpRight size={14}/></a>}
+        {image.originalUrl && <a href={image.originalUrl} target="_blank" rel="noopener noreferrer">Open original image <ArrowUpRight size={14}/></a>}{sourceUrl && <a href={sourceUrl} target="_blank" rel="noopener noreferrer">Open source page <ArrowUpRight size={14}/></a>}{image.mimeType && <small>Format: {image.mimeType}</small>}{image.retrievedAt && <small>Retrieved: {image.retrievedAt}</small>}
       </div></div>
     </div>}
   </>;
