@@ -17,7 +17,8 @@ assert.equal(gallery.value.images[0].sourceUrl, "https://example.org/a");
 assert.equal(validateAuroraVisualBlock({type:"gallery",title:"Empty",images:[]}).ok, false);
 assert.equal(validateAuroraVisualBlock({type:"unknown",title:"No"}).ok, false);
 assert.equal(validateAuroraVisualBlock({type:"table",title:"Bad",headers:[],rows:[]}).ok, false);
-assert.equal(validateAuroraVisualBlock({type:"chart",title:"Data",data:[{label:"A",value:2},{label:"B",value:"x"}]}).value.data.length, 1);
+assert.equal(validateAuroraVisualBlock({type:"chart",title:"Data",chartType:"donut",data:[{label:"A",value:2},{label:"B",value:"x"}]}).value.data.length, 1);
+assert.equal(validateAuroraVisualBlock({type:"chart",title:"Data",chartType:"donut",data:[{label:"A",value:2}]}).value.chartType, "donut");
 const normalized = normalizeAuroraVisualResponse({provider:"claude",content:"Hello",ui:[
  {type:"image",title:"Leaf",image:{url:"https://images.example.org/leaf.jpg",alt:"A leaf"}},
  {type:"image",title:"Unsafe",image:{url:"javascript:alert(1)"}}
