@@ -28,6 +28,9 @@ function normalizeImage(item) {
   const sourceUrl = safeVisualUrl(item.sourceUrl || item.pageUrl || item.originalPageUrl);
   return {
     url,
+    originalUrl: safeVisualUrl(item.originalUrl || item.downloadUrl),
+    mimeType: text(item.mimeType, 80),
+    retrievedAt: text(item.retrievedAt, 80),
     thumbnailUrl: safeVisualUrl(item.thumbnailUrl) || url,
     title: text(item.title || item.alt || "Visual reference", 180) || "Visual reference",
     caption: text(item.caption, 360),
