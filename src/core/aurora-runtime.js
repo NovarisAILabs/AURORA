@@ -1034,7 +1034,15 @@ try {
 
 async function syncGoogleIntegrationRegistries() {
   const account = (await providerConnections.list()).find(item => item.provider === "google");
-  if (!account) return { connected: false, reason: "google_not_authorized" };
+  if (!account) {
+    if (integrationEngine.list().some(item => item.id === "google.workspace" && item.status === "connected")) {
+      try { await integrationEngine.disconnect("google.workspace"); } catch { /* Keep honest state if adapter revocation fails. */ }
+    }
+    if (connectedEcosystem.list().some(item => item.id === "google.workspace" && item.status === "connected")) {
+      try { await connectedEcosystem.disconnect("google.workspace"); } catch { /* Keep honest state if adapter revocation fails. */ }
+    }
+    return { connected: false, reason: "google_not_authorized" };
+  }
   const capabilities = googleActionDefinitions.map(item => item.id);
   const scopes = [
     "https://www.googleapis.com/auth/drive.file",
