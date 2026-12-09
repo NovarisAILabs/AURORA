@@ -72,16 +72,19 @@ async function encrypt(env: OAuthEnv, value: string) {
   const cipher = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await encryptionKey(env), encoder.encode(value));
   return "v1." + b64url(iv) + "." + b64url(new Uint8Array(cipher));
 }
+async function decrypt(env: OAuthEnv, value: string) {
+  const parts = value.split(".");
+  if (parts.length !== 3 || parts[0] !== "v1") throw new Error("Stored token format is invalid.");
+  const decode = (part: string) => Uint8Array.from(atob(part.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - part.length % 4) % 4)), ch => ch.charCodeAt(0));
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: decode(parts[1]) }, await encryptionKey(env), decode(parts[2]));
+  return new TextDecoder().decode(plain);
+}
 async function consumeState(env: OAuthEnv, state: string) {
   const hash = await sha256(state);
-  const selected = await db(env, "aurora_oauth_states?select=*&state_hash=eq." + encodeURIComponent(hash) + "&expires_at=gt." + encodeURIComponent(new Date().toISOString()));
-  if (!selected.ok) throw new Error("Could not verify the authorization request.");
-  const rows = await selected.json() as any[];
-  const row = rows?.[0];
-  if (!row) return null;
-  const deleted = await db(env, "aurora_oauth_states?state_hash=eq." + encodeURIComponent(hash), { method: "DELETE" });
-  if (!deleted.ok) throw new Error("Could not consume the authorization request.");
-  return row;
+  const consumed = await db(env, "aurora_oauth_states?select=*&state_hash=eq." + encodeURIComponent(hash) + "&expires_at=gt." + encodeURIComponent(new Date().toISOString()), { method: "DELETE", headers: { Prefer: "return=representation" } });
+  if (!consumed.ok) throw new Error("Could not consume the authorization request.");
+  const rows = await consumed.json() as any[];
+  return rows?.[0] || null;
 }
 async function start(request: Request, env: OAuthEnv, headers: Headers) {
   if (request.method !== "POST") return json({ error: "Use POST." }, 405, headers);
@@ -139,8 +142,24 @@ async function connections(request: Request, env: OAuthEnv, headers: Headers) {
   const user = await identity(env, bearer(request));
   if (!user) return json({ error: "A valid AURORA sign-in is required." }, 401, headers);
   if (request.method === "DELETE") {
+    const query = "aurora_provider_connections?select=encrypted_access_token&user_id=eq." + encodeURIComponent(user.id) + "&provider=eq.github";
+    const selected = await db(env, query);
+    if (!selected.ok) return json({ error: "Could not verify the GitHub connection." }, 502, headers);
+    const rows = await selected.json() as any[];
+    if (!rows?.length) return json({ disconnected: true }, 200, headers);
+    try {
+      const accessToken = await decrypt(env, String(rows[0].encrypted_access_token || ""));
+      const revoke = await fetch("https://api.github.com/applications/" + encodeURIComponent(String(env.GITHUB_OAUTH_CLIENT_ID)) + "/grant", {
+        method: "DELETE",
+        headers: { Authorization: "Basic " + btoa(String(env.GITHUB_OAUTH_CLIENT_ID) + ":" + String(env.GITHUB_OAUTH_CLIENT_SECRET)), Accept: "application/vnd.github+json", "Content-Type": "application/json", "User-Agent": "AURORA" },
+        body: JSON.stringify({ access_token: accessToken }), signal: AbortSignal.timeout(8000)
+      });
+      if (!revoke.ok && revoke.status !== 404) return json({ error: "GitHub did not confirm token revocation; the connection was kept." }, 502, headers);
+    } catch {
+      return json({ error: "Could not safely revoke the GitHub authorization; the connection was kept." }, 502, headers);
+    }
     const removed = await db(env, "aurora_provider_connections?user_id=eq." + encodeURIComponent(user.id) + "&provider=eq.github", { method: "DELETE" });
-    return removed.ok ? json({ disconnected: true }, 200, headers) : json({ error: "Could not disconnect GitHub." }, 502, headers);
+    return removed.ok ? json({ disconnected: true, revoked: true }, 200, headers) : json({ error: "GitHub authorization was revoked, but AURORA could not clear the saved connection." }, 502, headers);
   }
   const result = await db(env, "aurora_provider_connections?select=provider,account_id,account_label,scopes,connected_at,updated_at&user_id=eq." + encodeURIComponent(user.id));
   if (!result.ok) return json({ error: "Could not load connected accounts." }, 502, headers);
