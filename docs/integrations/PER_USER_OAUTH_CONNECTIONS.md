@@ -15,13 +15,13 @@ Register this callback URL in both the GitHub OAuth App and the Google Cloud OAu
 https://aurora-api.schoolershubit5.workers.dev/api/integrations/oauth/callback
 ```
 
-Apply migration `202612090001_aurora_oauth_connections.sql` to the AURORA Supabase project before enabling the flow.
+Apply migrations `202612090001_aurora_oauth_connections.sql` and `202612090002_google_oauth_provider.sql` to the AURORA Supabase project before enabling the flow.
 
 ## Routes
 
 - `POST /api/integrations/oauth/start` with `{ "provider": "github" }` or `{ "provider": "google" }` — requires the signed-in user's Supabase bearer token; returns a provider authorization URL using one-time state and PKCE.
-- `GET /api/integrations/oauth/callback` — validates and consumes one-time state, exchanges the code, fetches the GitHub account identity, encrypts the token, and stores it for the initiating user.
+- `GET /api/integrations/oauth/callback` — validates and consumes one-time state, exchanges the code, fetches the provider account identity, encrypts the token, and stores it for the initiating user.
 - `GET /api/integrations/connections` — requires the user's bearer token and returns connection metadata only.
-- `DELETE /api/integrations/connections/github` — deletes that user's stored connection.
+- `DELETE /api/integrations/connections/github` or `/api/integrations/connections/google` — revokes and deletes that user's provider connection.
 
-The access token is never returned to the client. GitHub requests identity-only scopes (`read:user user:email`); repository access is not silently requested. Google requests OpenID identity, Drive file access limited to files created/opened with AURORA (`drive.file`), and read-only Calendar access. Calendar write access and broader Drive access are intentionally not requested. Google access and refresh tokens are encrypted before storage. Apply the additional migration `202612090002_google_oauth_provider.sql` to enable Google connections.
+The access token is never returned to the client. GitHub requests identity-only scopes (`read:user user:email`); repository access is not silently requested. Google requests OpenID identity, Drive file access limited to files created/opened with AURORA (`drive.file`), and read-only Calendar access. Calendar write access and broader Drive access are intentionally not requested. Google access and refresh tokens are encrypted before storage. 
