@@ -15,8 +15,11 @@ export function AuroraVisualImageCard({ image }) {
   useEffect(() => {
     if (!open) return undefined;
     const close = event => { if (event.key === "Escape") setOpen(false); };
+    window.history.pushState({ ...(window.history.state || {}), auroraImagePreview: true }, "");
+    const onBack = () => setOpen(false);
     window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
+    window.addEventListener("popstate", onBack);
+    return () => { window.removeEventListener("keydown", close); window.removeEventListener("popstate", onBack); if (window.history.state?.auroraImagePreview) window.history.back(); };
   }, [open]);
   if (!image?.url) return null;
   const sourceUrl = safeVisualUrl(image.sourceUrl);
