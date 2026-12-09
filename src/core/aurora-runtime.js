@@ -62,6 +62,7 @@ import { createAuroraWorkspaceStore } from "./aurora-workspace-store.js";
 import { createAuroraCapabilitySandbox } from "./aurora-capability-sandbox.js";
 import { createAuroraCapabilityDiscovery } from "./aurora-capability-discovery.js";
 import { createAuroraUniversalEnvironmentEngine } from "./aurora-universal-environment-engine.js";
+import { resolveAuroraApiUrl } from "../lib/aurora-api-config.js";
 
 const approvalBroker = createAuroraApprovalBroker();
 connectAuroraApprovalEvents(approvalBroker, auroraEvents);
@@ -924,36 +925,50 @@ async function getSupabaseAccessToken() {
   } catch { return null; }
 }
 
+async function integrationApi(path, init = {}) {
+  const baseUrl = String(appEnv.VITE_AURORA_API_URL || appEnv.VITE_AURORA_API_ORIGIN || "");
+  const url = resolveAuroraApiUrl(path, { baseUrl });
+  const token = await getSupabaseAccessToken();
+  if (!token) throw new Error("Sign in to AURORA before using connected apps.");
+  const response = await fetch(url, { ...init, headers: { ...(init.headers || {}), Authorization: "Bearer " + token } });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "Connected app request failed.");
+  return data;
+}
 const providerConnections = Object.freeze({
   async list() {
-    const token = await getSupabaseAccessToken();
-    if (!token) return [];
-    const response = await fetch("/api/integrations/connections", { headers: { Authorization: "Bearer " + token } });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "Could not load provider connections.");
+    const data = await integrationApi("/api/integrations/connections");
     return Array.isArray(data.connections) ? data.connections : [];
   },
   async connect(provider) {
     if (!["github", "google"].includes(String(provider))) throw new Error("Unsupported OAuth provider.");
-    const token = await getSupabaseAccessToken();
-    if (!token) throw new Error("Sign in to AURORA before connecting an account.");
-    const response = await fetch("/api/integrations/oauth/start", {
-      method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-      body: JSON.stringify({ provider })
-    });
-    const data = await response.json();
-    if (!response.ok || !data.authorizeUrl) throw new Error(data.error || "OAuth authorization could not start.");
+    const data = await integrationApi("/api/integrations/oauth/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ provider }) });
+    if (!data.authorizeUrl) throw new Error("OAuth authorization could not start.");
     return data.authorizeUrl;
   },
   async disconnect(provider) {
     if (!["github", "google"].includes(String(provider))) throw new Error("Unsupported OAuth provider.");
-    const token = await getSupabaseAccessToken();
-    if (!token) throw new Error("Sign in to AURORA before disconnecting an account.");
-    const response = await fetch("/api/integrations/connections/" + provider, { method: "DELETE", headers: { Authorization: "Bearer " + token } });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "Provider disconnection failed.");
-    return data;
-  }
+    return integrationApi("/api/integrations/connections/" + provider, { method: "DELETE" });
+  },
+  googleDrive: Object.freeze({
+    async searchFiles(query = "", options = {}) {
+      const params = new URLSearchParams();
+      if (query) params.set("q", String(query).slice(0, 120));
+      if (options.pageSize) params.set("pageSize", String(options.pageSize));
+      if (options.pageToken) params.set("pageToken", String(options.pageToken));
+      return integrationApi("/api/integrations/google/drive/files?" + params.toString());
+    }
+  }),
+  googleCalendar: Object.freeze({
+    async listEvents(options = {}) {
+      const params = new URLSearchParams();
+      if (options.timeMin) params.set("timeMin", String(options.timeMin));
+      if (options.timeMax) params.set("timeMax", String(options.timeMax));
+      if (options.maxResults) params.set("maxResults", String(options.maxResults));
+      if (options.pageToken) params.set("pageToken", String(options.pageToken));
+      return integrationApi("/api/integrations/google/calendar/events?" + params.toString());
+    }
+  })
 });
 
 const auroraRuntime = Object.freeze({
