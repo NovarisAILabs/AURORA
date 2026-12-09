@@ -121,29 +121,39 @@ async function start(request: Request, env: OAuthEnv, headers: Headers) {
 async function callback(request: Request, env: OAuthEnv) {
   const url = new URL(request.url), state = url.searchParams.get("state") || "", code = url.searchParams.get("code") || "";
   const app = String(env.AURORA_APP_ORIGIN || "https://aurora-api.schoolershubit5.workers.dev").replace(/\/$/, "");
-  const fail = (reason: string) => Response.redirect(app + "/?integration=github&status=error&reason=" + encodeURIComponent(reason), 302);
-  if (!state || !code || !env.GITHUB_OAUTH_CLIENT_ID || !env.GITHUB_OAUTH_CLIENT_SECRET) return fail("invalid_callback");
+  const fail = (provider: string, reason: string) => Response.redirect(app + "/?integration=" + provider + "&status=error&reason=" + encodeURIComponent(reason), 302);
+  if (!state || !code) return fail("unknown", "invalid_callback");
   try {
     const row = await consumeState(env, state);
-    if (!row || row.provider !== PROVIDER) return fail("invalid_or_expired_state");
-    const tokenResponse = await fetch("https://github.com/login/oauth/access_token", {
+    if (!row || !["github", "google"].includes(row.provider)) return fail("unknown", "invalid_or_expired_state");
+    const provider = row.provider, google = provider === "google";
+    const clientId = google ? env.GOOGLE_OAUTH_CLIENT_ID : env.GITHUB_OAUTH_CLIENT_ID;
+    const clientSecret = google ? env.GOOGLE_OAUTH_CLIENT_SECRET : env.GITHUB_OAUTH_CLIENT_SECRET;
+    if (!clientId || !clientSecret) return fail(provider, "provider_not_configured");
+    const tokenResponse = await fetch(google ? "https://oauth2.googleapis.com/token" : "https://github.com/login/oauth/access_token", {
       method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json" },
-      body: JSON.stringify({ client_id: env.GITHUB_OAUTH_CLIENT_ID, client_secret: env.GITHUB_OAUTH_CLIENT_SECRET, code, redirect_uri: row.redirect_uri, code_verifier: row.code_verifier }),
+      body: JSON.stringify({ client_id: clientId, client_secret: clientSecret, code, redirect_uri: row.redirect_uri, code_verifier: row.code_verifier, grant_type: "authorization_code" }),
       signal: AbortSignal.timeout(10000)
     });
     const token = await tokenResponse.json() as any;
-    if (!tokenResponse.ok || !token.access_token) return fail("token_exchange_failed");
-    const profileResponse = await fetch("https://api.github.com/user", { headers: { Authorization: "Bearer " + token.access_token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "AURORA" }, signal: AbortSignal.timeout(8000) });
+    if (!tokenResponse.ok || !token.access_token) return fail(provider, "token_exchange_failed");
+    const profileResponse = await fetch(google ? "https://www.googleapis.com/oauth2/v2/userinfo" : "https://api.github.com/user", {
+      headers: { Authorization: "Bearer " + token.access_token, Accept: "application/json", "User-Agent": "AURORA" }, signal: AbortSignal.timeout(8000)
+    });
     const profile = await profileResponse.json() as any;
-    if (!profileResponse.ok || !profile.id) return fail("account_verification_failed");
+    if (!profileResponse.ok || !profile.id) return fail(provider, "account_verification_failed");
+    const accountLabel = google ? (profile.email || profile.name || "") : (profile.login || "");
+    const scopeList = google ? String(token.scope || "").split(" ").filter(Boolean) : String(token.scope || "").split(",").filter(Boolean);
     const saved = await db(env, "aurora_provider_connections", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({
-      user_id: row.user_id, provider: PROVIDER, account_id: String(profile.id), account_label: String(profile.login || "").slice(0, 100),
-      scopes: String(token.scope || "").split(",").filter(Boolean), encrypted_access_token: await encrypt(env, token.access_token),
-      encrypted_refresh_token: null, token_expires_at: null, updated_at: new Date().toISOString()
+      user_id: row.user_id, provider, account_id: String(profile.id), account_label: String(accountLabel).slice(0, 100),
+      scopes: scopeList, encrypted_access_token: await encrypt(env, token.access_token),
+      encrypted_refresh_token: token.refresh_token ? await encrypt(env, token.refresh_token) : null,
+      token_expires_at: token.expires_in ? new Date(Date.now() + Number(token.expires_in) * 1000).toISOString() : null,
+      updated_at: new Date().toISOString()
     }) });
-    if (!saved.ok) return fail("secure_storage_failed");
-    return Response.redirect(app + "/?integration=github&status=connected", 302);
-  } catch { return fail("authorization_failed"); }
+    if (!saved.ok) return fail(provider, "secure_storage_failed");
+    return Response.redirect(app + "/?integration=" + provider + "&status=connected", 302);
+  } catch { return fail("unknown", "authorization_failed"); }
 }
 async function connections(request: Request, env: OAuthEnv, headers: Headers) {
   if (!["GET", "DELETE"].includes(request.method)) return json({ error: "Use GET or DELETE." }, 405, headers);
