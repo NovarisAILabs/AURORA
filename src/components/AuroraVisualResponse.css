@@ -76,3 +76,14 @@
 .aurora-visual-chart-bars .aurora-chart-row>div{height:9px;overflow:hidden;border-radius:99px;background:rgba(150,190,255,.1)}
 .aurora-visual-chart-bars .aurora-chart-row>div i{display:block;height:100%;border-radius:inherit;background:var(--aurora-chart-color-1,#70d8ec)}
 .aurora-visual-chart-bars .aurora-chart-row>strong{font-variant-numeric:tabular-nums}
+
+.aurora-gallery-carousel{display:grid;grid-template-columns:36px minmax(0,1fr) 36px;align-items:center;gap:7px}
+.aurora-gallery-carousel>button{display:grid;place-items:center;width:34px;height:38px;border:1px solid rgba(150,190,255,.18);border-radius:11px;background:rgba(255,255,255,.045);color:#dbe9ff}
+.aurora-gallery-carousel>button:disabled{opacity:.35}
+.aurora-gallery-carousel-rail{display:flex;gap:10px;min-width:0;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin}
+.aurora-gallery-carousel-item{flex:0 0 100%;min-width:0;scroll-snap-align:center}
+.aurora-gallery-carousel-item .aurora-visual-image{width:100%;max-width:none}
+.aurora-gallery-carousel-item .aurora-visual-image img{aspect-ratio:16/10;max-height:320px;object-fit:contain}
+.aurora-gallery-carousel-dots{grid-column:1/-1;display:flex;justify-content:center;gap:6px;padding:4px}
+.aurora-gallery-carousel-dots button{width:7px;height:7px;padding:0;border:0;border-radius:50%;background:rgba(180,200,230,.35)}
+.aurora-gallery-carousel-dots button.is-active{width:19px;border-radius:8px;background:#7bdff3}
