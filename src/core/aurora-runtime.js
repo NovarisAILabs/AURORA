@@ -914,7 +914,18 @@ async function routeMessage(text, options = {}) {
   return receipt.result || null;
 }
 
+async function getSupabaseAccessToken() {
+  try {
+    if (nativeSecureStorage.isAvailable()) {
+      const saved = await nativeSecureStorage.get("auth.session");
+      return saved.found && saved.value ? JSON.parse(saved.value)?.access_token || null : null;
+    }
+    return JSON.parse(globalThis.localStorage?.getItem("aurora-auth-session") || "null")?.access_token || null;
+  } catch { return null; }
+}
+
 const auroraRuntime = Object.freeze({
+  getSupabaseAccessToken,
   workspace: workspaceStore,
   workspaceCloud: supabaseWorkspaceAdapter,
   workspaceCloudBridge,
