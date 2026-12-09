@@ -1,0 +1,28 @@
+import assert from "node:assert/strict";
+import { composeAuroraResponse, normalizeAuroraVisualResponse, validateAuroraVisualBlock } from "../src/core/aurora-visual-response-engine.js";
+const plain = composeAuroraResponse("Hi, how are you?");
+assert.equal(plain.strategy, "text", "simple responses should stay conversational");
+const mixed = composeAuroraResponse("A short lesson\n\n![Leaf | Source: https://example.org/page](https://images.example.org/leaf.jpg)");
+assert.equal(mixed.strategy, "mixed");
+assert.equal(mixed.placements.length, 1);
+assert.equal(mixed.placements[0].afterParagraph, 1);
+const gallery = validateAuroraVisualBlock({ type:"gallery", title:"Cell structures", layout:"grid", images:[
+ {url:"https://images.example.org/a.jpg", title:"Cell A", sourceUrl:"https://example.org/a"},
+ {url:"https://images.example.org/a.jpg", title:"Duplicate"},
+ {url:"javascript:alert(1)", title:"Unsafe"}
+]});
+assert.equal(gallery.ok, true);
+assert.equal(gallery.value.images.length, 1, "duplicate and unsafe images must be removed");
+assert.equal(gallery.value.images[0].sourceUrl, "https://example.org/a");
+assert.equal(validateAuroraVisualBlock({type:"gallery",title:"Empty",images:[]}).ok, false);
+assert.equal(validateAuroraVisualBlock({type:"unknown",title:"No"}).ok, false);
+assert.equal(validateAuroraVisualBlock({type:"table",title:"Bad",headers:[],rows:[]}).ok, false);
+assert.equal(validateAuroraVisualBlock({type:"chart",title:"Data",data:[{label:"A",value:2},{label:"B",value:"x"}]}).value.data.length, 1);
+const normalized = normalizeAuroraVisualResponse({provider:"claude",content:"Hello",ui:[
+ {type:"image",title:"Leaf",image:{url:"https://images.example.org/leaf.jpg",alt:"A leaf"}},
+ {type:"image",title:"Unsafe",image:{url:"javascript:alert(1)"}}
+]});
+assert.equal(normalized.text, "Hello");
+assert.equal(normalized.blocks.length, 1);
+assert.equal(normalized.errors[0], "invalid_image_url");
+console.log("AURORA visual response engine tests passed");
