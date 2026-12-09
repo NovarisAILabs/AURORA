@@ -169,13 +169,13 @@ async function connections(request: Request, env: OAuthEnv, headers: Headers) {
   if (!user) return json({ error: "A valid AURORA sign-in is required." }, 401, headers);
   if (request.method === "DELETE") {
     const provider = new URL(request.url).pathname.endsWith("/google") ? "google" : "github";
-    const query = "aurora_provider_connections?select=encrypted_access_token&user_id=eq." + encodeURIComponent(user.id) + "&provider=eq." + provider;
+    const query = "aurora_provider_connections?select=encrypted_access_token,encrypted_refresh_token&user_id=eq." + encodeURIComponent(user.id) + "&provider=eq." + provider;
     const selected = await db(env, query);
     if (!selected.ok) return json({ error: "Could not verify the provider connection." }, 502, headers);
     const rows = await selected.json() as any[];
     if (!rows?.length) return json({ disconnected: true }, 200, headers);
     try {
-      const accessToken = await decrypt(env, String(rows[0].encrypted_access_token || ""));
+      const accessToken = await decrypt(env, String(provider === "google" ? (rows[0].encrypted_refresh_token || rows[0].encrypted_access_token) : (rows[0].encrypted_access_token || "")));
       const revoke = provider === "google"
         ? await fetch("https://oauth2.googleapis.com/revoke?token=" + encodeURIComponent(accessToken), { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: AbortSignal.timeout(8000) })
         : await fetch("https://api.github.com/applications/" + encodeURIComponent(String(env.GITHUB_OAUTH_CLIENT_ID)) + "/grant", {
