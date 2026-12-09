@@ -17,14 +17,20 @@ const providers = [
 ];
 
 export default function IntegrationDirectory({ query = "" }) {
-  const [, setRevision] = useState(0);
+  const [revision, setRevision] = useState(0);
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
   const [providerConnections, setProviderConnections] = useState([]);
   const [expanded, setExpanded] = useState("");
   async function loadProviderConnections() {
-    try { setProviderConnections(await auroraRuntime.providerConnections.list()); }
-    catch { setProviderConnections([]); }
+    try {
+      const items = await auroraRuntime.providerConnections.list();
+      setProviderConnections(items);
+      if (items.some(item => item.provider === "google")) {
+        try { await auroraRuntime.syncGoogleIntegrationRegistries(); } catch { /* OAuth remains connected even if local registry sync is unavailable. */ }
+      }
+      setRevision(value => value + 1);
+    } catch { setProviderConnections([]); }
   }
   const refresh = () => { setRevision(value => value + 1); loadProviderConnections(); };
   useEffect(() => { loadProviderConnections(); }, []);
@@ -46,7 +52,7 @@ export default function IntegrationDirectory({ query = "" }) {
   }
   const engine = auroraRuntime.integrations;
   const transports = useMemo(() => engine.transports(), [engine]);
-  const connections = useMemo(() => engine.list(), [engine, busy]);
+  const connections = useMemo(() => engine.list(), [engine, busy, revision]);
   const status = engine.status();
   const filtered = transports.filter(item => ((labels[item.id] || item.label) + " " + item.label + " " + item.id).toLowerCase().includes(String(query).toLowerCase()));
   const visibleProviders = providers.filter(item => (item.name + " " + item.group + " " + item.detail).toLowerCase().includes(String(query).toLowerCase()));
