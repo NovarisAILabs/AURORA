@@ -160,19 +160,22 @@ async function connections(request: Request, env: OAuthEnv, headers: Headers) {
   const user = await identity(env, bearer(request));
   if (!user) return json({ error: "A valid AURORA sign-in is required." }, 401, headers);
   if (request.method === "DELETE") {
-    const query = "aurora_provider_connections?select=encrypted_access_token&user_id=eq." + encodeURIComponent(user.id) + "&provider=eq.github";
+    const provider = new URL(request.url).pathname.endsWith("/google") ? "google" : "github";
+    const query = "aurora_provider_connections?select=encrypted_access_token&user_id=eq." + encodeURIComponent(user.id) + "&provider=eq." + provider;
     const selected = await db(env, query);
     if (!selected.ok) return json({ error: "Could not verify the GitHub connection." }, 502, headers);
     const rows = await selected.json() as any[];
     if (!rows?.length) return json({ disconnected: true }, 200, headers);
     try {
       const accessToken = await decrypt(env, String(rows[0].encrypted_access_token || ""));
-      const revoke = await fetch("https://api.github.com/applications/" + encodeURIComponent(String(env.GITHUB_OAUTH_CLIENT_ID)) + "/grant", {
-        method: "DELETE",
-        headers: { Authorization: "Basic " + btoa(String(env.GITHUB_OAUTH_CLIENT_ID) + ":" + String(env.GITHUB_OAUTH_CLIENT_SECRET)), Accept: "application/vnd.github+json", "Content-Type": "application/json", "User-Agent": "AURORA" },
-        body: JSON.stringify({ access_token: accessToken }), signal: AbortSignal.timeout(8000)
-      });
-      if (!revoke.ok && revoke.status !== 404) return json({ error: "GitHub did not confirm token revocation; the connection was kept." }, 502, headers);
+      const revoke = provider === "google"
+        ? await fetch("https://oauth2.googleapis.com/revoke?token=" + encodeURIComponent(accessToken), { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: AbortSignal.timeout(8000) })
+        : await fetch("https://api.github.com/applications/" + encodeURIComponent(String(env.GITHUB_OAUTH_CLIENT_ID)) + "/grant", {
+            method: "DELETE",
+            headers: { Authorization: "Basic " + btoa(String(env.GITHUB_OAUTH_CLIENT_ID) + ":" + String(env.GITHUB_OAUTH_CLIENT_SECRET)), Accept: "application/vnd.github+json", "Content-Type": "application/json", "User-Agent": "AURORA" },
+            body: JSON.stringify({ access_token: accessToken }), signal: AbortSignal.timeout(8000)
+          });
+      if (!revoke.ok && revoke.status !== 404) return json({ error: "Provider did not confirm token revocation; the connection was kept." }, 502, headers);
     } catch {
       return json({ error: "Could not safely revoke the GitHub authorization; the connection was kept." }, 502, headers);
     }
@@ -189,6 +192,6 @@ export async function handleIntegrations(request: Request, env: OAuthEnv): Promi
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
   if (url.pathname === "/api/integrations/oauth/callback") return request.method === "GET" ? callback(request, env) : json({ error: "Use GET." }, 405);
   if (url.pathname === "/api/integrations/oauth/start") return start(request, env, headers);
-  if (url.pathname === "/api/integrations/connections" || url.pathname === "/api/integrations/connections/github") return connections(request, env, headers);
+  if (url.pathname === "/api/integrations/connections" || url.pathname === "/api/integrations/connections/github" || url.pathname === "/api/integrations/connections/google") return connections(request, env, headers);
   return json({ error: "Unknown integrations route." }, 404, headers);
 }
