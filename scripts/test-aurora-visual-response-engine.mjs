@@ -7,13 +7,16 @@ assert.equal(mixed.strategy, "mixed");
 assert.equal(mixed.placements.length, 1);
 assert.equal(mixed.placements[0].afterParagraph, 1);
 const gallery = validateAuroraVisualBlock({ type:"gallery", title:"Cell structures", layout:"grid", images:[
- {url:"https://images.example.org/a.jpg", title:"Cell A", sourceUrl:"https://example.org/a"},
+ {url:"https://images.example.org/a.jpg", title:"Cell A", sourceUrl:"https://example.org/a", originalUrl:"https://images.example.org/a-full.jpg", mimeType:"image/jpeg", retrievedAt:"2026-12-09T10:00:00Z"},
  {url:"https://images.example.org/a.jpg", title:"Duplicate"},
  {url:"javascript:alert(1)", title:"Unsafe"}
 ]});
 assert.equal(gallery.ok, true);
 assert.equal(gallery.value.images.length, 1, "duplicate and unsafe images must be removed");
 assert.equal(gallery.value.images[0].sourceUrl, "https://example.org/a");
+assert.equal(gallery.value.images[0].originalUrl, "https://images.example.org/a-full.jpg");
+assert.equal(gallery.value.images[0].mimeType, "image/jpeg");
+assert.equal(gallery.value.images[0].retrievedAt, "2026-12-09T10:00:00Z");
 assert.equal(validateAuroraVisualBlock({type:"gallery",title:"Empty",images:[]}).ok, false);
 assert.equal(validateAuroraVisualBlock({type:"unknown",title:"No"}).ok, false);
 assert.equal(validateAuroraVisualBlock({type:"table",title:"Bad",headers:[],rows:[]}).ok, false);
