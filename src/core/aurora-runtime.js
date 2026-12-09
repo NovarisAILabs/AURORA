@@ -924,8 +924,41 @@ async function getSupabaseAccessToken() {
   } catch { return null; }
 }
 
+const providerConnections = Object.freeze({
+  async list() {
+    const token = await getSupabaseAccessToken();
+    if (!token) return [];
+    const response = await fetch("/api/integrations/connections", { headers: { Authorization: "Bearer " + token } });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not load provider connections.");
+    return Array.isArray(data.connections) ? data.connections : [];
+  },
+  async connect(provider) {
+    if (!["github", "google"].includes(String(provider))) throw new Error("Unsupported OAuth provider.");
+    const token = await getSupabaseAccessToken();
+    if (!token) throw new Error("Sign in to AURORA before connecting an account.");
+    const response = await fetch("/api/integrations/oauth/start", {
+      method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({ provider })
+    });
+    const data = await response.json();
+    if (!response.ok || !data.authorizeUrl) throw new Error(data.error || "OAuth authorization could not start.");
+    return data.authorizeUrl;
+  },
+  async disconnect(provider) {
+    if (!["github", "google"].includes(String(provider))) throw new Error("Unsupported OAuth provider.");
+    const token = await getSupabaseAccessToken();
+    if (!token) throw new Error("Sign in to AURORA before disconnecting an account.");
+    const response = await fetch("/api/integrations/connections/" + provider, { method: "DELETE", headers: { Authorization: "Bearer " + token } });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Provider disconnection failed.");
+    return data;
+  }
+});
+
 const auroraRuntime = Object.freeze({
   getSupabaseAccessToken,
+  providerConnections,
   workspace: workspaceStore,
   workspaceCloud: supabaseWorkspaceAdapter,
   workspaceCloudBridge,
