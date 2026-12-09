@@ -1002,6 +1002,17 @@ for (const definition of googleActionDefinitions) {
   }
 }
 try {
+  connectedEcosystem.registerAdapter("google.workspace", {
+    async connect() {
+      const items = await providerConnections.list();
+      const account = items.find(item => item.provider === "google");
+      if (!account) throw new Error("Authorize Google first in Connected Apps.");
+      return { connected: true, accountLabel: account.account_label || "Google account" };
+    },
+    async disconnect() { await providerConnections.disconnect("google"); return { disconnected: true }; }
+  });
+} catch { /* Optional connector registry must not block startup. */ }
+try {
   integrationEngine.registerAdapter("google.workspace", {
     async testConnection() {
       const items = await providerConnections.list();
