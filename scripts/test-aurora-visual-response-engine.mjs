@@ -22,6 +22,10 @@ assert.equal(validateAuroraVisualBlock({type:"unknown",title:"No"}).ok, false);
 assert.equal(validateAuroraVisualBlock({type:"table",title:"Bad",headers:[],rows:[]}).ok, false);
 assert.equal(validateAuroraVisualBlock({type:"chart",title:"Data",chartType:"donut",data:[{label:"A",value:2},{label:"B",value:"x"}]}).value.data.length, 1);
 assert.equal(validateAuroraVisualBlock({type:"chart",title:"Data",chartType:"donut",data:[{label:"A",value:2}]}).value.chartType, "donut");
+assert.equal(validateAuroraVisualBlock({type:"map",title:"Place",address:"Lagos",mapUrl:"https://maps.example.org"}).value.address, "Lagos");
+assert.equal(validateAuroraVisualBlock({type:"metrics",title:"Summary",metrics:[{label:"Count",value:4}]}).value.metrics[0].value, "4");
+assert.equal(validateAuroraVisualBlock({type:"status",title:"Update",status:"stale"}).value.status, "stale");
+assert.equal(validateAuroraVisualBlock({type:"action",title:"Actions",actions:[{label:"Open",url:"javascript:alert(1)"}]}).value.actions[0].url, "");
 const normalized = normalizeAuroraVisualResponse({provider:"claude",content:"Hello",ui:[
  {type:"image",title:"Leaf",image:{url:"https://images.example.org/leaf.jpg",alt:"A leaf"}},
  {type:"image",title:"Unsafe",image:{url:"javascript:alert(1)"}}
