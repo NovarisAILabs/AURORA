@@ -9,7 +9,7 @@ import { classifyAuroraQueuedMessage } from "./core/aurora-smart-task-queue.js";
 import { runAuroraDeepWork } from "./core/aurora-deep-work-engine.js";
 import { prepareAuroraApiMessages } from "./core/aurora-chat-message-guard.js";
 import { planAuroraOutput } from "./core/aurora-output-intelligence-engine.js";
-import { validateAuroraVisualBlock } from "./core/aurora-visual-response-engine.js";
+import { validateAuroraVisualBlock, normalizeAuroraVisualResponse } from "./core/aurora-visual-response-engine.js";
 import { AuroraVisualImageCard, AuroraVisualProtocolBlock } from "./components/AuroraVisualResponse.jsx";
 import "./components/AuroraVisualResponse.css";
 import { connectAuroraNativeLifecycle } from "./core/aurora-native-lifecycle";
@@ -193,7 +193,7 @@ function renderInlineText(text, keyPrefix) {
     return part;
   });
 }
-function FormattedMessage({ content, onChoice, isStreaming = false, accessToken = "" }) {
+function FormattedMessage({ content, onChoice, isStreaming = false, accessToken = "", visualBlocks = [] }) {
   const outputPlan = planAuroraOutput(content);
   const markdownAst = parseStreamingMarkdown(content, { complete: !isStreaming });
   const lines = markdownAst.source.split("\n");
@@ -235,6 +235,9 @@ function FormattedMessage({ content, onChoice, isStreaming = false, accessToken 
     }
   }
   const blocks = [];
+  let paragraphCount = 0, visualCursor = 0;
+  const pendingVisualBlocks = (!isStreaming && Array.isArray(visualBlocks) ? visualBlocks : []).slice().sort((a, b) => Number(a.afterParagraph ?? 1000) - Number(b.afterParagraph ?? 1000));
+  const appendVisualBlocks = position => { while (visualCursor < pendingVisualBlocks.length && Number(pendingVisualBlocks[visualCursor].afterParagraph ?? 1000) <= position) { const visual = pendingVisualBlocks[visualCursor++]; blocks.push(<StructuredVisual data={visual} onAction={onChoice} accessToken={accessToken} key={"provider-visual-" + visualCursor}/>); } };
   let listItems = [], listType = "", taskItems = [], codeLines = [], codeLanguage = "", inCode = false, tableRows = [];
   const flushList = () => {
     if (!listItems.length) return;
@@ -267,6 +270,7 @@ function FormattedMessage({ content, onChoice, isStreaming = false, accessToken 
     tableRows = [];
   };
   const parseTableRow = (line) => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((cell) => cell.trim());
+  appendVisualBlocks(0);
   let skipFlow = false;
   visibleLines.forEach((line, index) => {
     if (inferredFlow && index === flowStart) {
@@ -306,10 +310,11 @@ function FormattedMessage({ content, onChoice, isStreaming = false, accessToken 
     const heading = trimmed.match(/^#{1,3}\s+(.+)/);
     if (heading) blocks.push(<h4 className="message-heading" key={"heading-" + index}>{renderInlineText(heading[1], "heading-" + index)}</h4>);
     else if (/^>\s?/.test(trimmed)) blocks.push(<blockquote className="message-quote" key={"quote-" + index}>{renderInlineText(trimmed.replace(/^>\s?/, ""), "quote-" + index)}</blockquote>);
-    else blocks.push(<p className={"message-paragraph" + (/!\[[^\]]*\]\(https?:\/\/[^)\s]+\)/.test(trimmed) ? " message-image-carousel" : "")} key={"paragraph-" + index}>{renderInlineText(trimmed, "p-" + index)}</p>);
+    else { blocks.push(<p className={"message-paragraph" + (/!\[[^\]]*\]\(https?:\/\/[^)\s]+\)/.test(trimmed) ? " message-image-carousel" : "")} key={"paragraph-" + index}>{renderInlineText(trimmed, "p-" + index)}</p>); paragraphCount += 1; appendVisualBlocks(paragraphCount); }
   });
   if (inCode) flushCode(false);
   flushList(); flushTasks(); flushTable();
+  appendVisualBlocks(Infinity);
   // Images and fenced code examples are content, not citations. Exclude them
   // before collecting links so the Sources drawer only lists actual references.
   const sourceText = String(content || "")
@@ -344,7 +349,7 @@ function FormattedMessage({ content, onChoice, isStreaming = false, accessToken 
     {choices.length > 0 && <div className="message-choice-group" aria-label="Suggested replies">{choices.map((choice, index) => <button type="button" className="message-choice" key={choice + index} onClick={() => onChoice(choice)}>{choice}<ArrowUpRight size={12} aria-hidden="true"/></button>)}</div>}
   </div>;
 }
-function AuroraStreamingFormattedMessage({ content, onChoice, onComplete, accessToken = "" }) {
+function AuroraStreamingFormattedMessage({ content, onChoice, onComplete, accessToken = "", visualBlocks = [] }) {
   const [visibleLength, setVisibleLength] = useState(0);
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
@@ -371,7 +376,7 @@ function AuroraStreamingFormattedMessage({ content, onChoice, onComplete, access
     }, 24);
     return () => window.clearInterval(timer);
   }, [content]);
-  return <span className="aurora-streaming-text"><FormattedMessage content={content.slice(0, visibleLength)} onChoice={onChoice} isStreaming={visibleLength < content.length} accessToken={accessToken}/>{visibleLength < content.length && <span className="aurora-streaming-cursor" aria-label="AURORA is writing"/>}</span>;
+  return <span className="aurora-streaming-text"><FormattedMessage content={content.slice(0, visibleLength)} onChoice={onChoice} isStreaming={visibleLength < content.length} accessToken={accessToken} visualBlocks={visibleLength >= content.length ? visualBlocks : []}/>{visibleLength < content.length && <span className="aurora-streaming-cursor" aria-label="AURORA is writing"/>}</span>;
 }
 
 function InteractiveChecklist({ items }) {
@@ -2300,6 +2305,7 @@ export default function App() {
       updateWorkflowStep("response", "completed", deepWorkResult.deepWork ? "Planning, implementation and independent review stages completed." : "The AI provider returned a response.");
       const reply = String(data.reply || "").trim();
       if (!reply) throw new Error("AURORA returned an empty response.");
+      const normalizedVisualResponse = normalizeAuroraVisualResponse({ text: reply, ui: data.ui || data.blocks || data.visualBlocks || [] });
       if (["groq", "openrouter", "gemini"].includes(data.provider)) { try { localStorage.setItem("aurora-active-ai-provider", data.provider); } catch {} }
       updateWorkflowStep("deliverable", "in_progress", "Checking the response for a supported artifact or preview.");
       const parsedArtifact = buildArtifactFromReply(text, reply, isArtifactRevision ? activeArtifact : null);
@@ -2307,7 +2313,7 @@ export default function App() {
       const artifact = parsedArtifact ? { ...parsedArtifact, viewMode: artifactOutputMode } : null;
       const visibleReply = artifact ? reply.replace(/<aurora-artifact>\s*[\s\S]*?\s*<\/aurora-artifact>/i, "I have prepared the updated " + (artifact.kind === "web_app" ? "app preview and source files" : artifact.kind + " artifact") + " below. You can inspect, edit and export it here.") : reply;
       finishWorkflow("completed");
-      setMessages((current) => [...current, { id: "aurora-message-" + Date.now().toString(36), role: "assistant", content: visibleReply, streaming: true, artifact, provider: data.provider || "aurora", model: data.model || "", routing: data.routing || null, agentCollaboration, workflow: workflowSnapshot }]);
+      setMessages((current) => [...current, { id: "aurora-message-" + Date.now().toString(36), role: "assistant", content: visibleReply, visualBlocks: normalizedVisualResponse.blocks, streaming: true, artifact, provider: data.provider || "aurora", model: data.model || "", routing: data.routing || null, agentCollaboration, workflow: workflowSnapshot }]);
       if (soundOn || assistantSessionVoiceReplyRef.current) speak(visibleReply, { force: assistantSessionVoiceReplyRef.current, assistantSession: assistantSessionVoiceReplyRef.current });
     } catch (error) {
       finishWorkflow(error?.name === "AbortError" ? "cancelled" : "failed");
@@ -2915,7 +2921,7 @@ export default function App() {
                 notice={notice}
                 onNewChat={() => { if (busy) return; setMessages([]); setDraft(""); setNotice(""); }}
                 onRegenerate={message => { const index = messages.indexOf(message); const previousUserIndex = messages.slice(0, index).map((item, i) => ({ item, i })).reverse().find(entry => entry.item.role === "user")?.i; if (previousUserIndex == null) return; const prompt = messages[previousUserIndex].content; setMessages(current => current.slice(0, previousUserIndex)); sendMessageRef.current?.(prompt); }}
-                renderMessage={message => <>{message.streaming ? <AuroraStreamingFormattedMessage content={String(message.content||"")} onChoice={choice=>sendMessage(choice)} accessToken={authVerified ? authSession?.access_token || "" : ""} onComplete={()=>setMessages(current=>current.map(item=>item.id===message.id?{...item,streaming:false}:item))}/> : <FormattedMessage content={String(message.content||"")} onChoice={choice=>sendMessage(choice)} accessToken={authVerified ? authSession?.access_token || "" : ""}/>}{message.artifact && <div className="aurora-chat-artifact-note">Project preview is available in the workspace.</div>}</>}
+                renderMessage={message => <>{message.streaming ? <AuroraStreamingFormattedMessage content={String(message.content||"")} visualBlocks={message.visualBlocks || []} onChoice={choice=>sendMessage(choice)} accessToken={authVerified ? authSession?.access_token || "" : ""} onComplete={()=>setMessages(current=>current.map(item=>item.id===message.id?{...item,streaming:false}:item))}/> : <FormattedMessage content={String(message.content||"")} visualBlocks={message.visualBlocks || []} onChoice={choice=>sendMessage(choice)} accessToken={authVerified ? authSession?.access_token || "" : ""}/>}{message.artifact && <div className="aurora-chat-artifact-note">Project preview is available in the workspace.</div>}</>}
                 composerRef={chatComposerRef}
                 onAttach={() => setAttachmentOpen(true)}
                 onVoice={() => { void toggleMic(); }}
