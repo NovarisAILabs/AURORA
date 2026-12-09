@@ -9,7 +9,7 @@ import { classifyAuroraQueuedMessage } from "./core/aurora-smart-task-queue.js";
 import { runAuroraDeepWork } from "./core/aurora-deep-work-engine.js";
 import { prepareAuroraApiMessages } from "./core/aurora-chat-message-guard.js";
 import { planAuroraOutput } from "./core/aurora-output-intelligence-engine.js";
-import { validateAuroraVisualBlock, normalizeAuroraVisualResponse } from "./core/aurora-visual-response-engine.js";
+import { validateAuroraVisualBlock, normalizeAuroraVisualResponse, safeVisualUrl } from "./core/aurora-visual-response-engine.js";
 import { AuroraVisualImageCard, AuroraVisualProtocolBlock } from "./components/AuroraVisualResponse.jsx";
 import "./components/AuroraVisualResponse.css";
 import { connectAuroraNativeLifecycle } from "./core/aurora-native-lifecycle";
@@ -161,10 +161,13 @@ function renderInlineText(text, keyPrefix) {
     const key = keyPrefix + "-" + index;
     const markdownImage = part.match(/^!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)$/);
     if (markdownImage) {
+      const imageUrl = safeVisualUrl(markdownImage[2]);
+      if (!imageUrl || seenImages.has(imageUrl)) return null;
+      seenImages.add(imageUrl);
       const rawAlt = markdownImage[1] || "AURORA visual reference";
       const imageLabel = rawAlt.split(/[|;]/)[0].trim() || "Open visual reference";
-      const metadata = Object.fromEntries([...rawAlt.matchAll(/(?:^|[|;])\\s*(creator|photographer|publisher|provider|license|source|caption)\\s*:\\s*([^|;]+)/gi)].map(match => [match[1].toLowerCase(), match[2].trim()]));
-      return <AuroraVisualImageCard key={key} image={{ url: markdownImage[2], thumbnailUrl: markdownImage[2], title: imageLabel, alt: imageLabel, caption: metadata.caption || "", creator: metadata.creator || metadata.photographer || "", publisher: metadata.publisher || metadata.provider || "", license: metadata.license || "", sourceUrl: metadata.source || "" }}/>;
+      const metadata = Object.fromEntries([...rawAlt.matchAll(/(?:^|[|;])\s*(creator|photographer|publisher|provider|license|source|caption)\s*:\s*([^|;]+)/gi)].map(match => [match[1].toLowerCase(), match[2].trim()]));
+      return <AuroraVisualImageCard key={key} image={{ url: imageUrl, thumbnailUrl: imageUrl, title: imageLabel, alt: imageLabel, caption: metadata.caption || "", creator: metadata.creator || metadata.photographer || "", publisher: metadata.publisher || metadata.provider || "", license: metadata.license || "", sourceUrl: metadata.source || "" }}/>;
     }
     const markdownLink = part.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/);
     if (markdownLink) {
