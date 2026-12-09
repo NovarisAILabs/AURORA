@@ -120,7 +120,7 @@ export function normalizeAuroraVisualResponse(input) {
   const errors = [];
   for (const candidate of candidates.slice(0, 40)) {
     const result = validateAuroraVisualBlock(candidate);
-    if (result.ok) blocks.push(result.value);
+    if (result.ok) blocks.push({ ...result.value, afterParagraph: Number.isInteger(candidate?.afterParagraph) ? Math.max(0, Math.min(1000, candidate.afterParagraph)) : 1000 });
     else errors.push(result.reason);
   }
   return { protocol: AURORA_VISUAL_PROTOCOL_VERSION, text: sourceText, blocks, errors };
