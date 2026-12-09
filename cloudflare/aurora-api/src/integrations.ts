@@ -11,8 +11,6 @@ interface OAuthEnv {
   AURORA_APP_ORIGIN?: string;
   AURORA_ALLOWED_ORIGIN?: string;
 }
-const PROVIDER = "github";
-const SCOPES = ["read:user", "user:email"];
 const encoder = new TextEncoder();
 function json(body: unknown, status = 200, headers?: Headers): Response {
   const h = headers || new Headers();
