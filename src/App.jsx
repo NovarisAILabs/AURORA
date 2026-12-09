@@ -9,6 +9,9 @@ import { classifyAuroraQueuedMessage } from "./core/aurora-smart-task-queue.js";
 import { runAuroraDeepWork } from "./core/aurora-deep-work-engine.js";
 import { prepareAuroraApiMessages } from "./core/aurora-chat-message-guard.js";
 import { planAuroraOutput } from "./core/aurora-output-intelligence-engine.js";
+import { validateAuroraVisualBlock } from "./core/aurora-visual-response-engine.js";
+import { AuroraVisualImageCard, AuroraVisualProtocolBlock } from "./components/AuroraVisualResponse.jsx";
+import "./components/AuroraVisualResponse.css";
 import { connectAuroraNativeLifecycle } from "./core/aurora-native-lifecycle";
 import { createPortal } from "react-dom";
 import MapsWorkspace from "./MapsWorkspace";
@@ -159,14 +162,10 @@ function renderInlineText(text, keyPrefix) {
     const markdownImage = part.match(/^!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)$/);
     if (markdownImage) {
       const rawAlt = markdownImage[1] || "AURORA visual reference";
-      const creditMatch = rawAlt.match(/(?:photo(?:grapher)?(?:\s+credit)?\s*(?:by)?|image\s+credit)\s*[:\-]?\s*([^|;]+)/i) || rawAlt.match(/\bby\s+([^|;]+)/i);
-      const imageCredit = creditMatch?.[1]?.trim();
       const imageLabel = rawAlt.split(/[|;]/)[0].trim() || "Open visual reference";
-      return <a key={key} className="message-image-card" href={markdownImage[2]} target="_blank" rel="noreferrer" aria-label={"Open image: " + imageLabel}>
-        <img src={markdownImage[2]} alt={imageLabel} loading="lazy" referrerPolicy="no-referrer" onError={(event) => { event.currentTarget.style.display = "none"; event.currentTarget.nextElementSibling?.classList.add("image-fallback"); }}/>
-        <span>{imageLabel} <ArrowUpRight size={13}/></span>
-        {imageCredit && <small className="message-image-credit">{imageCredit}</small>}
-      </a>;
+      const metadata = Object.fromEntries([...rawAlt.matchAll(/(?:^|[|;])\\s*(creator|photographer|publisher|provider|license|source|caption)\\s*:\\s*([^|;]+)/gi)].map(match => [match[1].toLowerCase(), match[2].trim()]));
+      return <AuroraVisualImageCard key={key} image={{ url: markdownImage[2], thumbnailUrl: markdownImage[2], title: imageLabel, alt: imageLabel, caption: metadata.caption || "", creator: metadata.creator || metadata.photographer || "", publisher: metadata.publisher || metadata.provider || "", license: metadata.license || "", sourceUrl: metadata.source || "" }}/>;
+;
     }
     const markdownLink = part.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/);
     if (markdownLink) {
@@ -454,6 +453,7 @@ function AgentCollaborationReceipt({ collaboration }) {
 }
 
 function StructuredVisual({ data, onAction, accessToken = "" }) {
+  if (["image", "gallery", "comparison", "table", "timeline", "expandable", "source"].includes(data?.type)) return <AuroraVisualProtocolBlock data={data}/>;
   const safeColor = (value, fallback) => typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
   const safeUrl = (value) => { try { const url = new URL(String(value || "")); return url.protocol === "https:" || url.protocol === "http:" ? url.href : ""; } catch { return ""; } };
   const title = typeof data?.title === "string" ? data.title : "";
@@ -521,7 +521,15 @@ function StructuredVisual({ data, onAction, accessToken = "" }) {
 function findStructuredBlock(line) {
   const candidate = line.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
   if (!candidate.startsWith("{") || !candidate.endsWith("}")) return null;
-  try { const parsed = JSON.parse(candidate); if (parsed && ["flow", "diagram", "chart", "interactive", "card", "live", "research", "action", "map", "metrics", "status", "checklist", "generative-ui", "mcp-app"].includes(parsed.type)) return parsed; } catch {}
+  try {
+    const parsed = JSON.parse(candidate);
+    const protocolTypes = ["image", "gallery", "comparison", "table", "timeline", "expandable", "source"];
+    if (protocolTypes.includes(parsed?.type)) {
+      const validated = validateAuroraVisualBlock(parsed);
+      return validated.ok ? validated.value : null;
+    }
+    if (parsed && ["flow", "diagram", "chart", "interactive", "card", "live", "research", "action", "map", "metrics", "status", "checklist", "generative-ui", "mcp-app"].includes(parsed.type)) return parsed;
+  } catch {}
   return null;
 }
 
