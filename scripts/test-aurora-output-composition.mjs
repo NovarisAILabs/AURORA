@@ -16,3 +16,8 @@ const comparison = planAuroraOutput("Compare A vs B.");
 assert.equal(comparison.profile, "comparison");
 assert.equal(comparison.recommendations.useSideBySideComparison, true);
 console.log("AURORA output intelligence and composition tests passed.");
+
+const education = planAuroraOutput("Explain how GPUs process parallel workloads.");
+assert.equal(education.profile, "teaching");
+const procedure = planAuroraOutput("1. Prepare the project\n2. Build the app\n3. Test the result");
+assert.equal(procedure.profile, "step-by-step");
