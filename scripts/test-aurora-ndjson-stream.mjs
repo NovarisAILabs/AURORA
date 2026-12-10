@@ -4,7 +4,7 @@ import { readAuroraNdjsonStream } from "../src/core/aurora-ndjson-stream.js";
 function responseFromChunks(chunks) {
   return new Response(new ReadableStream({
     start(controller) {
-      for (const chunk of chunks) controller.enqueue(chunk);
+      for (const chunk of chunks) controller.enqueue(typeof chunk === "string" ? new TextEncoder().encode(chunk) : chunk);
       controller.close();
     }
   }), { headers: { "Content-Type": "application/x-ndjson; charset=utf-8" } });
