@@ -147,6 +147,20 @@ export function validateAuroraVisualBlock(input) {
   }
   return { ok: true, value: output };
 }
+/**
+ * Returns the visual blocks that may be revealed at the current text-stream position.
+ * A missing/large afterParagraph value is deliberately held until completion.
+ */
+export function getAuroraProgressiveVisualBlocks(blocks, paragraphCount = 0, complete = false) {
+  const ordered = (Array.isArray(blocks) ? blocks : [])
+    .slice()
+    .sort((a, b) => Number(a?.afterParagraph ?? 1000) - Number(b?.afterParagraph ?? 1000));
+  if (complete) return ordered;
+  return ordered.filter(block => {
+    const position = Number(block?.afterParagraph ?? 1000);
+    return Number.isFinite(position) && position < 1000 && position <= Math.max(0, Number(paragraphCount) || 0);
+  });
+}
 export function normalizeAuroraVisualResponse(input) {
   const raw = typeof input === "string" ? { text: input } : input && typeof input === "object" ? input : { text: "" };
   const sourceText = text(raw.text || raw.content || raw.answer || "", 100000);
