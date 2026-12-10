@@ -151,10 +151,10 @@ function providerDelta(provider:string,event:any):string {
  return '';
 }
 function streamReply(upstream:Response,provider:string,meta:StreamMeta,h:Headers):Response {
- const encoder=new TextEncoder(),decoder=new TextDecoder();
+ const encoder=new TextEncoder(),decoder=new TextDecoder();let upstreamReader:ReadableStreamDefaultReader<Uint8Array>|null=null;
  const body=new ReadableStream<Uint8Array>({
   async start(controller){
-   const reader=upstream.body?.getReader();
+   const reader=upstream.body?.getReader();upstreamReader=reader||null;
    if(!reader){controller.enqueue(encoder.encode(JSON.stringify({type:'error',error:'Provider returned an empty stream.'})+'\n'));controller.close();return;}
    let buffer='';
    const emit=(value:any)=>controller.enqueue(encoder.encode(JSON.stringify(value)+'\n'));
@@ -171,9 +171,9 @@ function streamReply(upstream:Response,provider:string,meta:StreamMeta,h:Headers
     buffer+=decoder.decode();if(buffer.trim())processLine(buffer);
     emit({type:'done',...meta});controller.close();
    }catch(error:any){emit({type:'error',error:text(error?.message,240)||'The provider stream was interrupted.'});controller.close();}
-   finally{try{reader.releaseLock()}catch{}}
+   finally{try{reader.releaseLock()}catch{}upstreamReader=null;}
   },
-  cancel(){try{upstream.body?.cancel()}catch{}}
+  cancel(){try{void upstreamReader?.cancel('Client disconnected')}catch{}}
  });
  const headers=new Headers(h);headers.set('Content-Type','application/x-ndjson; charset=utf-8');headers.set('Cache-Control','no-store, no-transform');headers.set('X-Accel-Buffering','no');headers.set('X-AURORA-Stream','ndjson');
  return new Response(body,{status:200,headers});
@@ -257,7 +257,7 @@ export async function handleChat(request:Request,env:ChatEnv):Promise<Response>{
   attemptedProviders.push(provider);
   try{let response:Response=new Response(null,{status:502}),data:any={},model='';
    if(provider==='groq'){model=provider===route.selectedProvider?route.selectedModel:resolveProviderModel(env,provider,'text');
-    if(hasImages&&provider!==route.selectedProvider)model=resolveProviderModel(env,provider,'image');const messages=[{role:'system',content:systemText},...body.messages.map((m:any)=>m.image?{role:m.role,content:[{type:'text',text:m.content},{type:'image_url',image_url:{url:'data:'+m.image.mimeType+';base64,'+m.image.data}}]}:{role:m.role,content:m.content})];response=await fetch(providerEndpoint(provider),{method:'POST',headers:{Authorization:'Bearer '+env.GROQ_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({model,messages,temperature:0.7,max_completion_tokens:responseTokenLimit,...(wantsStream?{stream:true}:{})}),signal:AbortSignal.timeout(18000)});if(wantsStream&&response.ok)return streamReply(response,provider,{provider,model,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h);data=await response.json().catch(()=>({}));const answer=data?.choices?.[0]?.message?.content;if(response.ok&&typeof answer==='string'&&answer.trim()){return reply({reply:answer.trim(),model:data.model||model,provider,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task:route.task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h)}
+    if(hasImages&&provider!==route.selectedProvider)model=resolveProviderModel(env,provider,'image');const messages=[{role:'system',content:systemText},...body.messages.map((m:any)=>m.image?{role:m.role,content:[{type:'text',text:m.content},{type:'image_url',image_url:{url:'data:'+m.image.mimeType+';base64,'+m.image.data}}]}:{role:m.role,content:m.content})];response=await fetch(providerEndpoint(provider),{method:'POST',headers:{Authorization:'Bearer '+env.GROQ_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({model,messages,temperature:0.7,max_completion_tokens:responseTokenLimit,...(wantsStream?{stream:true}:{})}),signal:AbortSignal.timeout(wantsStream?120000:18000)});if(wantsStream&&response.ok)return streamReply(response,provider,{provider,model,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h);data=await response.json().catch(()=>({}));const answer=data?.choices?.[0]?.message?.content;if(response.ok&&typeof answer==='string'&&answer.trim()){return reply({reply:answer.trim(),model:data.model||model,provider,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task:route.task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h)}
    }else if(provider==='openrouter'){model=provider===route.selectedProvider?route.selectedModel:resolveProviderModel(env,provider,'text');const messages=[{role:'system',content:systemText},...body.messages.map(openRouterMessage)];response=await fetch(providerEndpoint(provider),{method:'POST',headers:{Authorization:'Bearer '+env.OPENROUTER_API_KEY,'Content-Type':'application/json','X-Title':'AURORA'},body:JSON.stringify({model,messages,temperature:0.7,max_tokens:responseTokenLimit,...(wantsStream?{stream:true}:{})}),signal:AbortSignal.timeout(18000)});if(wantsStream&&response.ok)return streamReply(response,provider,{provider,model,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h);data=await response.json().catch(()=>({}));const answer=data?.choices?.[0]?.message?.content;if(response.ok&&typeof answer==='string'&&answer.trim()){return reply({reply:answer.trim(),model:data.model||model,provider,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task:route.task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h)}
    }else if(provider==='openai'){
     model=provider===route.selectedProvider?route.selectedModel:resolveProviderModel(env,provider,'text');
