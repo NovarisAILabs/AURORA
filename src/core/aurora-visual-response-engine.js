@@ -61,7 +61,7 @@ export function validateAuroraVisualBlock(input) {
     output.images = (Array.isArray(input.images) ? input.images : []).slice(0, MAX_ITEMS)
       .map(normalizeImage).filter(image => image && !seen.has(image.url) && seen.add(image.url));
     if (!output.images.length) return { ok: false, reason: "empty_gallery" };
-    output.layout = ["grid", "carousel", "pair"].includes(input.layout) ? input.layout : "grid";
+    output.layout = ["grid", "carousel", "pair", "bento"].includes(input.layout) ? input.layout : "grid";
   }
   if (type === "comparison") {
     output.items = (Array.isArray(input.items) ? input.items : Array.isArray(input.options) ? input.options : []).slice(0, 4).map(item => ({
