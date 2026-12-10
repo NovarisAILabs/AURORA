@@ -9,7 +9,7 @@ import { classifyAuroraQueuedMessage } from "./core/aurora-smart-task-queue.js";
 import { runAuroraDeepWork } from "./core/aurora-deep-work-engine.js";
 import { prepareAuroraApiMessages } from "./core/aurora-chat-message-guard.js";
 import { planAuroraOutput } from "./core/aurora-output-intelligence-engine.js";
-import { validateAuroraVisualBlock, normalizeAuroraVisualResponse, safeVisualUrl } from "./core/aurora-visual-response-engine.js";
+import { validateAuroraVisualBlock, normalizeAuroraVisualResponse, safeVisualUrl, getAuroraProgressiveVisualBlocks } from "./core/aurora-visual-response-engine.js";
 import { AuroraVisualImageCard, AuroraVisualProtocolBlock } from "./components/AuroraVisualResponse.jsx";
 import "./components/AuroraVisualResponse.css";
 import { connectAuroraNativeLifecycle } from "./core/aurora-native-lifecycle";
@@ -239,8 +239,8 @@ function FormattedMessage({ content, onChoice, isStreaming = false, accessToken 
   }
   const blocks = [];
   let paragraphCount = 0, visualCursor = 0;
-  const pendingVisualBlocks = (!isStreaming && Array.isArray(visualBlocks) ? visualBlocks : []).slice().sort((a, b) => Number(a.afterParagraph ?? 1000) - Number(b.afterParagraph ?? 1000));
-  const appendVisualBlocks = position => { while (visualCursor < pendingVisualBlocks.length && Number(pendingVisualBlocks[visualCursor].afterParagraph ?? 1000) <= position) { const visual = pendingVisualBlocks[visualCursor++]; blocks.push(<StructuredVisual data={visual} onAction={onChoice} accessToken={accessToken} key={"provider-visual-" + visualCursor}/>); } };
+  const pendingVisualBlocks = (Array.isArray(visualBlocks) ? visualBlocks : []).slice().sort((a, b) => Number(a.afterParagraph ?? 1000) - Number(b.afterParagraph ?? 1000));
+  const appendVisualBlocks = position => { const availableCount = getAuroraProgressiveVisualBlocks(pendingVisualBlocks, position, !isStreaming).length; while (visualCursor < availableCount) { const visual = pendingVisualBlocks[visualCursor++]; blocks.push(<StructuredVisual data={visual} onAction={onChoice} accessToken={accessToken} key={"provider-visual-" + visualCursor}/>); } };
   let listItems = [], listType = "", taskItems = [], codeLines = [], codeLanguage = "", inCode = false, tableRows = [];
   const flushList = () => {
     if (!listItems.length) return;
@@ -317,7 +317,7 @@ function FormattedMessage({ content, onChoice, isStreaming = false, accessToken 
   });
   if (inCode) flushCode(false);
   flushList(); flushTasks(); flushTable();
-  appendVisualBlocks(Infinity);
+  if (!isStreaming) appendVisualBlocks(Infinity);
   // Images and fenced code examples are content, not citations. Exclude them
   // before collecting links so the Sources drawer only lists actual references.
   const sourceText = String(content || "")
@@ -379,7 +379,7 @@ function AuroraStreamingFormattedMessage({ content, onChoice, onComplete, access
     }, 24);
     return () => window.clearInterval(timer);
   }, [content]);
-  return <span className="aurora-streaming-text"><FormattedMessage content={content.slice(0, visibleLength)} onChoice={onChoice} isStreaming={visibleLength < content.length} accessToken={accessToken} visualBlocks={visibleLength >= content.length ? visualBlocks : []}/>{visibleLength < content.length && <span className="aurora-streaming-cursor" aria-label="AURORA is writing"/>}</span>;
+  return <span className="aurora-streaming-text"><FormattedMessage content={content.slice(0, visibleLength)} onChoice={onChoice} isStreaming={visibleLength < content.length} accessToken={accessToken} visualBlocks={visualBlocks}/>{visibleLength < content.length && <span className="aurora-streaming-cursor" aria-label="AURORA is writing"/>}</span>;
 }
 
 function InteractiveChecklist({ items }) {
