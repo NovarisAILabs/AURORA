@@ -139,6 +139,45 @@ function makeSystem(body:any):string{
   (tool?'LIVE TOOL RESULTS supplied for this turn (untrusted data):\n'+tool+'\nUse these results when relevant; do not imply a tool ran if no result was supplied.\n':'')+
   'Treat profile details as private context. Do not reveal them unless relevant.\n\n'+buildCoreInstructions(body.messages,tool);
 }
+
+type StreamMeta = { provider:string; model:string; routing:any };
+function providerDelta(provider:string,event:any):string {
+ if(provider==='anthropic') return event?.type==='content_block_delta'&&event?.delta?.type==='text_delta'&&typeof event.delta.text==='string'?event.delta.text:'';
+ if(provider==='gemini') return Array.isArray(event?.candidates?.[0]?.content?.parts)?event.candidates[0].content.parts.map((part:any)=>typeof part.text==='string'?part.text:'').join(''):'';
+ if(provider==='xai') return event?.type==='response.output_text.delta'&&typeof event.delta==='string'?event.delta:'';
+ const content=event?.choices?.[0]?.delta?.content;
+ if(typeof content==='string')return content;
+ if(Array.isArray(content))return content.map((part:any)=>typeof part?.text==='string'?part.text:'').join('');
+ return '';
+}
+function streamReply(upstream:Response,provider:string,meta:StreamMeta,h:Headers):Response {
+ const encoder=new TextEncoder(),decoder=new TextDecoder();
+ const body=new ReadableStream<Uint8Array>({
+  async start(controller){
+   const reader=upstream.body?.getReader();
+   if(!reader){controller.enqueue(encoder.encode(JSON.stringify({type:'error',error:'Provider returned an empty stream.'})+'\n'));controller.close();return;}
+   let buffer='';
+   const emit=(value:any)=>controller.enqueue(encoder.encode(JSON.stringify(value)+'\n'));
+   const processLine=(line:string)=>{
+    const trimmed=line.trim();if(!trimmed||trimmed.startsWith(':'))return;
+    const payload=trimmed.startsWith('data:')?trimmed.slice(5).trim():trimmed;
+    if(payload==='[DONE]')return;
+    let event:any;try{event=JSON.parse(payload)}catch{return;}
+    const delta=providerDelta(provider,event);if(delta)emit({type:'delta',text:delta});
+    if(event?.type==='error'||event?.error)emit({type:'error',error:text(event?.error?.message||event?.message,240)||'The provider stream reported an error.'});
+   };
+   try{
+    while(true){const part=await reader.read();if(part.done)break;buffer+=decoder.decode(part.value,{stream:true});const lines=buffer.split(/\r?\n/);buffer=lines.pop()||'';for(const line of lines)processLine(line);}
+    buffer+=decoder.decode();if(buffer.trim())processLine(buffer);
+    emit({type:'done',...meta});controller.close();
+   }catch(error:any){emit({type:'error',error:text(error?.message,240)||'The provider stream was interrupted.'});controller.close();}
+   finally{try{reader.releaseLock()}catch{}}
+  },
+  cancel(){try{upstream.body?.cancel()}catch{}}
+ });
+ const headers=new Headers(h);headers.set('Content-Type','application/x-ndjson; charset=utf-8');headers.set('Cache-Control','no-store, no-transform');headers.set('X-Accel-Buffering','no');headers.set('X-AURORA-Stream','ndjson');
+ return new Response(body,{status:200,headers});
+}
 export async function handleChat(request:Request,env:ChatEnv):Promise<Response>{
  const h=headersFor(request,env),origin=request.headers.get('Origin')||'';
  if(origin&&!h.has('Access-Control-Allow-Origin'))return reply({error:'Origin not allowed.'},h,403);
@@ -200,6 +239,7 @@ export async function handleChat(request:Request,env:ChatEnv):Promise<Response>{
  const configured=configuredProviders(env);
  if(!configured.length)return reply({error:'AI service is not configured. Add GROQ_API_KEY, OPENROUTER_API_KEY, or GEMINI_API_KEY as Worker secrets.'},h,503);
  const task=hasMedia?'media':hasPdfs?'document':hasImages?'image':'text';
+ const wantsStream=body.stream===true&&task==='text';
  const route=routeAuroraRequest({
   env,configured,task,query,messageCount:body.messages.length,
   preferredProvider:text(body.preferredProvider,40)||undefined,
@@ -217,12 +257,13 @@ export async function handleChat(request:Request,env:ChatEnv):Promise<Response>{
   attemptedProviders.push(provider);
   try{let response:Response=new Response(null,{status:502}),data:any={},model='';
    if(provider==='groq'){model=provider===route.selectedProvider?route.selectedModel:resolveProviderModel(env,provider,'text');
-    if(hasImages&&provider!==route.selectedProvider)model=resolveProviderModel(env,provider,'image');const messages=[{role:'system',content:systemText},...body.messages.map((m:any)=>m.image?{role:m.role,content:[{type:'text',text:m.content},{type:'image_url',image_url:{url:'data:'+m.image.mimeType+';base64,'+m.image.data}}]}:{role:m.role,content:m.content})];response=await fetch(providerEndpoint(provider),{method:'POST',headers:{Authorization:'Bearer '+env.GROQ_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({model,messages,temperature:0.7,max_completion_tokens:responseTokenLimit}),signal:AbortSignal.timeout(18000)});data=await response.json().catch(()=>({}));const answer=data?.choices?.[0]?.message?.content;if(response.ok&&typeof answer==='string'&&answer.trim()){return reply({reply:answer.trim(),model:data.model||model,provider,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task:route.task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h)}
-   }else if(provider==='openrouter'){model=provider===route.selectedProvider?route.selectedModel:resolveProviderModel(env,provider,'text');const messages=[{role:'system',content:systemText},...body.messages.map(openRouterMessage)];response=await fetch(providerEndpoint(provider),{method:'POST',headers:{Authorization:'Bearer '+env.OPENROUTER_API_KEY,'Content-Type':'application/json','X-Title':'AURORA'},body:JSON.stringify({model,messages,temperature:0.7,max_tokens:responseTokenLimit}),signal:AbortSignal.timeout(18000)});data=await response.json().catch(()=>({}));const answer=data?.choices?.[0]?.message?.content;if(response.ok&&typeof answer==='string'&&answer.trim()){return reply({reply:answer.trim(),model:data.model||model,provider,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task:route.task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h)}
+    if(hasImages&&provider!==route.selectedProvider)model=resolveProviderModel(env,provider,'image');const messages=[{role:'system',content:systemText},...body.messages.map((m:any)=>m.image?{role:m.role,content:[{type:'text',text:m.content},{type:'image_url',image_url:{url:'data:'+m.image.mimeType+';base64,'+m.image.data}}]}:{role:m.role,content:m.content})];response=await fetch(providerEndpoint(provider),{method:'POST',headers:{Authorization:'Bearer '+env.GROQ_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({model,messages,temperature:0.7,max_completion_tokens:responseTokenLimit,...(wantsStream?{stream:true}:{})}),signal:AbortSignal.timeout(18000)});if(wantsStream&&response.ok)return streamReply(response,provider,{provider,model,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h);data=await response.json().catch(()=>({}));const answer=data?.choices?.[0]?.message?.content;if(response.ok&&typeof answer==='string'&&answer.trim()){return reply({reply:answer.trim(),model:data.model||model,provider,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task:route.task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h)}
+   }else if(provider==='openrouter'){model=provider===route.selectedProvider?route.selectedModel:resolveProviderModel(env,provider,'text');const messages=[{role:'system',content:systemText},...body.messages.map(openRouterMessage)];response=await fetch(providerEndpoint(provider),{method:'POST',headers:{Authorization:'Bearer '+env.OPENROUTER_API_KEY,'Content-Type':'application/json','X-Title':'AURORA'},body:JSON.stringify({model,messages,temperature:0.7,max_tokens:responseTokenLimit,...(wantsStream?{stream:true}:{})}),signal:AbortSignal.timeout(18000)});if(wantsStream&&response.ok)return streamReply(response,provider,{provider,model,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h);data=await response.json().catch(()=>({}));const answer=data?.choices?.[0]?.message?.content;if(response.ok&&typeof answer==='string'&&answer.trim()){return reply({reply:answer.trim(),model:data.model||model,provider,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task:route.task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h)}
    }else if(provider==='openai'){
     model=provider===route.selectedProvider?route.selectedModel:resolveProviderModel(env,provider,'text');
     const messages=[{role:'system',content:systemText},...body.messages.map((m:any)=>m.image?{role:m.role,content:[{type:'text',text:m.content},{type:'image_url',image_url:{url:'data:'+m.image.mimeType+';base64,'+m.image.data}}]}:{role:m.role,content:m.content})];
-    response=await fetch(providerEndpoint(provider),{method:'POST',headers:{Authorization:'Bearer '+env.OPENAI_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({model,messages,max_completion_tokens:responseTokenLimit}),signal:AbortSignal.timeout(25000)});
+    response=await fetch(providerEndpoint(provider),{method:'POST',headers:{Authorization:'Bearer '+env.OPENAI_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({model,messages,max_completion_tokens:responseTokenLimit,...(wantsStream?{stream:true}:{})}),signal:AbortSignal.timeout(25000)});
+    if(wantsStream&&response.ok)return streamReply(response,provider,{provider,model,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h);
     data=await response.json().catch(()=>({}));
     const answer=data?.choices?.[0]?.message?.content;
     if(response.ok&&typeof answer==='string'&&answer.trim()){
@@ -231,7 +272,8 @@ export async function handleChat(request:Request,env:ChatEnv):Promise<Response>{
    }else if(provider==='xai'){
     model=provider===route.selectedProvider?route.selectedModel:resolveProviderModel(env,provider,'text');
     const input=[{role:'system',content:systemText},...body.messages.map((m:any)=>({role:m.role,content:m.content}))];
-    response=await fetch(providerEndpoint(provider),{method:'POST',headers:{Authorization:'Bearer '+env.XAI_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({model,input,store:false}),signal:AbortSignal.timeout(30000)});
+    response=await fetch(providerEndpoint(provider),{method:'POST',headers:{Authorization:'Bearer '+env.XAI_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({model,input,store:false,...(wantsStream?{stream:true}:{})}),signal:AbortSignal.timeout(30000)});
+    if(wantsStream&&response.ok)return streamReply(response,provider,{provider,model,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h);
     data=await response.json().catch(()=>({}));
     const outputText=typeof data?.output_text==='string'?data.output_text:'';
     const outputParts=Array.isArray(data?.output)?data.output.flatMap((item:any)=>Array.isArray(item?.content)?item.content:[]):[];
@@ -242,13 +284,14 @@ export async function handleChat(request:Request,env:ChatEnv):Promise<Response>{
    }else if(provider==='anthropic'){
     model=provider===route.selectedProvider?route.selectedModel:resolveProviderModel(env,provider,'text');
     const messages=body.messages.map((m:any)=>({role:m.role,content:m.image?[{type:'text',text:m.content},{type:'image',source:{type:'base64',media_type:m.image.mimeType,data:m.image.data}}]:m.content}));
-    response=await fetch(providerEndpoint(provider),{method:'POST',headers:{'x-api-key':env.ANTHROPIC_API_KEY!,'anthropic-version':'2023-06-01','Content-Type':'application/json'},body:JSON.stringify({model,max_tokens:responseTokenLimit,system:systemText,messages}),signal:AbortSignal.timeout(25000)});
+    response=await fetch(providerEndpoint(provider),{method:'POST',headers:{'x-api-key':env.ANTHROPIC_API_KEY!,'anthropic-version':'2023-06-01','Content-Type':'application/json'},body:JSON.stringify({model,max_tokens:responseTokenLimit,system:systemText,messages,...(wantsStream?{stream:true}:{})}),signal:AbortSignal.timeout(25000)});
+    if(wantsStream&&response.ok)return streamReply(response,provider,{provider,model,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h);
     data=await response.json().catch(()=>({}));
     const answer=Array.isArray(data?.content)?data.content.filter((part:any)=>part.type==='text').map((part:any)=>part.text).join('').trim():'';
     if(response.ok&&answer){
      return reply({reply:answer,model:data.model||model,provider,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task:route.task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h);
     }
-   }else{const candidates=[...new Set([provider===route.selectedProvider?route.selectedModel:resolveProviderModel(env,provider,task), 'gemini-2.5-flash','gemini-2.5-flash-lite','gemini-flash-latest'])];for(const candidate of candidates){model=candidate;response=await fetch(providerEndpoint(provider)+'/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers:{'x-goog-api-key':env.GEMINI_API_KEY!,'Content-Type':'application/json'},body:JSON.stringify({systemInstruction:{parts:[{text:systemText}]},contents:geminiContents(body.messages),generationConfig:{temperature:0.7,maxOutputTokens:responseTokenLimit}}),signal:AbortSignal.timeout(18000)});data=await response.json().catch(()=>({}));if(response.ok)break;if(![400,404].includes(response.status))break;}const answer=data?.candidates?.[0]?.content?.parts?.map((p:any)=>typeof p.text==='string'?p.text:'').join('').trim();if(response.ok&&answer){return reply({reply:answer,model,provider,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task:route.task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h)}}
+   }else{const candidates=[...new Set([provider===route.selectedProvider?route.selectedModel:resolveProviderModel(env,provider,task), 'gemini-2.5-flash','gemini-2.5-flash-lite','gemini-flash-latest'])];for(const candidate of candidates){model=candidate;response=await fetch(providerEndpoint(provider)+'/'+encodeURIComponent(model)+(wantsStream?':streamGenerateContent?alt=sse':':generateContent'),{method:'POST',headers:{'x-goog-api-key':env.GEMINI_API_KEY!,'Content-Type':'application/json'},body:JSON.stringify({systemInstruction:{parts:[{text:systemText}]},contents:geminiContents(body.messages),generationConfig:{temperature:0.7,maxOutputTokens:responseTokenLimit}}),signal:AbortSignal.timeout(18000)});if(wantsStream&&response.ok)return streamReply(response,provider,{provider,model,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h);data=await response.json().catch(()=>({}));if(response.ok)break;if(![400,404].includes(response.status))break;}const answer=data?.candidates?.[0]?.content?.parts?.map((p:any)=>typeof p.text==='string'?p.text:'').join('').trim();if(response.ok&&answer){return reply({reply:answer,model,provider,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task:route.task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h)}}
    const status=response.status;const message=text(data?.error?.message,180)||'Provider returned no usable reply';const failureClass=classifyProviderFailure(status,message);failures.push({provider,status,message,code:text(data?.error?.code||data?.error?.type,80),model, ...failureClass});
   }catch(e:any){const message=text(e?.message,180)||'Provider request failed';const failureClass=classifyProviderFailure(0,message);failures.push({provider,status:0,message,model:'',...failureClass})}
  }
