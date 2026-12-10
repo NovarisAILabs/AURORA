@@ -2308,7 +2308,7 @@ export default function App() {
             throw new Error(detail ? "AURORA " + stage.label.toLowerCase() + " failed (HTTP " + response.status + "): " + detail : "AURORA " + stage.label.toLowerCase() + " failed (HTTP " + response.status + ").");
           }
           let stageData = {};
-          if (useProviderStream && /application\\/x-ndjson/i.test(response.headers.get("content-type") || "")) {
+          if (useProviderStream && /application\/x-ndjson/i.test(response.headers.get("content-type") || "")) {
             const reader = response.body?.getReader();
             if (!reader) throw new Error("AURORA opened a streaming response without a readable body.");
             const decoder = new TextDecoder(); let buffer = "", streamedReply = "", streamMeta = null, streamError = "";
