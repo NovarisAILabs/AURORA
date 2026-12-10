@@ -2293,7 +2293,8 @@ export default function App() {
             previousReceipts.length ? "COMPLETED STAGE RECEIPTS:\\n" + JSON.stringify(previousReceipts) : "",
             deepWork ? "Work carefully and completely. This is a multi-stage engineering task, not a one-shot chat answer. Do not fabricate tool execution, tests, browser checks or integrations." : ""
           ].filter(Boolean).join("\\n\\n");
-          const useProviderStream = !deepWork;
+          // Keep planning and implementation outputs internal; stream only the final reviewed deliverable.
+          const useProviderStream = !deepWork || stage.id === "review";
           if (useProviderStream) setMessages(current => current.some(item => item.id === networkStreamMessageId) ? current : [...current, { id: networkStreamMessageId, role: "assistant", content: "", streaming: false, networkStreaming: true, provider: "aurora" }]);
           const response = await fetch(auroraApiUrl("/api/chat"), {
             method: "POST",
