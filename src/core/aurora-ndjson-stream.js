@@ -14,6 +14,7 @@ export async function readAuroraNdjsonStream(response, { onDelta } = {}) {
   const consumeLine = line => {
     const value = line.endsWith("\r") ? line.slice(0, -1) : line;
     if (!value.trim()) return;
+    if (value.length > MAX_STREAM_LINE_LENGTH) throw new Error("AURORA received an oversized streaming event.");
     let event;
     try {
       event = JSON.parse(value);
