@@ -285,7 +285,7 @@ export async function handleChat(request:Request,env:ChatEnv):Promise<Response>{
    }else if(provider==='anthropic'){
     model=provider===route.selectedProvider?route.selectedModel:resolveProviderModel(env,provider,'text');
     const messages=body.messages.map((m:any)=>({role:m.role,content:m.image?[{type:'text',text:m.content},{type:'image',source:{type:'base64',media_type:m.image.mimeType,data:m.image.data}}]:m.content}));
-    response=await fetch(providerEndpoint(provider),{method:'POST',headers:{'x-api-key':env.ANTHROPIC_API_KEY!,'anthropic-version':'2023-06-01','Content-Type':'application/json'},body:JSON.stringify({model,max_tokens:responseTokenLimit,system:systemText,messages,...(providerWantsStream?{stream:true}:{})}),signal:AbortSignal.timeout(25000)});
+    response=await fetch(providerEndpoint(provider),{method:'POST',headers:{'x-api-key':env.ANTHROPIC_API_KEY!,'anthropic-version':'2023-06-01','Content-Type':'application/json'},body:JSON.stringify({model,max_tokens:responseTokenLimit,system:systemText,messages,...(providerWantsStream?{stream:true}:{})}),signal:AbortSignal.timeout(providerWantsStream?120000:25000)});
     if(providerWantsStream&&response.ok)return streamReply(response,provider,{provider,model,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h);
     data=await response.json().catch(()=>({}));
     const answer=Array.isArray(data?.content)?data.content.filter((part:any)=>part.type==='text').map((part:any)=>part.text).join('').trim():'';
