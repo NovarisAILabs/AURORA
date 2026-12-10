@@ -4,7 +4,7 @@ import { planAuroraOutput } from "../src/core/aurora-output-intelligence-engine.
 const simple = planAuroraOutput("Hello there.");
 assert.equal(simple.layout, "conversation");
 assert.equal(simple.recommendations.keepSimpleAnswersTextFirst, true);
-const research = planAuroraOutput("# NVIDIA\n\nA global computing company.\n\n## History\n\nIts evolution over time.\n\n## Global impact\n\nIts influence across industries.\n\n## Competitors\n\nCompare the alternatives.\n\n## Future\n\nResearch and development.");
+const research = planAuroraOutput("# NVIDIA\n\nA comprehensive research brief about a global computing company.\n\n## History\n\nIts evolution over time.\n\n## Global impact\n\nIts influence across industries.\n\n## Competitors\n\nCompare the alternatives.\n\n## Future\n\nResearch and development.");
 assert.equal(research.kind, "research");
 assert.equal(research.profile, "research-brief");
 assert.ok(research.sections.length >= 4);
