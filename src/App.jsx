@@ -7,6 +7,7 @@ import { auroraRuntime } from "./core/aurora-runtime";
 import { selectAuroraAgentsForMode } from "./core/aurora-agent-mode-router.js";
 import { classifyAuroraQueuedMessage } from "./core/aurora-smart-task-queue.js";
 import { runAuroraDeepWork } from "./core/aurora-deep-work-engine.js";
+import { readAuroraNdjsonStream } from "./core/aurora-ndjson-stream.js";
 import { prepareAuroraApiMessages } from "./core/aurora-chat-message-guard.js";
 import { planAuroraOutput } from "./core/aurora-output-intelligence-engine.js";
 import { validateAuroraVisualBlock, normalizeAuroraVisualResponse, safeVisualUrl, getAuroraProgressiveVisualBlocks } from "./core/aurora-visual-response-engine.js";
@@ -2310,29 +2311,10 @@ export default function App() {
           }
           let stageData = {};
           if (useProviderStream && /application\/x-ndjson/i.test(response.headers.get("content-type") || "")) {
-            const reader = response.body?.getReader();
-            if (!reader) throw new Error("AURORA opened a streaming response without a readable body.");
-            const decoder = new TextDecoder(); let buffer = "", streamedReply = "", streamMeta = null, streamError = "";
-            const consumeLine = line => {
-              if (!line.trim()) return;
-              let event; try { event = JSON.parse(line); } catch { return; }
-              if (event.type === "delta" && typeof event.text === "string") {
-                streamedReply += event.text;
-                setMessages(current => current.map(item => item.id === networkStreamMessageId ? { ...item, content: streamedReply, networkStreaming: true } : item));
-              } else if (event.type === "done") streamMeta = event;
-              else if (event.type === "error") streamError = String(event.error || "The AI provider stream failed.");
-            };
-            try {
-              while (true) {
-                const part = await reader.read(); if (part.done) break;
-                buffer += decoder.decode(part.value, { stream: true });
-                const rows = buffer.split(/\\r?\\n/); buffer = rows.pop() || ""; rows.forEach(consumeLine);
-              }
-              buffer += decoder.decode(); if (buffer.trim()) consumeLine(buffer);
-            } finally { try { reader.releaseLock(); } catch {} }
-            if (!streamedReply.trim()) throw new Error(streamError || "AURORA's provider stream returned no text.");
-            if (streamError) throw new Error(streamError);
-            stageData = { reply: streamedReply, provider: streamMeta?.provider, model: streamMeta?.model, routing: streamMeta?.routing };
+            const streamed = await readAuroraNdjsonStream(response, {
+              onDelta: streamedReply => setMessages(current => current.map(item => item.id === networkStreamMessageId ? { ...item, content: streamedReply, networkStreaming: true } : item))
+            });
+            stageData = streamed;
           } else {
             const rawResponse = await response.text();
             try { stageData = rawResponse ? JSON.parse(rawResponse) : {}; } catch { stageData = {}; }
