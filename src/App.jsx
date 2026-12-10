@@ -2359,6 +2359,7 @@ export default function App() {
       setMessages((current) => { const finalMessage = { id: "aurora-message-" + Date.now().toString(36), role: "assistant", content: visibleReply, visualBlocks: normalizedVisualResponse.blocks, streaming: false, artifact, provider: data.provider || "aurora", model: data.model || "", routing: data.routing || null, agentCollaboration, workflow: workflowSnapshot }; return current.some(item => item.id === networkStreamMessageId) ? current.map(item => item.id === networkStreamMessageId ? { ...finalMessage, id: networkStreamMessageId } : item) : [...current, finalMessage]; });
       if (soundOn || assistantSessionVoiceReplyRef.current) speak(visibleReply, { force: assistantSessionVoiceReplyRef.current, assistantSession: assistantSessionVoiceReplyRef.current });
     } catch (error) {
+      setMessages(current => current.filter(item => item.id !== networkStreamMessageId));
       finishWorkflow(error?.name === "AbortError" ? "cancelled" : "failed");
       setNotice(error.message || "Couldn't reach AURORA's configured AI service.");
     } finally {
