@@ -52,7 +52,7 @@ export function planAuroraOutput(content = "", options = {}) {
   const kind = hasCode ? "code" : isResearch ? "research" : hasVisual ? "visual" : hasTable || isComparison ? "data" : hasProcedure ? "procedure" : isEducational ? "explanation" : "conversation";
   const layout = hasCode ? "code" : isResearch ? "research" : hasVisual ? "visual-editorial" : hasTable || isComparison ? "editorial" : hasProcedure ? "structured" : headings > 1 || paragraphs > 4 ? "editorial" : "conversation";
   const density = words > 420 || headings > 4 || paragraphs > 9 ? "long" : words < 70 && headings === 0 ? "compact" : "balanced";
-  const profile = hasCode ? "workspace" : isComparison ? "comparison" : isResearch ? "research-brief" : isEducational ? "teaching" : hasProcedure ? "step-by-step" : "conversation";
+  const profile = hasCode ? "workspace" : isResearch ? "research-brief" : isComparison ? "comparison" : isEducational ? "teaching" : hasProcedure ? "step-by-step" : "conversation";
   const visualBudget = clamp(Math.ceil(words / 260) + Math.ceil(headings / 3), 0, 8);
   const recommendations = Object.freeze({
     leadWithHero: isResearch && imageCount > 1,
