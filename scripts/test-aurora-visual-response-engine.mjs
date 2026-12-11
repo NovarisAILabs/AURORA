@@ -34,3 +34,11 @@ assert.equal(normalized.text, "Hello");
 assert.equal(normalized.blocks.length, 1);
 assert.equal(normalized.errors[0], "invalid_image_url");
 console.log("AURORA visual response engine tests passed");
+
+const bento = validateAuroraVisualBlock({type:"gallery",title:"NVIDIA",layout:"bento",images:[
+ {url:"https://images.example.org/a.jpg",title:"AI accelerator"},
+ {url:"https://images.example.org/b.jpg",title:"Data centre"},
+ {url:"https://images.example.org/c.jpg",title:"Gaming GPU"}
+]});
+assert.equal(bento.ok, true);
+assert.equal(bento.value.layout, "bento", "bento gallery layout must survive protocol validation");

@@ -93,3 +93,17 @@
 .aurora-image-lightbox-content>img.is-zoomed{max-width:none;max-height:none;width:auto;height:auto;min-width:100%;cursor:zoom-out}
 .aurora-image-zoom-toggle{padding:8px 12px;border:1px solid rgba(255,255,255,.2);border-radius:999px;background:rgba(255,255,255,.08);color:#eaf4ff;font-size:11px}
 .aurora-image-zoom-toggle:disabled{opacity:.45}
+
+/* Editorial visual composition: purposeful image hierarchy, not a uniform thumbnail wall. */
+.aurora-visual-gallery.layout-bento .aurora-visual-gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(110px,auto);gap:10px}
+.aurora-visual-gallery.layout-bento .aurora-visual-image{width:100%;max-width:none;height:100%;min-height:0}
+.aurora-visual-gallery.layout-bento .aurora-visual-gallery-grid>.aurora-visual-image:first-child{grid-row:span 2}
+.aurora-visual-gallery.layout-bento .aurora-visual-gallery-grid>.aurora-visual-image:first-child img{height:100%;min-height:230px;aspect-ratio:auto;object-fit:cover}
+.aurora-visual-gallery.layout-bento .aurora-visual-image img{aspect-ratio:5/4;max-height:210px;object-fit:cover}
+.aurora-visual-gallery.layout-bento .aurora-visual-image-caption{padding:9px 10px 10px}
+.aurora-visual-gallery.layout-bento .aurora-visual-image-caption strong{font-size:12px}
+.message-rich-content.output-layout-research,.message-rich-content.output-layout-visual-editorial{line-height:1.72}
+.message-rich-content.output-layout-research>h1,.message-rich-content.output-layout-visual-editorial>h1{letter-spacing:-.035em;line-height:1.12}
+.message-rich-content.output-layout-research .aurora-visual-protocol-card,.message-rich-content.output-layout-visual-editorial .aurora-visual-protocol-card{margin-block:18px}
+.message-rich-content.output-layout-research .aurora-visual-gallery,.message-rich-content.output-layout-visual-editorial .aurora-visual-gallery{margin-block:18px}
+@media(max-width:520px){.aurora-visual-gallery.layout-bento .aurora-visual-gallery-grid{gap:7px;grid-auto-rows:minmax(90px,auto)}.aurora-visual-gallery.layout-bento .aurora-visual-gallery-grid>.aurora-visual-image:first-child img{min-height:190px}.aurora-visual-gallery.layout-bento .aurora-visual-image img{max-height:170px}}
