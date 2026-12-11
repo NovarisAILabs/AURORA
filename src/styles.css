@@ -2808,3 +2808,52 @@ html,body,#root,.app-shell{background-color:#0b0c12;color:#f0eff8}
 .aurora-chat-composer-tools .aurora-chat-send{flex:0 0 38px;width:38px;height:38px;border-radius:50%;background:#176f6b;color:#fff}
 @media(max-width:700px){.aurora-chat-composer{border-radius:21px;padding:8px 9px 7px}.aurora-chat-composer textarea{min-height:42px;font-size:16px}.aurora-chat-composer-tools{gap:5px}.aurora-chat-composer-tools .aurora-chat-tool-trigger{padding-inline:7px}}
 @media(prefers-reduced-motion:reduce){.message-expand-toggle,.aurora-chat-composer{transition:none}}
+
+
+/* Theme-aware composer tokens: follow AURORA's explicit theme when one is selected. */
+:root{
+  --aurora-composer-surface:rgba(13,22,38,.94);
+  --aurora-composer-border:rgba(137,171,207,.2);
+  --aurora-composer-text:#e8f1fb;
+  --aurora-composer-muted:#8fa2b8;
+  --aurora-composer-divider:rgba(137,171,207,.13);
+  --aurora-composer-focus:rgba(95,190,220,.48);
+  --aurora-composer-shadow:0 8px 28px rgba(0,0,0,.2);
+}
+:root[data-theme="light"],[data-theme="light"]{
+  --aurora-composer-surface:rgba(255,255,255,.97);
+  --aurora-composer-border:rgba(35,57,72,.14);
+  --aurora-composer-text:#24333d;
+  --aurora-composer-muted:#87949d;
+  --aurora-composer-divider:rgba(35,57,72,.09);
+  --aurora-composer-focus:rgba(35,126,151,.42);
+  --aurora-composer-shadow:0 8px 28px rgba(24,42,55,.075);
+}
+.aurora-chat-composer{
+  background:var(--aurora-composer-surface);
+  border-color:var(--aurora-composer-border);
+  box-shadow:var(--aurora-composer-shadow);
+}
+.aurora-chat-composer:focus-within{
+  border-color:var(--aurora-composer-focus);
+}
+.aurora-chat-composer textarea{
+  color:var(--aurora-composer-text);
+}
+.aurora-chat-composer textarea::placeholder{
+  color:var(--aurora-composer-muted);
+}
+.aurora-chat-composer-tools{
+  border-top-color:var(--aurora-composer-divider);
+}
+.aurora-chat-composer-tools .aurora-chat-tool-trigger{
+  border-color:var(--aurora-composer-border);
+  color:var(--aurora-composer-muted);
+}
+:root[data-theme="light"] .aurora-chat-composer-dock,
+[data-theme="light"] .aurora-chat-composer-dock{
+  background:linear-gradient(180deg,rgba(247,248,250,0),#f7f8fa 22%);
+}
+:root:not([data-theme="light"]) .aurora-chat-composer-dock{
+  background:linear-gradient(180deg,rgba(5,8,18,0),#050812 22%);
+}
