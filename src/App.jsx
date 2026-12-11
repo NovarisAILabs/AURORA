@@ -749,6 +749,12 @@ function AuroraChatExperience({ messages, draft, setDraft, onDraftChange, onSend
         <div className="aurora-chat-welcome-mark"><Sparkles size={25}/></div>
         <h1>What can I help with?</h1>
         <p>Ask a question, explore an idea, or get something done.</p>
+        <div className="aurora-welcome-modes" aria-label="Quick ways to use AURORA">
+          <button type="button" onClick={() => setDraft("Help me with: ")}><Sparkles size={16}/><span><strong>Auto</strong><small>Everyday help</small></span></button>
+          <button type="button" onClick={() => setDraft("Research this topic and cite reliable sources: ")}><Search size={16}/><span><strong>Research</strong><small>Explore deeply</small></span></button>
+          <button type="button" onClick={() => setDraft("Help me create: ")}><WandSparkles size={16}/><span><strong>Create</strong><small>Make something</small></span></button>
+          <button type="button" onClick={() => setDraft("Analyze this carefully: ")}><NotebookPen size={16}/><span><strong>Analyze</strong><small>Understand data</small></span></button>
+        </div>
         <div className="aurora-chat-prompts">
           {["Explain a difficult topic simply","Help me plan a project","Research something for me","Create something new"].map((item,i)=><button type="button" key={item} onClick={()=>setDraft(item)}><span>{[<BookOpen size={17}/>,<NotebookPen size={17}/>,<Search size={17}/>,<WandSparkles size={17}/>][i]}</span>{item}<ArrowUpRight size={14}/></button>)}
         </div>
@@ -773,7 +779,7 @@ function AuroraChatExperience({ messages, draft, setDraft, onDraftChange, onSend
       {workflow?.status==="working" && <div className="aurora-chat-workline"><span className="aurora-chat-workdot"/> Working through your request</div>}
       {showCapabilities && <ChatboxPluginDrawer variant="drawer" onClose={() => setShowCapabilities(false)} onUse={value => { setDraft(value); setShowCapabilities(false); requestAnimationFrame(() => composerRef?.current?.focus()); }} onNavigate={() => { setShowCapabilities(false); onNavigate?.("agents"); }} />}
       <form className="aurora-chat-composer" onSubmit={submit}>
-        <textarea ref={composerRef} value={draft} onChange={onDraftChange} onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();submit(event);}}} rows={1} placeholder="Message AURORA…" aria-label="Message AURORA" disabled={busy}/>
+        <textarea ref={composerRef} value={draft} onChange={onDraftChange} onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();submit(event);}}} rows={1} placeholder="Ask anything…" aria-label="Message AURORA" disabled={busy}/>
         <div className="aurora-chat-composer-tools">
           <button type="button" onClick={onAttach} aria-label="Add attachment" title="Add attachment"><Plus size={20}/></button>
           <button type="button" className="aurora-chat-tool-trigger" onClick={() => setShowCapabilities(value => !value)} aria-expanded={showCapabilities} aria-label="Open AURORA tools" title="Tools, plugins and agents"><Settings2 size={18}/><span>Tools</span></button>
