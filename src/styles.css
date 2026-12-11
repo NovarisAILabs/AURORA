@@ -2857,3 +2857,35 @@ html,body,#root,.app-shell{background-color:#0b0c12;color:#f0eff8}
 :root:not([data-theme="light"]) .aurora-chat-composer-dock{
   background:linear-gradient(180deg,rgba(5,8,18,0),#050812 22%);
 }
+
+
+/* AURORA visual reference implementation — responsive welcome and composer. */
+.aurora-chat-welcome{width:min(100%,720px);padding:clamp(34px,8vh,86px) 0 34px}
+.aurora-chat-welcome-mark{width:54px;height:54px;border-radius:18px;margin-bottom:20px;box-shadow:0 10px 30px rgba(93,111,255,.14)}
+.aurora-chat-welcome h1{font-family:var(--aurora-display-font,'Manrope',system-ui);font-size:clamp(30px,5.4vw,42px);font-weight:760;letter-spacing:-.055em}
+.aurora-chat-welcome p{font-size:14px;line-height:1.65;margin:12px 0 22px}
+.aurora-welcome-modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:0 0 14px;text-align:left}
+.aurora-welcome-modes button{display:flex;align-items:center;gap:9px;min-width:0;min-height:62px;padding:10px;border:1px solid var(--border-color,rgba(135,155,190,.2));border-radius:14px;background:var(--surface-secondary,rgba(120,140,170,.07));color:var(--text-primary,inherit);text-align:left;cursor:pointer;transition:transform .18s ease,border-color .18s ease,background .18s ease}
+.aurora-welcome-modes button:hover{transform:translateY(-2px);border-color:rgba(129,143,255,.48);background:rgba(112,126,230,.11)}
+.aurora-welcome-modes button>svg{flex:none;color:#8b8df8}
+.aurora-welcome-modes button span{display:flex;flex-direction:column;gap:3px;min-width:0}
+.aurora-welcome-modes button strong{font-size:12px;font-weight:700}
+.aurora-welcome-modes button small{font-size:10px;color:var(--text-secondary,#8995a8);white-space:nowrap}
+.aurora-chat-prompts{gap:9px}
+.aurora-chat-prompts button{min-height:54px;border-radius:14px}
+.aurora-chat-composer-dock{width:min(100%,800px);padding-top:12px}
+.aurora-chat-composer{border-radius:24px;padding:11px 13px 9px}
+.aurora-chat-composer textarea{min-height:48px;padding:10px 5px 8px;font-size:15px}
+.aurora-chat-composer-tools{gap:7px;padding-top:8px}
+.aurora-chat-composer-tools .aurora-chat-tool-trigger{min-height:33px}
+.aurora-chat-composer-tools .aurora-chat-send{width:40px;height:40px;flex-basis:40px}
+@media(max-width:600px){
+ .aurora-chat-welcome{padding:clamp(28px,6vh,54px) 0 24px}
+ .aurora-welcome-modes{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .aurora-welcome-modes button{min-height:56px;padding:9px}
+ .aurora-chat-prompts{grid-template-columns:1fr}
+ .aurora-chat-prompts button{min-height:49px}
+ .aurora-chat-composer-dock{width:100%}
+ .aurora-chat-composer{border-radius:22px}
+}
+@media(prefers-reduced-motion:reduce){.aurora-welcome-modes button{transition:none}.aurora-welcome-modes button:hover{transform:none}}
