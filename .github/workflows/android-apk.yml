@@ -73,7 +73,7 @@ jobs:
           test -x "$RUNNER_TEMP/gradle-8.11.1/bin/gradle"
       - name: Compile native Android code before signing
         run: |
-          "$GRADLE_BIN" -p android :app:compileDebugJavaWithJavac --no-daemon
+          bash scripts/gradle-with-retries.sh :app:compileDebugJavaWithJavac
       - name: Restore stable Android signing key
         if: ${{ env.HAS_AURORA_DEBUG_KEYSTORE == 'true' }}
         env:
@@ -142,7 +142,7 @@ jobs:
         env:
           AURORA_KEYSTORE_PASSWORD: ${{ secrets.AURORA_KEYSTORE_PASSWORD }}
         run: |
-          "$GRADLE_BIN" -p android assembleDebug --no-daemon
+          bash scripts/gradle-with-retries.sh assembleDebug
       - name: Verify APK archive
         run: |
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
