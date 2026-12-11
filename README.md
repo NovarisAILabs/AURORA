@@ -7,7 +7,17 @@ AURORA is a personal AI assistant with a luminous animated energy orb, chat and 
 - React + Vite
 - Framer Motion for interface motion
 - Lucide React icons
-- Vercel serverless routes for AI chat and ElevenLabs voice
+- Cloudflare Workers full-stack hosting for the web app and migrated API routes
+- Compatibility fallback to the existing Vercel API for routes not yet migrated
+
+## Live app and service endpoints
+
+- **Main AURORA app (web):** https://aurora-api.schoolershubit5.workers.dev
+- **AURORA API:** same Cloudflare Worker origin, under `/api/*`
+- **AURORA VoiceText:** https://aurora-voicetext.pages.dev — a separate VoiceText surface, not the main AURORA chat app.
+- **Android package:** `com.aurora.assistant`; the APK is the installable client, while the web app and backend are hosted separately.
+
+The main AURORA frontend and Cloudflare API Worker were deployed together on 11 December 2026. The deployed smoke check verified the SPA shell, JavaScript/CSS assets, navigation fallback, API aliases, health, and metadata. This is a staged migration: the Worker still forwards some routes to the legacy API, and Android client cutover remains blocked until the independent Supabase RLS, legacy-parity, and rollback gates are verified. A successful deployment does not mean every integration is configured or every feature has passed live end-to-end testing.
 
 ## Local development
 
@@ -27,7 +37,7 @@ All text-based assistant tools use the central `/api/chat` route. It tries the c
 
 When a provider succeeds, AURORA remembers it in the browser and uses it first on subsequent requests, so the same active provider is shared by all text-based assistant tools on that device. Image requests can use configured vision-capable providers; PDF requests use providers that support PDF/file input (currently OpenRouter or Gemini). Capability and quota vary by provider. ElevenLabs speech generation is separate from text AI. The Tools workspace also includes a local calculator, common unit conversions, and a weather lookup using Open-Meteo.
 
-For provider preference shared across different devices and Vercel serverless instances, configure both `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` in Vercel. Without shared Redis, each browser keeps its own preference, while server-side memory is best-effort across serverless instances.
+For provider preference shared across different devices, configure `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` as Cloudflare Worker secrets. If a request uses a legacy Vercel route, configure the matching variables there too. Without shared Redis, each browser keeps its own preference, while server-side memory is best-effort across serverless instances.
 
 ## Optional remote MCP research connectors
 
@@ -85,7 +95,7 @@ The `/api/health` route reports which providers are configured and whether share
 
 ## Deployment verification
 
-Every new commit pushed to the connected Git branch should trigger a new Vercel deployment. Check the deployment status before treating changes as live.
+The GitHub Actions workflow `Deploy AURORA to Cloudflare` deploys the built frontend and API Worker from `main`. Check the workflow result and deployed Worker smoke checks before treating a change as live. The separate VoiceText Pages project is not the main AURORA app.
 
 ## Security note
 
