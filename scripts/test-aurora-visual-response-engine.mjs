@@ -1,4 +1,11 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const appSource = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+const inlineRenderer = appSource.match(/function renderInlineText\(text, keyPrefix\) \{([\s\S]*?)\n\}/)?.[1] || "";
+assert.match(inlineRenderer, /const seenImages = new Set\(\)/, "renderInlineText must declare its image de-duplication set locally");
+assert.match(inlineRenderer, /seenImages\.has\(imageUrl\)/, "image rendering should deduplicate repeated URLs");
+assert.match(inlineRenderer, /seenImages\.add\(imageUrl\)/, "image rendering should record URLs it has rendered");
 import { composeAuroraResponse, normalizeAuroraVisualResponse, validateAuroraVisualBlock } from "../src/core/aurora-visual-response-engine.js";
 const plain = composeAuroraResponse("Hi, how are you?");
 assert.equal(plain.strategy, "text", "simple responses should stay conversational");

@@ -157,6 +157,8 @@ function makeSpeechFriendly(value) {
 }
 
 function renderInlineText(text, keyPrefix) {
+  // Keep image de-duplication scoped to one rendered message; never rely on an undeclared global.
+  const seenImages = new Set();
   const parts = String(text || "").split(/(!\[[^\]]*\]\(https?:\/\/[^)\s]+\)|\[[^\]]+\]\(https?:\/\/[^)\s]+\)|https?:\/\/[^\s<>()]+|\*\*[^*]+\*\*|\x60[^\x60]+\x60|\*[^*]+\*)/g).filter(Boolean);
   return parts.map((part, index) => {
     const key = keyPrefix + "-" + index;
