@@ -130,6 +130,8 @@ assert.equal(typeof healthAlias.integrations?.adminCodeEditing, 'boolean',
   'Admin code readiness must be reported without exposing credentials');
 
 assert.equal(health.platform, 'cloudflare-workers', 'Unexpected API platform');
+assert.equal(health.releaseGates?.workerDeployed, true, 'Deployed health must report that the Worker is live');
+assert.equal(health.migration?.frontendMoved, true, 'Deployed health must report that the SPA is served from Cloudflare');
 assert.equal(health.safeToSwitchClients, false, 'Client switching must remain blocked until release gates are independently verified');
 assert.equal(health.releaseGates?.rowLevelSecurityVerified, false, 'RLS must not be marked verified by a smoke test');
 assert.equal(health.releaseGates?.legacyParityVerified, false, 'Legacy parity must not be marked verified by a smoke test');

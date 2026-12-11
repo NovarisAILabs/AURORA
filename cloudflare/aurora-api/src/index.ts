@@ -273,7 +273,7 @@ export default {
         legacyFallbackConfigured: Boolean(normalizedOrigin(env.LEGACY_API_ORIGIN || "")),
         safeToSwitchClients: false,
         releaseGates: {
-          workerDeployed: false,
+          workerDeployed: true,
           legacyFallbackConfigured: Boolean(normalizedOrigin(env.LEGACY_API_ORIGIN || "")),
           chatProviderConfigured: configuredProviderNames(env).length > 0,
           supabaseBridgeConfigured: Boolean(
@@ -285,7 +285,7 @@ export default {
           rollbackVerified: false
         },
         migration: {
-          frontendMoved: false,
+          frontendMoved: true,
           frontendHostingConfigured: true,
           healthMetadataMoved: true,
           researchMoved: true,

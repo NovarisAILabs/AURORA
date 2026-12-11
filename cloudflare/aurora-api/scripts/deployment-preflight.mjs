@@ -105,8 +105,10 @@ for (const name of ['typecheck', 'test:contracts', 'test:smoke-contracts', 'test
 
 assert.ok(!/SUPABASE_SERVICE_ROLE/i.test(configText),
   'Do not put a Supabase service-role credential in wrangler.jsonc');
-assert.match(readme, /Worker has not been deployed/i,
-  'README must state that the Worker is not yet deployed');
+assert.match(readme, /The full-stack Worker deployment is live/i,
+  'README must describe the deployed Cloudflare Worker state');
+assert.match(readme, /Android remains on its existing API origin/i,
+  'README must keep Android client cutover blocked until release gates pass');
 assert.match(readme, /Keep \`VITE_AURORA_API_BASE_URL\` blank/i,
   'README must keep client switching blocked until release gates pass');
 assert.match(readme, /least-privilege Workers Scripts Edit/i,
