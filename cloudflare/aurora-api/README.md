@@ -8,13 +8,20 @@ to the existing HTTPS legacy API.
 
 ## Current migration state
 
-Stages 1–6 are implemented at code/configuration level. Stage 7 validates the
-frontend, Android feature-parity contracts, the complete AURORA core regression
-suite, Worker route contracts, and the Wrangler bundle. These checks do **not**
-mean the production API has moved. The Worker has not been deployed. The
-intended web deployment serves both the frontend and API from one Cloudflare
-origin; Android remains on its current backend until the Worker is deployed and
-verified.
+The full-stack Worker deployment is live at
+`https://aurora-api.schoolershubit5.workers.dev`. On 11 December 2026, the
+`main` deployment workflow successfully published the Vite/React frontend as
+Cloudflare static assets and deployed the API Worker on the same origin. The
+post-deployment smoke check verified the SPA shell, built JavaScript and CSS,
+SPA navigation fallback, API aliases, health, and metadata.
+
+This is a **staged deployment, not a completed client cutover**. The Worker
+continues to forward routes that have not been migrated to the existing
+HTTPS legacy API. Android remains on its existing API origin until the
+independent Supabase Row Level Security, legacy request/response parity, and
+rollback gates are verified. A green deployment proves publication and the
+listed smoke checks; it does not prove every provider, integration, account
+flow, or feature works end-to-end.
 
 Implemented route groups:
 
@@ -182,10 +189,9 @@ Requests must carry the signed-in user's bearer token so Supabase RLS applies.
 
 ## Release gates — not yet completed
 
-1. Run the manual Cloudflare deployment workflow only after review and explicit
-   deployment approval.
-2. Confirm the deployed health and metadata endpoints and exercise each route
-   using non-sensitive test accounts and records.
+1. The Cloudflare deployment is live and its automated smoke checks have passed.
+   Continue reviewing deployment results for every subsequent change.
+2. Exercise migrated routes using non-sensitive test accounts and records.
 3. Verify actual Supabase tables, grants, and RLS policies in the Supabase
    project. This repository does not create or modify the schema or policies.
 4. Compare representative legacy and Worker request/response behavior,
@@ -195,8 +201,9 @@ Requests must carry the signed-in user's bearer token so Supabase RLS applies.
 6. Only after these checks, set `VITE_AURORA_API_BASE_URL` to the bare HTTPS
    Worker origin for Android builds via the GitHub Actions repository variable.
 
-Keep `VITE_AURORA_API_BASE_URL` blank for Android until the Worker is deployed
-and verified. Do not retire the Vercel API as part of this draft migration.
+Keep `VITE_AURORA_API_BASE_URL` blank for Android until RLS, parity, and
+rollback gates are verified. Do not retire the legacy Vercel API while any
+Worker route still depends on its fallback.
 
 ## Health endpoint release gates
 
