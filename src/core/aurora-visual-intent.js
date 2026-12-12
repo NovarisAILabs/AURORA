@@ -7,7 +7,8 @@ function parseAuroraVisualIntent(message) {
   if (!original || !VISUAL_ACTION.test(original) || !VISUAL_NOUN.test(original)) return null;
   let query = original.replace(FILLER_PREFIX, "").trim();
   query = query
-    .replace(/^(?:please\\s+)?(?:can you\\s+)?(?:show|find|get|pull|bring|display|give me|can i see|let me see|i need|i want|draw|help me draw|how do i draw)\\s+/i, "")
+    .replace(/^(?:please\\s+)?(?:can you\\s+)?(?:show|find|get|pull|bring|display)\\s+(?:me\\s+)?/i, "")
+    .replace(/^(?:give me|can i see|let me see|i need|i want|draw|help me draw|how do i draw)\\s+/i, "")
     .replace(/^(?:(?:a|an|some|the)\\s+)?(?:pics?|pictures?|photos?|images?|diagrams?|visual references?|illustrations?)\\s+(?:of|for)\\s+/i, "")
     .replace(/^(?:a|an|the)\\s+/i, "")
     .replace(/\\b(?:pics?|pictures?|photos?|images?|diagrams?|visual references?|illustrations?)\\b/ig, " ")
