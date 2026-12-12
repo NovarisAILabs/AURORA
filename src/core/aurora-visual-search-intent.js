@@ -1,19 +1,14 @@
 const FILLER = /\b(?:okay|ok|naw|naww|please|for me|abeg|oo|na|thanks|thank you|hey aurora|aurora)\b/gi;
 
 function cleanVisualSubject(input) {
-  return String(input || "")
-    .replace(/^\s*(?:hey[, ]*)?(?:okay|ok|oya|naw|naww)?[,! ]*/i, "")
-    .replace(/^\s*(?:aurora[, ]*)?/i, "")
-    .replace(/^\s*(?:please[, ]*)?/i, "")
-    .replace(/^\s*(?:can you|could you|would you|i want|i need|i would like|let me see|show me|find me|get me|bring me|give me|pull up)\s+/i, "")
-    .replace(/^\s*(?:show|find|get|pull|bring|display|give|fetch|search for)\s+/i, "")
-    .replace(/^\s*(?:me\s+)?(?:some\s+)?(?:a\s+)?(?:pics?|pictures?|photos?|images?|diagrams?|visual references?|illustrations?)\s+(?:of|for)\s+/i, "")
-    .replace(/^\s*(?:a|an|the)\s+/i, "")
-    .replace(/\b(?:pics?|pictures?|photos?|images?|visuals?|visual references?|illustrations?|photo|photograph|image)\b/gi, " ")
-    .replace(FILLER, " ")
-    .replace(/[?!.,;:]+$/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+  let value = String(input || "").trim();
+  value = value.replace(/^\s*(?:hey[, ]*)?(?:okay|ok|oya|naw|naww)?[,! ]*/i, "");
+  value = value.replace(FILLER, " ").replace(/\s+/g, " ").trim();
+  value = value.replace(/^(?:can you|could you|would you|i want|i need|i would like|let me see|show me|find me|get me|bring me|give me|pull up|show|find|get|pull|bring|display|give|fetch|search for)\s+/i, "");
+  value = value.replace(/^(?:some\s+)?(?:a|an|the)?\s*(?:pics?|pictures?|photos?|images?|diagrams?|visual references?|illustrations?)\s+(?:of|for)\s+/i, "");
+  value = value.replace(/^(?:a|an|the)\s+(?:pics?|pictures?|photos?|images?)\s+(?:of|for)\s+/i, "");
+  value = value.replace(/^(?:a|an|the)\s+/i, "");
+  return value.replace(/[?!.,;:]+$/g, "").replace(/\s+/g, " ").trim();
 }
 
 function enrichVisualSubject(subject) {
