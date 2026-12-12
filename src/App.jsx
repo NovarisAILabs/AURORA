@@ -179,10 +179,11 @@ function renderInlineText(text, keyPrefix) {
       let citationHost = "";
       try { citationHost = new URL(markdownLink[2]).hostname.replace(/^www\./i, ""); } catch {}
       const favicon = citationHost ? "https://www.google.com/s2/favicons?domain=" + encodeURIComponent(citationHost) + "&sz=32" : "";
-      return <a key={key} className="message-citation-pill" href={markdownLink[2]} target="_blank" rel="noopener noreferrer" title={markdownLink[2]}>
+      const isVisualSource = Boolean(citationHost && markdownLink[1].toLowerCase() === citationHost.toLowerCase());
+      return <a key={key} className={"message-citation-pill" + (isVisualSource ? " message-visual-source" : "")} href={markdownLink[2]} target="_blank" rel="noopener noreferrer" title={markdownLink[2]}>
         {favicon && <img src={favicon} alt="" loading="lazy" referrerPolicy="no-referrer" onError={event => { event.currentTarget.style.visibility = "hidden"; }}/>}
         <span className="message-citation-domain">{citationHost || "Source"}</span>
-        <span className="message-citation-title">{markdownLink[1]}</span>
+        {!isVisualSource && <span className="message-citation-title">{markdownLink[1]}</span>}
       </a>;
     }
     const rawUrl = part.match(/^(https?:\/\/[^\s<>()]+)$/);
