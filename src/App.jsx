@@ -10,6 +10,7 @@ import { runAuroraDeepWork } from "./core/aurora-deep-work-engine.js";
 import { readAuroraNdjsonStream } from "./core/aurora-ndjson-stream.js";
 import { prepareAuroraApiMessages } from "./core/aurora-chat-message-guard.js";
 import { createAuroraChatId, loadAuroraChatState, saveAuroraChatState, titleFromMessages } from "./core/aurora-chat-conversations.js";
+import { parseAuroraVisualIntent } from "./core/aurora-visual-intent.js";
 import { planAuroraOutput } from "./core/aurora-output-intelligence-engine.js";
 import { validateAuroraVisualBlock, normalizeAuroraVisualResponse, safeVisualUrl, getAuroraProgressiveVisualBlocks } from "./core/aurora-visual-response-engine.js";
 import { AuroraVisualImageCard, AuroraVisualProtocolBlock } from "./components/AuroraVisualResponse.jsx";
@@ -2136,18 +2137,10 @@ export default function App() {
     setBusy(true);
     setNotice("");
     try {
-      const visualIntent = !attachmentOverride && (/\b(?:show|find|get|pull|bring|display|give me)\b.{0,65}\b(?:pics?|pictures?|photos?|images?|diagrams?|visual references?|illustrations?)\b|\b(?:a\s+)?(?:pics?|pictures?|photos?|images?|diagrams?)\s+(?:of|for)\b|\b(?:i was told to draw|i was asked to draw|they asked me to draw|my teacher told me to draw|i have to draw|i need to draw|need to draw|help me draw|how do i draw|draw (?:a|an|the)?\s*(?:diagram|picture|sketch)?\s*(?:of)?|drawing of|sketch of)\b/i.test(text));
+      const visualRequest = !attachmentOverride ? parseAuroraVisualIntent(text) : null;
+      const visualIntent = Boolean(visualRequest);
       if (visualIntent) {
-        const visualQuery = text
-          .replace(/^\s*(?:aurora[, ]*)?(?:please\s+)?(?:i was told to draw|i was asked to draw|they asked me to draw|my teacher told me to draw|i have to draw|i need to draw|need to draw|help me draw|how do i draw|draw)\s+(?:(?:a|an|the)\s+)?(?:(?:diagram|picture|sketch)\s+(?:of\s+)?)?/i, "")
-          .replace(/^\s*(?:aurora[, ]*)?(?:please\s+)?(?:can you\s+)?(?:show|find|get|pull|bring|display|give me|i need|i want|can i see|let me see|draw)\s+/i, "")
-          .replace(/^\s*(?:a|an|the)\s+/i, "")
-          .replace(/^\s*(?:me\s+)?(?:some\s+)?(?:a\s+)?(?:pics?|pictures?|photos?|images?|diagrams?|visual references?|illustrations?)\s+(?:of|for)\s+/i, "")
-          .replace(/^\s*(?:some\s+)?(?:pics?|pictures?|photos?|images?|diagrams?)\s+(?:of|for)\s+/i, "")
-          .replace(/^\s*(?:a|an|the)\s+/i, "")
-          .replace(/\b(?:pics?|pictures?|photos?|images?|diagrams?|visual references?|illustrations?)\b/ig, " ")
-          .replace(/\b(?:please|for me|thanks?|abeg|oo|na)\b/ig, " ")
-          .replace(/\s+/g, " ").trim() || text;
+        const visualQuery = visualRequest.query;
         let searchData = {};
         let imageSearchResponse = await fetch(auroraApiUrl("/api/media-search?type=image&q=" + encodeURIComponent(visualQuery)), { method: "GET", headers: { Accept: "application/json" }, cache: "no-store" });
         searchData = await imageSearchResponse.json().catch(() => ({}));
