@@ -3013,10 +3013,14 @@ html,body,#root,.app-shell{background-color:#0b0c12;color:#f0eff8}
    The former inner flex scroller relied on a min-height-only parent. On phones,
    the document now owns vertical scrolling; desktop keeps its inner scroller. */
 @media (max-width:700px) {
-  html, body, #root {
+  html {
     height:auto !important; min-height:100% !important;
     overflow-x:hidden !important; overflow-y:auto !important;
     overscroll-behavior-y:auto !important;
+  }
+  body, #root {
+    height:auto !important; min-height:100% !important;
+    overflow-x:hidden !important; overflow-y:visible !important;
   }
   body { touch-action:pan-y !important; }
   #root, .app-shell {
