@@ -55,6 +55,27 @@ function loadAuroraChatState(storage, key, legacyKey = "") {
   const id = makeId();
   return { version: VERSION, activeConversationId: id, conversations: [{ id, title: "New chat", createdAt: timestamp, updatedAt: timestamp, messages: [] }] };
 }
+function createFreshAuroraChatState(storage, key, legacyKey = "") {
+  const restored = loadAuroraChatState(storage, key, legacyKey);
+  let hasSavedConversationState = false;
+  try {
+    const saved = JSON.parse(storage?.getItem(key) || "null");
+    hasSavedConversationState = saved?.version === VERSION && Array.isArray(saved.conversations);
+    if (!hasSavedConversationState && legacyKey) {
+      const legacy = JSON.parse(storage?.getItem(legacyKey) || "null");
+      hasSavedConversationState = Array.isArray(legacy) && legacy.some(item => cleanMessage(item));
+    }
+  } catch {}
+  const previous = hasSavedConversationState ? restored.conversations : [];
+  const id = createAuroraChatId();
+  const timestamp = new Date().toISOString();
+  const fresh = { id, title: "New chat", createdAt: timestamp, updatedAt: timestamp, messages: [] };
+  return {
+    version: VERSION,
+    activeConversationId: id,
+    conversations: [fresh, ...previous.filter(item => item.id !== id)].slice(0, MAX_CONVERSATIONS)
+  };
+}
 function saveAuroraChatState(storage, key, state) {
   if (!storage?.setItem) return false;
   const conversations = (Array.isArray(state?.conversations) ? state.conversations : [])
@@ -66,4 +87,4 @@ function saveAuroraChatState(storage, key, state) {
     return true;
   } catch { return false; }
 }
-export { createAuroraChatId, loadAuroraChatState, saveAuroraChatState, titleFromMessages };
+export { createAuroraChatId, createFreshAuroraChatState, loadAuroraChatState, saveAuroraChatState, titleFromMessages };

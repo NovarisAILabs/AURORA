@@ -9,7 +9,7 @@ import { classifyAuroraQueuedMessage } from "./core/aurora-smart-task-queue.js";
 import { runAuroraDeepWork } from "./core/aurora-deep-work-engine.js";
 import { readAuroraNdjsonStream } from "./core/aurora-ndjson-stream.js";
 import { prepareAuroraApiMessages } from "./core/aurora-chat-message-guard.js";
-import { createAuroraChatId, loadAuroraChatState, saveAuroraChatState, titleFromMessages } from "./core/aurora-chat-conversations.js";
+import { createAuroraChatId, createFreshAuroraChatState, saveAuroraChatState, titleFromMessages } from "./core/aurora-chat-conversations.js";
 import { planAuroraOutput } from "./core/aurora-output-intelligence-engine.js";
 import { buildAuroraVisualSearchPrompt } from "./core/aurora-visual-search-intent.js";
 import { validateAuroraVisualBlock, normalizeAuroraVisualResponse, safeVisualUrl, getAuroraProgressiveVisualBlocks } from "./core/aurora-visual-response-engine.js";
@@ -705,35 +705,14 @@ function AuroraChatExperience({ messages, conversations = [], activeConversation
   const [showJumpToBottom, setShowJumpToBottom] = useState(false);
   const scrollRef = useRef(null);
   const nearBottomRef = useRef(true);
-  const usesDocumentScroll = () => typeof window !== "undefined" && window.innerWidth <= 700;
   const scrollToLatest = () => {
-    if (usesDocumentScroll()) {
-      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" });
-      return;
-    }
     const element = scrollRef.current;
     if (element) element.scrollTo({ top: element.scrollHeight, behavior: "smooth" });
   };
   useEffect(() => {
     if (nearBottomRef.current) requestAnimationFrame(scrollToLatest);
   }, [messages, busy]);
-  useEffect(() => {
-    const handlePageScroll = () => {
-      if (!usesDocumentScroll()) return;
-      const distance = document.documentElement.scrollHeight - window.scrollY - window.innerHeight;
-      nearBottomRef.current = distance < 120;
-      setShowJumpToBottom(distance >= 120);
-    };
-    window.addEventListener("scroll", handlePageScroll, { passive: true });
-    window.addEventListener("resize", handlePageScroll);
-    handlePageScroll();
-    return () => {
-      window.removeEventListener("scroll", handlePageScroll);
-      window.removeEventListener("resize", handlePageScroll);
-    };
-  }, []);
   const handleThreadScroll = () => {
-    if (usesDocumentScroll()) return;
     const element = scrollRef.current;
     if (!element) return;
     const distance = element.scrollHeight - element.scrollTop - element.clientHeight;
@@ -925,13 +904,15 @@ export default function App() {
   const [chatConversations, setChatConversations] = useState([]);
   const [activeConversationId, setActiveConversationId] = useState("");
   const [chatStorageOwner, setChatStorageOwner] = useState("");
+  const initializedChatStorageRef = useRef("");
   useEffect(() => {
+    if (initializedChatStorageRef.current === chatStorageKey) return;
+    initializedChatStorageRef.current = chatStorageKey;
     const legacyChatStorageKey = "aurora-chat-messages:" + String(authSession?.user?.id || "guest");
-    const restored = loadAuroraChatState(localStorage, chatStorageKey, legacyChatStorageKey);
-    const active = restored.conversations.find(item => item.id === restored.activeConversationId) || restored.conversations[0];
-    setChatConversations(restored.conversations);
-    setActiveConversationId(active?.id || "");
-    setMessages(active?.messages || []);
+    const fresh = createFreshAuroraChatState(localStorage, chatStorageKey, legacyChatStorageKey);
+    setChatConversations(fresh.conversations);
+    setActiveConversationId(fresh.activeConversationId);
+    setMessages([]);
     setChatStorageOwner(chatStorageKey);
   }, [chatStorageKey]);
   useEffect(() => {
@@ -2182,7 +2163,7 @@ export default function App() {
             if (!imageUrl) return null;
             let sourceName = "";
             try { sourceName = new URL(sourceUrl).hostname.replace(/^www\./i, ""); } catch {}
-            return { imageUrl, sourceUrl, sourceName, attribution: String(item.attribution || item.creator || item.photographer || "").trim(), license: String(item.license || item.licenseName || "").trim(), publisher: String(item.publisher || item.provider || sourceName || "").trim(), caption: String(item.caption || item.title || "").trim() };
+            return { imageUrl, originalUrl: safeVisualUrl(item.downloadUrl || item.originalUrl || item.original), sourceUrl, sourceName, attribution: String(item.attribution || item.creator || item.photographer || "").trim(), license: String(item.license || item.licenseName || "").trim(), publisher: String(item.publisher || item.provider || sourceName || "").trim(), caption: String(item.caption || item.title || "").trim() };
           }).filter(Boolean);
         } catch (visualSearchError) {
           // Image retrieval is supplementary. Keep the normal assistant explanation flowing.
@@ -2391,6 +2372,7 @@ export default function App() {
           card.publisher ? "publisher: " + card.publisher.replace(/[|;]/g, " ") : "",
           card.license ? "license: " + card.license.replace(/[|;]/g, " ") : "",
           card.sourceUrl ? "source: " + card.sourceUrl : "",
+          card.originalUrl ? "original: " + card.originalUrl : "",
           card.caption ? "caption: " + card.caption.replace(/[|;]/g, " ") : ""
         ].filter(Boolean).join("|");
         return "![" + metadata + "](" + card.imageUrl + ")" +
