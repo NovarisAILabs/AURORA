@@ -21,7 +21,7 @@ function enrichVisualSubject(subject) {
   if (/\bblue sky\b/.test(value)) return "clear blue sky landscape photograph, daytime, natural sunlight";
   if (/\b(sky|clouds?)\b/.test(value) && !/\bblue\b/.test(value)) return subject + " sky photograph, natural daylight";
   if (/\b(sunset|sunrise)\b/.test(value)) return subject + " landscape photograph, warm natural light";
-  if (/\b(diagram|flowchart|process|structure|anatomy)\b/.test(value)) return "clear educational " + subject + " diagram, labelled illustration";
+  if (/\b(diagram|flowchart|process|structure|anatomy)\b/.test(value)) return "clear educational " + subject + ", labelled illustration";
   return subject + " photograph, high-quality natural visual";
 }
 
