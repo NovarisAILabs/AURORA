@@ -705,10 +705,35 @@ function AuroraChatExperience({ messages, conversations = [], activeConversation
   const [showJumpToBottom, setShowJumpToBottom] = useState(false);
   const scrollRef = useRef(null);
   const nearBottomRef = useRef(true);
+  const usesDocumentScroll = () => typeof window !== "undefined" && window.innerWidth <= 700;
+  const scrollToLatest = () => {
+    if (usesDocumentScroll()) {
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" });
+      return;
+    }
+    const element = scrollRef.current;
+    if (element) element.scrollTo({ top: element.scrollHeight, behavior: "smooth" });
+  };
   useEffect(() => {
-    if (scrollRef.current && nearBottomRef.current) scrollRef.current.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+    if (nearBottomRef.current) requestAnimationFrame(scrollToLatest);
   }, [messages, busy]);
+  useEffect(() => {
+    const handlePageScroll = () => {
+      if (!usesDocumentScroll()) return;
+      const distance = document.documentElement.scrollHeight - window.scrollY - window.innerHeight;
+      nearBottomRef.current = distance < 120;
+      setShowJumpToBottom(distance >= 120);
+    };
+    window.addEventListener("scroll", handlePageScroll, { passive: true });
+    window.addEventListener("resize", handlePageScroll);
+    handlePageScroll();
+    return () => {
+      window.removeEventListener("scroll", handlePageScroll);
+      window.removeEventListener("resize", handlePageScroll);
+    };
+  }, []);
   const handleThreadScroll = () => {
+    if (usesDocumentScroll()) return;
     const element = scrollRef.current;
     if (!element) return;
     const distance = element.scrollHeight - element.scrollTop - element.clientHeight;
@@ -716,10 +741,8 @@ function AuroraChatExperience({ messages, conversations = [], activeConversation
     setShowJumpToBottom(distance >= 120);
   };
   const jumpToBottom = () => {
-    const element = scrollRef.current;
-    if (!element) return;
     nearBottomRef.current = true;
-    element.scrollTo({ top: element.scrollHeight, behavior: "smooth" });
+    scrollToLatest();
     setShowJumpToBottom(false);
   };
   const copyAnswer = async (message) => {
