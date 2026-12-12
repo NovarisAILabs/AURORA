@@ -9,7 +9,7 @@ import { classifyAuroraQueuedMessage } from "./core/aurora-smart-task-queue.js";
 import { runAuroraDeepWork } from "./core/aurora-deep-work-engine.js";
 import { readAuroraNdjsonStream } from "./core/aurora-ndjson-stream.js";
 import { prepareAuroraApiMessages } from "./core/aurora-chat-message-guard.js";
-import { createAuroraChatId, loadAuroraChatState, saveAuroraChatState, titleFromMessages } from "./core/aurora-chat-conversations.js";
+import { createAuroraChatId, loadAuroraChatState, saveAuroraChatState } from "./core/aurora-chat-conversations.js";
 import { planAuroraOutput } from "./core/aurora-output-intelligence-engine.js";
 import { validateAuroraVisualBlock, normalizeAuroraVisualResponse, safeVisualUrl, getAuroraProgressiveVisualBlocks } from "./core/aurora-visual-response-engine.js";
 import { AuroraVisualImageCard, AuroraVisualProtocolBlock } from "./components/AuroraVisualResponse.jsx";
@@ -901,7 +901,8 @@ export default function App() {
   const [activeConversationId, setActiveConversationId] = useState("");
   const [chatStorageOwner, setChatStorageOwner] = useState("");
   useEffect(() => {
-    const restored = loadAuroraChatState(localStorage, chatStorageKey);
+    const legacyChatStorageKey = "aurora-chat-messages:" + String(authSession?.user?.id || "guest");
+    const restored = loadAuroraChatState(localStorage, chatStorageKey, legacyChatStorageKey);
     const active = restored.conversations.find(item => item.id === restored.activeConversationId) || restored.conversations[0];
     setChatConversations(restored.conversations);
     setActiveConversationId(active?.id || "");
