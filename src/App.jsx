@@ -11,6 +11,7 @@ import { readAuroraNdjsonStream } from "./core/aurora-ndjson-stream.js";
 import { prepareAuroraApiMessages } from "./core/aurora-chat-message-guard.js";
 import { createAuroraChatId, loadAuroraChatState, saveAuroraChatState, titleFromMessages } from "./core/aurora-chat-conversations.js";
 import { planAuroraOutput } from "./core/aurora-output-intelligence-engine.js";
+import { buildAuroraVisualSearchPrompt } from "./core/aurora-visual-search-intent.js";
 import { validateAuroraVisualBlock, normalizeAuroraVisualResponse, safeVisualUrl, getAuroraProgressiveVisualBlocks } from "./core/aurora-visual-response-engine.js";
 import { AuroraVisualImageCard, AuroraVisualProtocolBlock } from "./components/AuroraVisualResponse.jsx";
 import "./components/AuroraVisualResponse.css";
@@ -178,10 +179,11 @@ function renderInlineText(text, keyPrefix) {
       let citationHost = "";
       try { citationHost = new URL(markdownLink[2]).hostname.replace(/^www\./i, ""); } catch {}
       const favicon = citationHost ? "https://www.google.com/s2/favicons?domain=" + encodeURIComponent(citationHost) + "&sz=32" : "";
-      return <a key={key} className="message-citation-pill" href={markdownLink[2]} target="_blank" rel="noopener noreferrer" title={markdownLink[2]}>
+      const isVisualSource = Boolean(citationHost && markdownLink[1].toLowerCase() === citationHost.toLowerCase());
+      return <a key={key} className={"message-citation-pill" + (isVisualSource ? " message-visual-source" : "")} href={markdownLink[2]} target="_blank" rel="noopener noreferrer" title={markdownLink[2]}>
         {favicon && <img src={favicon} alt="" loading="lazy" referrerPolicy="no-referrer" onError={event => { event.currentTarget.style.visibility = "hidden"; }}/>}
         <span className="message-citation-domain">{citationHost || "Source"}</span>
-        <span className="message-citation-title">{markdownLink[1]}</span>
+        {!isVisualSource && <span className="message-citation-title">{markdownLink[1]}</span>}
       </a>;
     }
     const rawUrl = part.match(/^(https?:\/\/[^\s<>()]+)$/);
@@ -2137,63 +2139,32 @@ export default function App() {
     setNotice("");
     try {
       const visualIntent = !attachmentOverride && (/\b(?:show|find|get|pull|bring|display|give me)\b.{0,65}\b(?:pics?|pictures?|photos?|images?|diagrams?|visual references?|illustrations?)\b|\b(?:a\s+)?(?:pics?|pictures?|photos?|images?|diagrams?)\s+(?:of|for)\b|\b(?:i was told to draw|i was asked to draw|they asked me to draw|my teacher told me to draw|i have to draw|i need to draw|need to draw|help me draw|how do i draw|draw (?:a|an|the)?\s*(?:diagram|picture|sketch)?\s*(?:of)?|drawing of|sketch of)\b/i.test(text));
+      let retrievedVisualCards = [];
       if (visualIntent) {
-        const visualQuery = text
-          .replace(/^\s*(?:aurora[, ]*)?(?:please\s+)?(?:i was told to draw|i was asked to draw|they asked me to draw|my teacher told me to draw|i have to draw|i need to draw|need to draw|help me draw|how do i draw|draw)\s+(?:(?:a|an|the)\s+)?(?:(?:diagram|picture|sketch)\s+(?:of\s+)?)?/i, "")
-          .replace(/^\s*(?:aurora[, ]*)?(?:please\s+)?(?:can you\s+)?(?:show|find|get|pull|bring|display|give me|i need|i want|can i see|let me see|draw)\s+/i, "")
-          .replace(/^\s*(?:a|an|the)\s+/i, "")
-          .replace(/^\s*(?:me\s+)?(?:some\s+)?(?:a\s+)?(?:pics?|pictures?|photos?|images?|diagrams?|visual references?|illustrations?)\s+(?:of|for)\s+/i, "")
-          .replace(/^\s*(?:some\s+)?(?:pics?|pictures?|photos?|images?|diagrams?)\s+(?:of|for)\s+/i, "")
-          .replace(/^\s*(?:a|an|the)\s+/i, "")
-          .replace(/\b(?:pics?|pictures?|photos?|images?|diagrams?|visual references?|illustrations?)\b/ig, " ")
-          .replace(/\b(?:please|for me|thanks?|abeg|oo|na)\b/ig, " ")
-          .replace(/\s+/g, " ").trim() || text;
-        let searchData = {};
-        let imageSearchResponse = await fetch(auroraApiUrl("/api/media-search?type=image&q=" + encodeURIComponent(visualQuery)), { method: "GET", headers: { Accept: "application/json" }, cache: "no-store" });
-        searchData = await imageSearchResponse.json().catch(() => ({}));
-        let results = Array.isArray(searchData.results) ? searchData.results.slice(0, 20) : [];
-        let visualResults = results.filter(item => typeof (item.previewUrl || item.image) === "string" && /^https:\/\//i.test(item.previewUrl || item.image));
-        if (!visualResults.length) {
-          const legacyImageResponse = await fetch(auroraApiUrl("/api/search?type=images&q=" + encodeURIComponent(visualQuery)), { method: "GET", headers: { Accept: "application/json" }, cache: "no-store" });
-          const legacyData = await legacyImageResponse.json().catch(() => ({}));
-          results = Array.isArray(legacyData.results) ? legacyData.results.slice(0, 8) : [];
-          visualResults = results.filter(item => typeof item.image === "string" && /^https:\/\//i.test(item.image));
+        try {
+          const visualQuery = buildAuroraVisualSearchPrompt(text);
+          const imageSearchResponse = await fetch(auroraApiUrl("/api/media-search?type=image&q=" + encodeURIComponent(visualQuery)), { method: "GET", headers: { Accept: "application/json" }, cache: "no-store" });
+          const searchData = await imageSearchResponse.json().catch(() => ({}));
+          let results = Array.isArray(searchData.results) ? searchData.results.slice(0, 20) : [];
+          let visualResults = results.filter(item => typeof (item.previewUrl || item.image) === "string" && /^https:\/\//i.test(item.previewUrl || item.image));
           if (!visualResults.length) {
-            const searchResponse = await fetch(auroraApiUrl("/api/search?q=" + encodeURIComponent(visualQuery)), { method: "GET", headers: { Accept: "application/json" }, cache: "no-store" });
-            const webData = await searchResponse.json().catch(() => ({}));
-            if (!searchResponse.ok && !imageSearchResponse.ok && !legacyImageResponse.ok) throw new Error(webData.error || legacyData.error || searchData.error || "Visual search could not complete.");
-            results = Array.isArray(webData.results) ? webData.results.slice(0, 5) : [];
+            const legacyImageResponse = await fetch(auroraApiUrl("/api/search?type=images&q=" + encodeURIComponent(visualQuery)), { method: "GET", headers: { Accept: "application/json" }, cache: "no-store" });
+            const legacyData = await legacyImageResponse.json().catch(() => ({}));
+            results = Array.isArray(legacyData.results) ? legacyData.results.slice(0, 8) : [];
             visualResults = results.filter(item => typeof item.image === "string" && /^https:\/\//i.test(item.image));
           }
+          retrievedVisualCards = visualResults.slice(0, 4).map(item => {
+            const imageUrl = safeVisualUrl(item.previewUrl || item.image);
+            const sourceUrl = safeVisualUrl(item.pageUrl || item.url || imageUrl);
+            if (!imageUrl) return null;
+            let sourceName = "";
+            try { sourceName = new URL(sourceUrl).hostname.replace(/^www\./i, ""); } catch {}
+            return { imageUrl, sourceUrl, sourceName, attribution: String(item.attribution || item.creator || item.photographer || "").trim(), license: String(item.license || item.licenseName || "").trim(), publisher: String(item.publisher || item.provider || sourceName || "").trim(), caption: String(item.caption || item.title || "").trim() };
+          }).filter(Boolean);
+        } catch (visualSearchError) {
+          // Image retrieval is supplementary. Keep the normal assistant explanation flowing.
+          retrievedVisualCards = [];
         }
-        const cleanLabel = value => String(value || "Visual reference").replace(/[\[\]()|;]/g, " ").replace(/\s+/g, " ").slice(0, 100);
-        const visualCards = visualResults.slice(0, 4).map(item => {
-          const imageUrl = safeVisualUrl(item.previewUrl || item.image);
-          const sourceUrl = safeVisualUrl(item.pageUrl || item.url || imageUrl);
-          if (!imageUrl) return "";
-          const metadata = [
-            item.attribution ? "Attribution: " + cleanLabel(item.attribution) : "",
-            item.provider ? "Publisher: " + cleanLabel(item.provider) : "",
-            item.license ? "License: " + cleanLabel(item.license) : "",
-            item.downloadable && item.downloadUrl ? "Original: " + item.downloadUrl : "",
-            item.mimeType ? "MIME: " + cleanLabel(item.mimeType) : "",
-            item.retrievedAt ? "Retrieved: " + cleanLabel(item.retrievedAt) : "",
-            sourceUrl ? "Source: " + sourceUrl : ""
-          ].filter(Boolean).join(" | ");
-          return "![" + cleanLabel(item.title) + (metadata ? " | " + metadata : "") + "](" + imageUrl + ")" + (sourceUrl ? "\n[Open original source](" + sourceUrl + ")" : "");
-        }).filter(Boolean);
-        const sourceList = results.slice(0, 5).map((item, index) => {
-          const sourceUrl = item.pageUrl || item.url || item.previewUrl || item.image;
-          const provider = item.provider ? " — " + cleanLabel(item.provider) : "";
-          const credit = item.attribution ? " · " + cleanLabel(item.attribution) : "";
-          return (index + 1) + ". [" + cleanLabel(item.title) + "](" + sourceUrl + ")" + provider + credit + (item.snippet ? "\n   " + String(item.snippet).slice(0, 220) : "");
-        }).join("\n\n");
-        const visualReply = visualCards.length
-          ? "I found these visual references online for **" + visualQuery + "**. These are retrieved images from the linked websites, not AI-generated pictures.\n\n" + visualCards.join("\n\n") + "\n\n**Sources**\n" + sourceList
-          : "I found web pages about **" + visualQuery + "**, but they did not provide a safe, usable image preview. I won't invent one. You can open the original results here:\n\n" + sourceList;
-        setMessages(current => [...current, { role: "assistant", content: visualReply }]);
-        if (soundOn || assistantSessionVoiceReplyRef.current) speak(visualReply, { force: assistantSessionVoiceReplyRef.current, assistantSession: assistantSessionVoiceReplyRef.current });
-        return;
       }
       if (!attachmentOverride && /^(?:aurora[, ]*)?(?:review my (?:saved )?routine|review my predictive suggestions|what should i focus on|show predictive suggestions|pause predictive intelligence|resume predictive intelligence|clear predictive history|review my device health|check my device health|show connected predictive sources|snooze latest predictive suggestion|dismiss latest predictive suggestion)$/i.test(text)) {
         const predictive = auroraRuntime.predictive;
@@ -2390,8 +2361,21 @@ export default function App() {
       updateWorkflowStep("deliverable", "completed", parsedArtifact ? "Prepared an artifact preview and editable source." : "Prepared the final response; no artifact preview was requested.");
       const artifact = parsedArtifact ? { ...parsedArtifact, viewMode: artifactOutputMode } : null;
       const visibleReply = artifact ? reply.replace(/<aurora-artifact>\s*[\s\S]*?\s*<\/aurora-artifact>/i, "I have prepared the updated " + (artifact.kind === "web_app" ? "app preview and source files" : artifact.kind + " artifact") + " below. You can inspect, edit and export it here.") : reply;
+      const visualCardMarkup = retrievedVisualCards.map(card => {
+        const metadata = [
+          card.sourceName || "Visual reference",
+          card.attribution ? "attribution: " + card.attribution.replace(/[|;]/g, " ") : "",
+          card.publisher ? "publisher: " + card.publisher.replace(/[|;]/g, " ") : "",
+          card.license ? "license: " + card.license.replace(/[|;]/g, " ") : "",
+          card.sourceUrl ? "source: " + card.sourceUrl : "",
+          card.caption ? "caption: " + card.caption.replace(/[|;]/g, " ") : ""
+        ].filter(Boolean).join("|");
+        return "![" + metadata + "](" + card.imageUrl + ")" +
+          (card.sourceName && card.sourceUrl ? "\n[" + card.sourceName + "](" + card.sourceUrl + ")" : "");
+      }).join("\n\n");
+      const finalVisibleReply = visibleReply + (visualCardMarkup ? "\n\n" + visualCardMarkup : "");
       finishWorkflow("completed");
-      setMessages((current) => { const finalMessage = { id: "aurora-message-" + Date.now().toString(36), role: "assistant", content: visibleReply, visualBlocks: normalizedVisualResponse.blocks, streaming: false, artifact, provider: data.provider || "aurora", model: data.model || "", routing: data.routing || null, agentCollaboration, workflow: workflowSnapshot }; return current.some(item => item.id === networkStreamMessageId) ? current.map(item => item.id === networkStreamMessageId ? { ...finalMessage, id: networkStreamMessageId } : item) : [...current, finalMessage]; });
+      setMessages((current) => { const finalMessage = { id: "aurora-message-" + Date.now().toString(36), role: "assistant", content: finalVisibleReply, visualBlocks: normalizedVisualResponse.blocks, streaming: false, artifact, provider: data.provider || "aurora", model: data.model || "", routing: data.routing || null, agentCollaboration, workflow: workflowSnapshot }; return current.some(item => item.id === networkStreamMessageId) ? current.map(item => item.id === networkStreamMessageId ? { ...finalMessage, id: networkStreamMessageId } : item) : [...current, finalMessage]; });
       if (soundOn || assistantSessionVoiceReplyRef.current) speak(visibleReply, { force: assistantSessionVoiceReplyRef.current, assistantSession: assistantSessionVoiceReplyRef.current });
     } catch (error) {
       if (networkStreamMessageId) setMessages(current => current.filter(item => item.id !== networkStreamMessageId));
