@@ -2889,3 +2889,35 @@ html,body,#root,.app-shell{background-color:#0b0c12;color:#f0eff8}
  .aurora-chat-composer{border-radius:22px}
 }
 @media(prefers-reduced-motion:reduce){.aurora-welcome-modes button{transition:none}.aurora-welcome-modes button:hover{transform:none}}
+
+
+/* Mobile chat: keep the conversation in normal page flow so the whole screen
+   remains swipeable on Android; long messages must not be trapped in a fixed panel. */
+@media (max-width: 700px) {
+  .app-shell { min-height: 100dvh; overflow-x: clip; overflow-y: auto; }
+  .chat-screen {
+    display: block;
+    min-height: 0;
+    height: auto;
+    padding: 12px 12px 26px;
+    overflow: visible;
+  }
+  .chat-column {
+    height: auto;
+    min-height: calc(100dvh - 205px);
+    max-height: none;
+    overflow: visible;
+    border-radius: 18px;
+  }
+  .messages-area {
+    min-height: 260px;
+    max-height: none;
+    overflow: visible;
+    overscroll-behavior: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+  }
+  .chat-composer, .composer-dock, .chat-composer-dock {
+    flex-shrink: 0;
+  }
+}
