@@ -2158,7 +2158,7 @@ export default function App() {
             if (!imageUrl) return null;
             let sourceName = "";
             try { sourceName = new URL(sourceUrl).hostname.replace(/^www\./i, ""); } catch {}
-            return { imageUrl, sourceUrl, sourceName };
+            return { imageUrl, sourceUrl, sourceName, attribution: String(item.attribution || item.creator || item.photographer || "").trim(), license: String(item.license || item.licenseName || "").trim(), publisher: String(item.publisher || item.provider || sourceName || "").trim(), caption: String(item.caption || item.title || "").trim() };
           }).filter(Boolean);
         } catch (visualSearchError) {
           // Image retrieval is supplementary. Keep the normal assistant explanation flowing.
