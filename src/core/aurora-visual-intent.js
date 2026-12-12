@@ -1,6 +1,6 @@
 const VISUAL_ACTION = /\\b(?:show|find|get|pull|bring|display|give me|can i see|let me see|i need|i want|draw|help me draw|how do i draw)\\b/i;
 const VISUAL_NOUN = /\\b(?:pics?|pictures?|photos?|images?|diagrams?|visual references?|illustrations?)\\b/i;
-const FILLER_PREFIX = /^(?:(?:hey aurora|aurora|okay|ok|alright|right|na|naww|now|please|abeg|oya|hi|hello)[\\s,!.]*)+/i;
+const FILLER_PREFIX = /^(?:(?:hey aurora|aurora|okay|ok|alright|right|naww|na|now|please|abeg|oya|hi|hello)[\\s,!.]*)+/i;
 
 function parseAuroraVisualIntent(message) {
   const original = String(message || "").trim();
