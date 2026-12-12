@@ -4,7 +4,7 @@ import { parseAuroraVisualIntent } from "../src/core/aurora-visual-intent.js";
 const cases = [
   ["Okay naww give me a pic of the blue sky", "blue sky"],
   ["Show me pictures of photosynthesis", "photosynthesis"],
-  ["Please find images for the water cycle", "the water cycle"],
+  ["Please find images for the water cycle", "water cycle"],
   ["Aurora, can you show me a diagram of the human heart?", "human heart"],
   ["I want photos of Lagos", "Lagos"]
 ];
