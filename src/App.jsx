@@ -9,6 +9,7 @@ import { classifyAuroraQueuedMessage } from "./core/aurora-smart-task-queue.js";
 import { runAuroraDeepWork } from "./core/aurora-deep-work-engine.js";
 import { readAuroraNdjsonStream } from "./core/aurora-ndjson-stream.js";
 import { prepareAuroraApiMessages } from "./core/aurora-chat-message-guard.js";
+import { createAuroraChatId, loadAuroraChatState, saveAuroraChatState } from "./core/aurora-chat-conversations.js";
 import { planAuroraOutput } from "./core/aurora-output-intelligence-engine.js";
 import { validateAuroraVisualBlock, normalizeAuroraVisualResponse, safeVisualUrl, getAuroraProgressiveVisualBlocks } from "./core/aurora-visual-response-engine.js";
 import { AuroraVisualImageCard, AuroraVisualProtocolBlock } from "./components/AuroraVisualResponse.jsx";
@@ -693,7 +694,7 @@ function BottomNav({ active, onNavigate }) {
   );
 }
 
-function AuroraChatExperience({ messages, draft, setDraft, onDraftChange, onSend, busy, notice, onNewChat, renderMessage, composerRef, onAttach, onVoice, listening, onStop, workflow, onNavigate, onSpeak, onStopSpeech, soundOn, speaking, onToggleSound, onRegenerate }) {
+function AuroraChatExperience({ messages, conversations = [], activeConversationId = "", onSelectConversation, draft, setDraft, onDraftChange, onSend, busy, notice, onNewChat, renderMessage, composerRef, onAttach, onVoice, listening, onStop, workflow, onNavigate, onSpeak, onStopSpeech, soundOn, speaking, onToggleSound, onRegenerate }) {
   const [showHistory, setShowHistory] = useState(false);
   const [showCapabilities, setShowCapabilities] = useState(false);
   const [query, setQuery] = useState("");
@@ -727,7 +728,7 @@ function AuroraChatExperience({ messages, draft, setDraft, onDraftChange, onSend
       setCopiedMessageId("");
     }
   };
-  const recent = messages.filter(item => item.role === "user").map((item,index)=>({id:item.id||index,text:item.content||"Conversation"})).slice(-12).reverse();
+  const recent = conversations.filter(item => item.id !== activeConversationId || item.messages?.length).slice(0, 40);
   const submit = event => { event.preventDefault(); if (draft.trim() && !busy) onSend(); };
   return <section className="aurora-chat-page" aria-label="AURORA chat">
     <header className="aurora-chat-topline">
@@ -739,10 +740,10 @@ function AuroraChatExperience({ messages, draft, setDraft, onDraftChange, onSend
       </div>
     </header>
     {showHistory && <aside className="aurora-chat-history">
-      <div className="aurora-chat-history-head"><strong>In this conversation</strong><button type="button" onClick={()=>setShowHistory(false)} aria-label="Close history"><X size={16}/></button></div>
-      <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search messages…" aria-label="Search conversation"/>
-      {recent.filter(item=>item.text.toLowerCase().includes(query.toLowerCase())).map(item=><button type="button" key={item.id} onClick={()=>setShowHistory(false)}>{item.text.slice(0,90)}</button>)}
-      {!recent.length && <p>Your recent conversations will appear here.</p>}
+      <div className="aurora-chat-history-head"><strong>Your conversations</strong><button type="button" onClick={()=>setShowHistory(false)} aria-label="Close history"><X size={16}/></button></div>
+      <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search chats…" aria-label="Search saved conversations"/>
+      {recent.filter(item=>(item.title || "New chat").toLowerCase().includes(query.toLowerCase()) || (item.messages || []).some(message=>message.role === "user" && message.content.toLowerCase().includes(query.toLowerCase()))).map(item=><button type="button" className={item.id === activeConversationId ? "is-active" : ""} key={item.id} onClick={()=>{onSelectConversation?.(item.id);setShowHistory(false);}}><strong>{item.title || "New chat"}</strong><small>{(item.messages || []).filter(message=>message.role === "user").length} messages · {new Date(item.updatedAt || item.createdAt).toLocaleDateString()}</small></button>)}
+      {!recent.length && <p>Your saved conversations will appear here.</p>}
     </aside>}
     <div className={"aurora-chat-thread"+(messages.length?" has-messages":"")} ref={scrollRef} onScroll={handleThreadScroll}>
       {!messages.length ? <div className="aurora-chat-welcome">
@@ -894,28 +895,43 @@ export default function App() {
   const [selectedProvider, setSelectedProvider] = useState(() => { try { return localStorage.getItem("aurora-selected-model-provider") || "auto"; } catch { return "auto"; } });
   const [selectedModel, setSelectedModel] = useState(() => { try { return localStorage.getItem("aurora-selected-model-id") || ""; } catch { return ""; } });
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
+  const chatStorageKey = "aurora-chat-conversations:v1:" + String(authSession?.user?.id || "guest");
   const [messages, setMessages] = useState([]);
-  const chatStorageKey = "aurora-chat-messages:" + String(authSession?.user?.id || "guest");
+  const [chatConversations, setChatConversations] = useState([]);
+  const [activeConversationId, setActiveConversationId] = useState("");
   const [chatStorageOwner, setChatStorageOwner] = useState("");
   useEffect(() => {
-    let restored = [];
-    try {
-      const saved = JSON.parse(localStorage.getItem(chatStorageKey) || "[]");
-      if (Array.isArray(saved)) restored = saved.filter(item => item && (item.role === "user" || item.role === "assistant") && typeof item.content === "string").slice(-80);
-    } catch {}
-    setMessages(restored);
+    const legacyChatStorageKey = "aurora-chat-messages:" + String(authSession?.user?.id || "guest");
+    const restored = loadAuroraChatState(localStorage, chatStorageKey, legacyChatStorageKey);
+    const active = restored.conversations.find(item => item.id === restored.activeConversationId) || restored.conversations[0];
+    setChatConversations(restored.conversations);
+    setActiveConversationId(active?.id || "");
+    setMessages(active?.messages || []);
     setChatStorageOwner(chatStorageKey);
   }, [chatStorageKey]);
   useEffect(() => {
-    if (chatStorageOwner !== chatStorageKey) return;
-    try {
-      const safeMessages = messages.filter(item => !item.pending).slice(-80).map(item => {
-        const { artifact, ...rest } = item;
-        return rest;
-      });
-      localStorage.setItem(chatStorageKey, JSON.stringify(safeMessages));
-    } catch {}
-  }, [messages, chatStorageKey, chatStorageOwner]);
+    if (chatStorageOwner !== chatStorageKey || !activeConversationId) return;
+    const safeMessages = messages.filter(item => !item.pending).slice(-80).map(item => {
+      const { artifact, ...rest } = item;
+      return rest;
+    });
+    setChatConversations(current => {
+      const now = new Date().toISOString();
+      const existing = current.find(item => item.id === activeConversationId);
+      const conversation = {
+        id: activeConversationId,
+        title: existing?.title && existing.title !== "New chat" ? existing.title : titleFromMessages(safeMessages),
+        createdAt: existing?.createdAt || now,
+        updatedAt: now,
+        messages: safeMessages
+      };
+      return [conversation, ...current.filter(item => item.id !== activeConversationId)].slice(0, 60);
+    });
+  }, [messages, activeConversationId, chatStorageKey, chatStorageOwner]);
+  useEffect(() => {
+    if (chatStorageOwner !== chatStorageKey || !activeConversationId) return;
+    saveAuroraChatState(localStorage, chatStorageKey, { version: 1, activeConversationId, conversations: chatConversations });
+  }, [chatConversations, activeConversationId, chatStorageKey, chatStorageOwner]);
   const [busy, setBusy] = useState(false);
   const [queuedChatTasks, setQueuedChatTasks] = useState([]);
   const activeChatPromptRef = useRef("");
@@ -1636,6 +1652,29 @@ export default function App() {
     } catch {
       setNotice("Couldn't copy automatically. Select and copy the response text instead.");
     }
+  }
+
+  function startNewChat() {
+    if (busy) return;
+    const id = createAuroraChatId();
+    const now = new Date().toISOString();
+    setChatConversations(current => [{ id, title: "New chat", createdAt: now, updatedAt: now, messages: [] }, ...current].slice(0, 60));
+    setActiveConversationId(id);
+    setMessages([]);
+    setDraft("");
+    setNotice("");
+    setPage("home");
+  }
+
+  function openConversation(id) {
+    if (busy) return;
+    const conversation = chatConversations.find(item => item.id === id);
+    if (!conversation) return;
+    setActiveConversationId(conversation.id);
+    setMessages(conversation.messages || []);
+    setDraft("");
+    setNotice("");
+    setPage("home");
   }
 
   function navigate(next) {
@@ -2953,13 +2992,16 @@ export default function App() {
             <motion.div key="aurora-chat" className="aurora-chat-route" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}>
               <AuroraChatExperience
                 messages={messages}
+                conversations={chatConversations}
+                activeConversationId={activeConversationId}
+                onSelectConversation={openConversation}
                 draft={draft}
                 setDraft={setDraft}
                 onDraftChange={handleComposerChange}
                 onSend={() => sendMessage()}
                 busy={busy}
                 notice={notice}
-                onNewChat={() => { if (busy) return; setMessages([]); setDraft(""); setNotice(""); }}
+                onNewChat={startNewChat}
                 onRegenerate={message => { const index = messages.indexOf(message); const previousUserIndex = messages.slice(0, index).map((item, i) => ({ item, i })).reverse().find(entry => entry.item.role === "user")?.i; if (previousUserIndex == null) return; const prompt = messages[previousUserIndex].content; setMessages(current => current.slice(0, previousUserIndex)); sendMessageRef.current?.(prompt); }}
                 renderMessage={message => <>{message.streaming ? <AuroraStreamingFormattedMessage content={String(message.content||"")} visualBlocks={message.visualBlocks || []} onChoice={choice=>sendMessage(choice)} accessToken={authVerified ? authSession?.access_token || "" : ""} onComplete={()=>setMessages(current=>current.map(item=>item.id===message.id?{...item,streaming:false}:item))}/> : <FormattedMessage content={String(message.content||"")} visualBlocks={message.visualBlocks || []} onChoice={choice=>sendMessage(choice)} accessToken={authVerified ? authSession?.access_token || "" : ""}/>}{message.artifact && <div className="aurora-chat-artifact-note">Project preview is available in the workspace.</div>}</>}
                 composerRef={chatComposerRef}

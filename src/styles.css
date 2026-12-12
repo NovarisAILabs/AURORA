@@ -2211,7 +2211,7 @@ main.page-chat .aurora-streaming-cursor { display:inline-block; width:2px; heigh
 .aurora-chat-workdot{animation:auroraChatPulse 1s infinite}
 .aurora-chat-history{position:absolute;z-index:20;right:22px;top:62px;width:min(320px,calc(100vw - 44px));padding:13px;border:1px solid #dfe5e9;border-radius:14px;background:#fff;box-shadow:0 14px 40px rgba(20,35,45,.14);display:grid;gap:8px}
 .aurora-chat-history-head{display:flex;justify-content:space-between;align-items:center}.aurora-chat-history-head button{border:0;background:transparent;color:#60717b}
-.aurora-chat-history input{padding:9px 10px;border:1px solid #e0e6ea;border-radius:9px}.aurora-chat-history>button{padding:9px;text-align:left;border:0;border-radius:8px;background:#f5f7f8;color:#34434d;font-size:12px}.aurora-chat-history p{font-size:12px;color:#75828b}
+.aurora-chat-history input{padding:9px 10px;border:1px solid #e0e6ea;border-radius:9px}.aurora-chat-history>button{padding:9px;text-align:left;border:0;border-radius:8px;background:#f5f7f8;color:#34434d;font-size:12px;display:grid;gap:4px}.aurora-chat-history>button strong{font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.aurora-chat-history>button small{font-size:10px;color:#75828b}.aurora-chat-history>button.is-active{outline:1px solid #8a7bf3;background:#efedff}.aurora-chat-history p{font-size:12px;color:#75828b}
 .aurora-chat-artifact-note{margin-top:12px;padding:12px;border:1px solid #dce7e5;border-radius:12px;background:#f1f7f6;color:#38645f;font-size:12px}
 @media(max-width:700px){
  .aurora-chat-route,.aurora-chat-page{min-height:calc(100dvh - 64px)}
@@ -2458,7 +2458,7 @@ html,body,#root,.app-shell{background-color:#0b0c12;color:#f0eff8}
 .aurora-chat-composer{border-color:rgba(190,194,220,.18)!important}
 .aurora-chat-composer-tools button,.aurora-chat-composer-hint{color:#a5a8ba!important}
 .aurora-chat-history{color:#e5e4ef!important}
-.aurora-chat-history>button{background:#202333!important;color:#e5e4ef!important}
+.aurora-chat-history>button{background:#202333!important;color:#e5e4ef!important}.aurora-chat-history>button small{color:#a5a8ba!important}.aurora-chat-history>button.is-active{background:#302b4b!important;outline-color:#a99cff}
 .aurora-chat-history input{border-color:rgba(190,194,220,.18)!important}
 .aurora-chat-answer .message-table-wrap,.aurora-chat-answer .structured-visual,
 .aurora-chat-answer .message-checklist{background:#151722!important;border-color:rgba(190,194,220,.14)!important;color:#e5e4ef!important}
