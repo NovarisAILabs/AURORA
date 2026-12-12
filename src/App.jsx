@@ -2360,10 +2360,18 @@ export default function App() {
       updateWorkflowStep("deliverable", "completed", parsedArtifact ? "Prepared an artifact preview and editable source." : "Prepared the final response; no artifact preview was requested.");
       const artifact = parsedArtifact ? { ...parsedArtifact, viewMode: artifactOutputMode } : null;
       const visibleReply = artifact ? reply.replace(/<aurora-artifact>\s*[\s\S]*?\s*<\/aurora-artifact>/i, "I have prepared the updated " + (artifact.kind === "web_app" ? "app preview and source files" : artifact.kind + " artifact") + " below. You can inspect, edit and export it here.") : reply;
-      const visualCardMarkup = retrievedVisualCards.map((card, index) =>
-        "![" + (card.sourceName || "Visual reference") + "](" + card.imageUrl + ")" +
-        (card.sourceName && card.sourceUrl ? "\n[" + card.sourceName + "](" + card.sourceUrl + ")" : "")
-      ).join("\n\n");
+      const visualCardMarkup = retrievedVisualCards.map(card => {
+        const metadata = [
+          card.sourceName || "Visual reference",
+          card.attribution ? "attribution: " + card.attribution.replace(/[|;]/g, " ") : "",
+          card.publisher ? "publisher: " + card.publisher.replace(/[|;]/g, " ") : "",
+          card.license ? "license: " + card.license.replace(/[|;]/g, " ") : "",
+          card.sourceUrl ? "source: " + card.sourceUrl : "",
+          card.caption ? "caption: " + card.caption.replace(/[|;]/g, " ") : ""
+        ].filter(Boolean).join("|");
+        return "![" + metadata + "](" + card.imageUrl + ")" +
+          (card.sourceName && card.sourceUrl ? "\n[" + card.sourceName + "](" + card.sourceUrl + ")" : "");
+      }).join("\n\n");
       const finalVisibleReply = visibleReply + (visualCardMarkup ? "\n\n" + visualCardMarkup : "");
       finishWorkflow("completed");
       setMessages((current) => { const finalMessage = { id: "aurora-message-" + Date.now().toString(36), role: "assistant", content: finalVisibleReply, visualBlocks: normalizedVisualResponse.blocks, streaming: false, artifact, provider: data.provider || "aurora", model: data.model || "", routing: data.routing || null, agentCollaboration, workflow: workflowSnapshot }; return current.some(item => item.id === networkStreamMessageId) ? current.map(item => item.id === networkStreamMessageId ? { ...finalMessage, id: networkStreamMessageId } : item) : [...current, finalMessage]; });
