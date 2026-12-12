@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createAuroraChatId, loadAuroraChatState, saveAuroraChatState } from "../src/core/aurora-chat-conversations.js";
+import { createAuroraChatId, createFreshAuroraChatState, loadAuroraChatState, saveAuroraChatState } from "../src/core/aurora-chat-conversations.js";
 
 class MemoryStorage {
   constructor() { this.values = new Map(); }
@@ -29,6 +29,13 @@ assert.equal(restored.activeConversationId, secondId);
 assert.equal(restored.conversations.length, 2);
 assert.equal(restored.conversations.find(item => item.id === migrated.activeConversationId).messages[0].content, "Why does the sky look blue?");
 assert.equal(restored.conversations.find(item => item.id === secondId).messages.length, 0);
+
+const freshSession = createFreshAuroraChatState(storage, key);
+assert.notEqual(freshSession.activeConversationId, secondId);
+assert.equal(freshSession.conversations[0].id, freshSession.activeConversationId);
+assert.equal(freshSession.conversations[0].messages.length, 0);
+assert.equal(freshSession.conversations.some(item => item.id === migrated.activeConversationId && item.messages.length === 2), true);
+assert.equal(freshSession.conversations.some(item => item.id === secondId), true);
 
 const invalid = { version: 1, activeConversationId: "missing", conversations: [{ id: "valid", title: "Saved", messages: [{ role: "system", content: "hidden" }, { role: "user", content: "Hello" }] }] };
 storage.setItem(key, JSON.stringify(invalid));
