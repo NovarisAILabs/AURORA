@@ -2361,7 +2361,7 @@ export default function App() {
       const artifact = parsedArtifact ? { ...parsedArtifact, viewMode: artifactOutputMode } : null;
       const visibleReply = artifact ? reply.replace(/<aurora-artifact>\s*[\s\S]*?\s*<\/aurora-artifact>/i, "I have prepared the updated " + (artifact.kind === "web_app" ? "app preview and source files" : artifact.kind + " artifact") + " below. You can inspect, edit and export it here.") : reply;
       const visualCardMarkup = retrievedVisualCards.map((card, index) =>
-        "![" + (card.sourceName || "Visual reference") + "](“ + card.imageUrl + “)" +
+        "![" + (card.sourceName || "Visual reference") + "](" + card.imageUrl + ")" +
         (card.sourceName && card.sourceUrl ? "\n[" + card.sourceName + "](" + card.sourceUrl + ")" : "")
       ).join("\n\n");
       const finalVisibleReply = visibleReply + (visualCardMarkup ? "\n\n" + visualCardMarkup : "");
