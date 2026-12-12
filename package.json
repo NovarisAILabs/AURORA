@@ -70,6 +70,7 @@
     "test:aurora-smart-task-queue": "node scripts/test-aurora-smart-task-queue.mjs",
     "test:aurora-deep-work": "node scripts/test-aurora-deep-work-engine.mjs",
     "test:aurora-chat-message-guard": "node scripts/test-aurora-chat-message-guard.mjs",
+    "test:aurora-chat-conversations": "node scripts/test-aurora-chat-conversations.mjs",
     "aurora:media": "npm --prefix cloudflare/aurora-api run media --",
     "aurora:media:providers": "npm --prefix cloudflare/aurora-api run media:providers",
     "aurora:media:doctor": "npm --prefix cloudflare/aurora-api run media:doctor",
