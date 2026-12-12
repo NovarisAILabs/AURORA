@@ -2534,6 +2534,8 @@ html,body,#root,.app-shell{background-color:#0b0c12;color:#f0eff8}
 .message-citation-pill img{width:15px;height:15px;flex:none;border-radius:50%;object-fit:contain;background:#fff}
 .message-citation-domain{font-weight:650;color:#6d8b9d;flex:none}
 .message-citation-title{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.message-rich-content .message-visual-source{font-size:.68em;padding:2px 7px 2px 5px;gap:4px;opacity:.78;vertical-align:baseline}
+.message-visual-source img{width:12px;height:12px}
 .message-sources{margin:12px 0 4px;border:1px solid rgba(125,160,185,.18);border-radius:12px;background:rgba(120,150,170,.045);overflow:hidden}
 .message-sources summary{display:flex;align-items:center;gap:8px;padding:9px 11px;cursor:pointer;list-style:none;font-size:11px;color:inherit}
 .message-sources summary::-webkit-details-marker{display:none}
