@@ -30,10 +30,13 @@ function titleFromMessages(messages) {
 }
 function createAuroraChatId() { return makeId(); }
 
-function loadAuroraChatState(storage, key) {
+function loadAuroraChatState(storage, key, legacyKey = "") {
   const timestamp = new Date().toISOString();
   let saved = null;
-  try { saved = JSON.parse(storage?.getItem(key) || "null"); } catch {}
+  try {
+    const raw = storage?.getItem(key) || (legacyKey ? storage?.getItem(legacyKey) : null);
+    saved = JSON.parse(raw || "null");
+  } catch {}
   if (saved?.version === VERSION && Array.isArray(saved.conversations)) {
     const conversations = saved.conversations.map(cleanConversation).filter(Boolean).slice(0, MAX_CONVERSATIONS);
     const active = conversations.some(item => item.id === saved.activeConversationId)
