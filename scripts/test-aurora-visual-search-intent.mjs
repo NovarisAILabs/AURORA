@@ -12,7 +12,7 @@ assert.equal(
 );
 assert.equal(
   buildAuroraVisualSearchPrompt("Can you find me an image of the human heart diagram?"),
-  "clear educational human heart diagram diagram, labelled illustration"
+  "clear educational human heart diagram, labelled illustration"
 );
 assert.ok(!buildAuroraVisualSearchPrompt("Okay naww give me a pic of the blue sky").includes("Okay"));
 console.log("AURORA semantic visual search tests passed.");
