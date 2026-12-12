@@ -11,6 +11,7 @@ import { readAuroraNdjsonStream } from "./core/aurora-ndjson-stream.js";
 import { prepareAuroraApiMessages } from "./core/aurora-chat-message-guard.js";
 import { createAuroraChatId, loadAuroraChatState, saveAuroraChatState, titleFromMessages } from "./core/aurora-chat-conversations.js";
 import { planAuroraOutput } from "./core/aurora-output-intelligence-engine.js";
+import { buildAuroraVisualSearchPrompt } from "./core/aurora-visual-search-intent.js";
 import { validateAuroraVisualBlock, normalizeAuroraVisualResponse, safeVisualUrl, getAuroraProgressiveVisualBlocks } from "./core/aurora-visual-response-engine.js";
 import { AuroraVisualImageCard, AuroraVisualProtocolBlock } from "./components/AuroraVisualResponse.jsx";
 import "./components/AuroraVisualResponse.css";
@@ -2138,16 +2139,7 @@ export default function App() {
     try {
       const visualIntent = !attachmentOverride && (/\b(?:show|find|get|pull|bring|display|give me)\b.{0,65}\b(?:pics?|pictures?|photos?|images?|diagrams?|visual references?|illustrations?)\b|\b(?:a\s+)?(?:pics?|pictures?|photos?|images?|diagrams?)\s+(?:of|for)\b|\b(?:i was told to draw|i was asked to draw|they asked me to draw|my teacher told me to draw|i have to draw|i need to draw|need to draw|help me draw|how do i draw|draw (?:a|an|the)?\s*(?:diagram|picture|sketch)?\s*(?:of)?|drawing of|sketch of)\b/i.test(text));
       if (visualIntent) {
-        const visualQuery = text
-          .replace(/^\s*(?:aurora[, ]*)?(?:please\s+)?(?:i was told to draw|i was asked to draw|they asked me to draw|my teacher told me to draw|i have to draw|i need to draw|need to draw|help me draw|how do i draw|draw)\s+(?:(?:a|an|the)\s+)?(?:(?:diagram|picture|sketch)\s+(?:of\s+)?)?/i, "")
-          .replace(/^\s*(?:aurora[, ]*)?(?:please\s+)?(?:can you\s+)?(?:show|find|get|pull|bring|display|give me|i need|i want|can i see|let me see|draw)\s+/i, "")
-          .replace(/^\s*(?:a|an|the)\s+/i, "")
-          .replace(/^\s*(?:me\s+)?(?:some\s+)?(?:a\s+)?(?:pics?|pictures?|photos?|images?|diagrams?|visual references?|illustrations?)\s+(?:of|for)\s+/i, "")
-          .replace(/^\s*(?:some\s+)?(?:pics?|pictures?|photos?|images?|diagrams?)\s+(?:of|for)\s+/i, "")
-          .replace(/^\s*(?:a|an|the)\s+/i, "")
-          .replace(/\b(?:pics?|pictures?|photos?|images?|diagrams?|visual references?|illustrations?)\b/ig, " ")
-          .replace(/\b(?:please|for me|thanks?|abeg|oo|na)\b/ig, " ")
-          .replace(/\s+/g, " ").trim() || text;
+        const visualQuery = buildAuroraVisualSearchPrompt(text)
         let searchData = {};
         let imageSearchResponse = await fetch(auroraApiUrl("/api/media-search?type=image&q=" + encodeURIComponent(visualQuery)), { method: "GET", headers: { Accept: "application/json" }, cache: "no-store" });
         searchData = await imageSearchResponse.json().catch(() => ({}));
@@ -2189,8 +2181,8 @@ export default function App() {
           return (index + 1) + ". [" + cleanLabel(item.title) + "](" + sourceUrl + ")" + provider + credit + (item.snippet ? "\n   " + String(item.snippet).slice(0, 220) : "");
         }).join("\n\n");
         const visualReply = visualCards.length
-          ? "I found these visual references online for **" + visualQuery + "**. These are retrieved images from the linked websites, not AI-generated pictures.\n\n" + visualCards.join("\n\n") + "\n\n**Sources**\n" + sourceList
-          : "I found web pages about **" + visualQuery + "**, but they did not provide a safe, usable image preview. I won't invent one. You can open the original results here:\n\n" + sourceList;
+          ? "Here are some visual references for your request. These are images retrieved from their original websites, not AI-generated pictures.\n\n" + visualCards.join("\n\n") + "\n\n**Image sources**\n" + sourceList
+          : "I couldn't find a suitable image preview for that request this time. I won't show unrelated results or invent an image.";
         setMessages(current => [...current, { role: "assistant", content: visualReply }]);
         if (soundOn || assistantSessionVoiceReplyRef.current) speak(visualReply, { force: assistantSessionVoiceReplyRef.current, assistantSession: assistantSessionVoiceReplyRef.current });
         return;
