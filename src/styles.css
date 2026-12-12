@@ -2923,3 +2923,239 @@ html,body,#root,.app-shell{background-color:#0b0c12;color:#f0eff8}
     flex-shrink: 0;
   }
 }
+
+
+/* Android mobile scroll recovery — the active route is .aurora-chat-page,
+   not the legacy .chat-screen/.messages-area workspace. Keep the document
+   as the vertical scroll owner so WebView gestures are never trapped. */
+@media (max-width: 700px) {
+  html, body, #root {
+    height: auto !important;
+    min-height: 100% !important;
+    overflow-x: clip !important;
+    overflow-y: auto !important;
+    overscroll-behavior-y: auto !important;
+  }
+  body {
+    position: relative !important;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y pinch-zoom;
+  }
+  .app-shell {
+    height: auto !important;
+    min-height: 100dvh !important;
+    padding-bottom: calc(92px + env(safe-area-inset-bottom)) !important;
+    overflow-x: clip !important;
+    overflow-y: visible !important;
+    touch-action: pan-y pinch-zoom;
+  }
+  .main-layout.page-home {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+  .aurora-chat-route {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    touch-action: pan-y pinch-zoom;
+  }
+  .aurora-chat-page {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: calc(100dvh - 70px) !important;
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 0 12px 14px !important;
+    touch-action: pan-y pinch-zoom;
+  }
+  .aurora-chat-thread {
+    display: block !important;
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    overscroll-behavior-y: auto !important;
+    -webkit-overflow-scrolling: auto !important;
+    touch-action: pan-y pinch-zoom !important;
+  }
+  .aurora-chat-welcome {
+    margin: 0 auto !important;
+    padding-top: clamp(38px, 8vh, 72px) !important;
+    padding-bottom: 28px !important;
+  }
+  .aurora-chat-messages {
+    padding-top: 22px !important;
+    padding-bottom: 28px !important;
+  }
+  .aurora-chat-composer-dock {
+    position: relative !important;
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    margin-top: auto !important;
+    padding-bottom: max(8px, env(safe-area-inset-bottom)) !important;
+  }
+  .aurora-chat-history {
+    position: absolute !important;
+    max-height: min(55dvh, 420px) !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* AURORA Android/mobile scroll repair (document-flow mode).
+   The former inner flex scroller relied on a min-height-only parent. On phones,
+   the document now owns vertical scrolling; desktop keeps its inner scroller. */
+@media (max-width:700px) {
+  html {
+    height:auto !important; min-height:100% !important;
+    overflow-x:hidden !important; overflow-y:auto !important;
+    overscroll-behavior-y:auto !important;
+  }
+  body, #root {
+    height:auto !important; min-height:100% !important;
+    overflow-x:hidden !important; overflow-y:visible !important;
+  }
+  body { touch-action:pan-y !important; }
+  #root, .app-shell {
+    height:auto !important; min-height:100svh !important;
+    overflow-x:clip !important; overflow-y:visible !important;
+  }
+  .app-shell { padding-bottom:calc(96px + env(safe-area-inset-bottom)) !important; }
+  .main-layout.page-home {
+    width:100% !important; max-width:none !important; height:auto !important;
+    min-height:0 !important; margin:0 !important; padding:0 !important;
+    overflow:visible !important;
+  }
+  .aurora-chat-route {
+    display:block !important; width:100% !important; height:auto !important;
+    min-height:calc(100svh - 70px) !important; overflow:visible !important;
+  }
+  .aurora-chat-page {
+    display:flex !important; flex-direction:column !important;
+    width:100% !important; height:auto !important;
+    min-height:calc(100svh - 145px) !important; max-height:none !important;
+    margin:0 auto !important;
+    padding:0 12px calc(18px + env(safe-area-inset-bottom)) !important;
+    overflow:visible !important;
+  }
+  .aurora-chat-thread {
+    display:block !important; flex:0 0 auto !important;
+    width:100% !important; height:auto !important; min-height:0 !important;
+    max-height:none !important; overflow:visible !important;
+    overflow-x:hidden !important; overflow-y:visible !important;
+    touch-action:pan-y !important; overscroll-behavior-y:auto !important;
+    -webkit-overflow-scrolling:auto !important;
+  }
+  .aurora-chat-welcome { margin:0 auto !important; padding-top:clamp(42px,9svh,82px) !important; }
+  .aurora-chat-messages { width:100% !important; max-width:100% !important; padding:22px 0 30px !important; }
+  .aurora-chat-composer-dock {
+    position:sticky !important; z-index:12 !important;
+    bottom:calc(78px + env(safe-area-inset-bottom)) !important;
+    flex:none !important; width:100% !important; margin-top:auto !important;
+    padding:12px 0 8px !important;
+    background:linear-gradient(180deg,rgba(11,12,18,0),rgba(11,12,18,.96) 22%) !important;
+  }
+  .aurora-chat-composer { width:100% !important; box-sizing:border-box !important; }
+  .aurora-chat-jump-bottom {
+    position:fixed !important; z-index:30 !important;
+    bottom:calc(92px + env(safe-area-inset-bottom)) !important;
+  }
+}
+
+/* Android/mobile chat scroll repair: use the document as the vertical scroller.
+   Desktop keeps its existing contained conversation scroller. */
+@media (max-width:700px) {
+  html, body, #root {
+    height:auto !important;
+    min-height:100% !important;
+    overflow-x:hidden !important;
+    overflow-y:auto !important;
+    overscroll-behavior-y:auto !important;
+  }
+  body { touch-action:pan-y !important; }
+  #root, .app-shell {
+    height:auto !important;
+    min-height:100svh !important;
+    overflow-x:clip !important;
+    overflow-y:visible !important;
+  }
+  .app-shell {
+    padding-bottom:calc(96px + env(safe-area-inset-bottom)) !important;
+  }
+  .main-layout.page-home {
+    width:100% !important;
+    max-width:none !important;
+    height:auto !important;
+    min-height:0 !important;
+    margin:0 !important;
+    padding:0 !important;
+    overflow:visible !important;
+  }
+  .aurora-chat-route {
+    display:block !important;
+    width:100% !important;
+    height:auto !important;
+    min-height:calc(100svh - 70px) !important;
+    overflow:visible !important;
+  }
+  .aurora-chat-page {
+    display:flex !important;
+    flex-direction:column !important;
+    width:100% !important;
+    height:auto !important;
+    min-height:calc(100svh - 145px) !important;
+    max-height:none !important;
+    margin:0 auto !important;
+    padding:0 12px calc(18px + env(safe-area-inset-bottom)) !important;
+    overflow:visible !important;
+  }
+  .aurora-chat-thread {
+    display:block !important;
+    flex:0 0 auto !important;
+    width:100% !important;
+    height:auto !important;
+    min-height:0 !important;
+    max-height:none !important;
+    overflow:visible !important;
+    overflow-x:hidden !important;
+    overflow-y:visible !important;
+    touch-action:pan-y !important;
+    overscroll-behavior-y:auto !important;
+    -webkit-overflow-scrolling:auto !important;
+  }
+  .aurora-chat-welcome {
+    margin:0 auto !important;
+    padding-top:clamp(42px,9svh,82px) !important;
+  }
+  .aurora-chat-messages {
+    width:100% !important;
+    max-width:100% !important;
+    padding:22px 0 30px !important;
+  }
+  .aurora-chat-composer-dock {
+    position:sticky !important;
+    z-index:12 !important;
+    bottom:calc(78px + env(safe-area-inset-bottom)) !important;
+    flex:none !important;
+    width:100% !important;
+    margin-top:auto !important;
+    padding:12px 0 8px !important;
+    background:linear-gradient(180deg,rgba(11,12,18,0),rgba(11,12,18,.96) 22%) !important;
+  }
+  .aurora-chat-composer {
+    width:100% !important;
+    box-sizing:border-box !important;
+  }
+  .aurora-chat-jump-bottom {
+    position:fixed !important;
+    z-index:30 !important;
+    bottom:calc(92px + env(safe-area-inset-bottom)) !important;
+  }
+}
