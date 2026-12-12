@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
 const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
 
-assert.match(css, /@media\s*\(max-width:\s*700px\)[\s\S]*?html,\s*body,\s*#root\s*\{[\s\S]*?overflow-y:auto\s*!important/);
+assert.match(css, /@media\s*\(max-width:\s*700px\)[\s\S]*?html\s*\{[\s\S]*?overflow-y:auto\s*!important/);\nassert.match(css, /body,\s*#root\s*\{[\s\S]*?overflow-y:visible\s*!important/);
 assert.match(css, /\.main-layout\.page-home\s*\{[\s\S]*?overflow:visible\s*!important/);
 assert.match(css, /\.aurora-chat-thread\s*\{[\s\S]*?overflow:visible\s*!important/);
 assert.match(css, /\.aurora-chat-composer-dock\s*\{[\s\S]*?position:sticky\s*!important/);
