@@ -3159,3 +3159,133 @@ html,body,#root,.app-shell{background-color:#0b0c12;color:#f0eff8}
     bottom:calc(92px + env(safe-area-inset-bottom)) !important;
   }
 }
+
+
+/* AURORA contained chat workspace: fixed app shell, independent message scroller, anchored composer. */
+.app-shell:has(.main-layout.page-home) {
+  height:100dvh !important;
+  min-height:100dvh !important;
+  overflow:hidden !important;
+  padding-bottom:0 !important;
+}
+.main-layout.page-home {
+  height:calc(100dvh - 68px - 88px) !important;
+  min-height:0 !important;
+  max-height:calc(100dvh - 68px - 88px) !important;
+  overflow:hidden !important;
+}
+.aurora-chat-route {
+  display:flex !important;
+  width:100% !important;
+  height:100% !important;
+  min-height:0 !important;
+  max-height:100% !important;
+  overflow:hidden !important;
+}
+.aurora-chat-page {
+  display:flex !important;
+  flex-direction:column !important;
+  height:100% !important;
+  min-height:0 !important;
+  max-height:100% !important;
+  overflow:hidden !important;
+  padding-bottom:8px !important;
+}
+.aurora-chat-topline { flex:0 0 auto !important; }
+.aurora-chat-thread {
+  display:block !important;
+  flex:1 1 auto !important;
+  min-height:0 !important;
+  height:auto !important;
+  max-height:none !important;
+  overflow-x:hidden !important;
+  overflow-y:auto !important;
+  overscroll-behavior-y:contain !important;
+  -webkit-overflow-scrolling:touch !important;
+  touch-action:pan-y !important;
+}
+.aurora-chat-messages { min-height:min-content; }
+.aurora-chat-composer-dock {
+  position:relative !important;
+  inset:auto !important;
+  z-index:12 !important;
+  flex:0 0 auto !important;
+  width:min(100%,800px) !important;
+  margin:0 auto !important;
+  padding:10px 0 max(8px,env(safe-area-inset-bottom)) !important;
+  background:linear-gradient(180deg,rgba(11,12,18,0),#0b0c12 22%) !important;
+}
+.aurora-chat-jump-bottom {
+  position:absolute !important;
+  z-index:20 !important;
+  right:24px !important;
+  bottom:calc(100px + env(safe-area-inset-bottom)) !important;
+}
+.aurora-chat-history {
+  position:absolute !important;
+  top:62px !important;
+  max-height:min(55dvh,420px) !important;
+  overflow-y:auto !important;
+  overscroll-behavior:contain !important;
+}
+@media (max-width:700px) {
+  .app-shell:has(.main-layout.page-home) {
+    height:100dvh !important;
+    min-height:100dvh !important;
+    overflow:hidden !important;
+    padding-bottom:0 !important;
+  }
+  .main-layout.page-home {
+    height:calc(100dvh - 62px - 84px) !important;
+    min-height:0 !important;
+    max-height:calc(100dvh - 62px - 84px) !important;
+    overflow:hidden !important;
+    margin:0 !important;
+  }
+  .aurora-chat-route,.aurora-chat-page {
+    height:100% !important;
+    min-height:0 !important;
+    max-height:100% !important;
+    overflow:hidden !important;
+  }
+  .aurora-chat-page { padding:0 12px 4px !important; }
+  .aurora-chat-topline {
+    position:relative !important;
+    top:auto !important;
+    z-index:15 !important;
+    height:51px !important;
+    min-height:51px !important;
+  }
+  .aurora-chat-thread {
+    display:block !important;
+    flex:1 1 0 !important;
+    min-height:0 !important;
+    height:auto !important;
+    max-height:none !important;
+    overflow-x:hidden !important;
+    overflow-y:auto !important;
+    overscroll-behavior-y:contain !important;
+    -webkit-overflow-scrolling:touch !important;
+    touch-action:pan-y !important;
+  }
+  .aurora-chat-messages { padding:18px 0 24px !important; }
+  .aurora-chat-composer-dock {
+    position:relative !important;
+    bottom:auto !important;
+    flex:0 0 auto !important;
+    width:100% !important;
+    margin:0 !important;
+    padding:8px 0 max(8px,env(safe-area-inset-bottom)) !important;
+    background:linear-gradient(180deg,rgba(11,12,18,0),#0b0c12 18%) !important;
+  }
+  .aurora-chat-composer { width:100% !important; }
+  .aurora-chat-jump-bottom {
+    position:absolute !important;
+    right:18px !important;
+    bottom:calc(104px + env(safe-area-inset-bottom)) !important;
+  }
+  .aurora-chat-history { top:56px !important; right:8px !important; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .aurora-chat-thread { scroll-behavior:auto !important; }
+}
