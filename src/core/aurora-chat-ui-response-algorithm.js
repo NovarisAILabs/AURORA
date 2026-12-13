@@ -34,6 +34,32 @@ export function prepareAuroraChatUIResponse(content = "", visualBlocks = [], opt
     if (block) { extracted.push({ ...block, afterParagraph: text.slice(0, match.index).split(/\n\s*\n/).filter(Boolean).length }); ranges.push([match.index, match.index + match[0].length]); }
   }
   for (let i = ranges.length - 1; i >= 0; i--) text = text.slice(0, ranges[i][0]) + text.slice(ranges[i][1]);
+  // Some providers emit bare JSON instead of a fenced block. Only extract a
+  // balanced object whose top-level type belongs to AURORA's visual protocol.
+  const bareRanges = [];
+  let inString = false, escaped = false, depth = 0, start = -1;
+  for (let i = 0; i < text.length && extracted.length < MAX_CANDIDATES; i++) {
+    const ch = text[i];
+    if (inString) { if (escaped) escaped = false; else if (ch === "\\\\") escaped = true; else if (ch === '"') inString = false; continue; }
+    if (ch === '"') { inString = true; continue; }
+    if (ch === "{" && depth === 0) {
+      const tail = text.slice(i, i + 100);
+      if (!/^\\{\\s*"type"\\s*:\\s*"/.test(tail)) continue;
+      start = i; depth = 1; continue;
+    }
+    if (start >= 0) {
+      if (ch === "{") depth++;
+      else if (ch === "}") {
+        depth--;
+        if (depth === 0) {
+          const block = tryVisualObject(text.slice(start, i + 1));
+          if (block) { extracted.push({ ...block, afterParagraph: text.slice(0, start).split(/\\n\\s*\\n/).filter(Boolean).length }); bareRanges.push([start, i + 1]); }
+          start = -1;
+        }
+      }
+    }
+  }
+  for (let i = bareRanges.length - 1; i >= 0; i--) text = text.slice(0, bareRanges[i][0]) + text.slice(bareRanges[i][1]);
   const supplied = normalizeAuroraVisualResponse({ text: "", ui: Array.isArray(visualBlocks) ? visualBlocks : [] }).blocks;
   const combined = [...supplied, ...extracted].slice(0, 40);
   const outputPlan = planAuroraOutput(text, options);
