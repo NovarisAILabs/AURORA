@@ -15,6 +15,11 @@ const result = prepareAuroraChatUIResponse(reply);
 assert.equal(result.visualBlocks.length, 1);
 assert.equal(result.visualBlocks[0].type, "diagram");
 assert.equal(result.visualBlocks[0].steps.length, 3);
+assert.equal(result.visualBlocks[0].afterParagraph, 1, "visuals should retain their paragraph anchor");
+assert.equal(result.text.trim().split(/\\n\\s*\\n/).length, 2, "the text before and after a visual must both survive extraction");
+const unanchored = prepareAuroraChatUIResponse("First paragraph.\\n\\nSecond paragraph.", [{ type: "status", title: "Supporting status", status: "info" }]);
+assert.equal(unanchored.visualBlocks[0].afterParagraph, 1000, "unanchored visuals should be deferred to the end, not replace the opening text");
+
 assert.match(result.text, /Here is the workflow/);
 assert.match(result.text, /AURORA renders this/);
 assert.doesNotMatch(result.text, /\x60{3}json/);
