@@ -54,7 +54,7 @@ assert.match(appSource, /getAuroraProgressiveVisualBlocks\\(pendingVisualBlocks,
 assert.doesNotMatch(appSource, /getAuroraProgressiveVisualBlocks\\(pendingVisualBlocks, position, !isStreaming\\)/, "completed responses must not flush visuals before all text");
 const visualStylesSource = readFileSync(new URL("../src/components/AuroraVisualResponse.css", import.meta.url), "utf8");
 assert.match(visualStylesSource, /Cards are supporting content: keep them inside the chat column and proportionate/);
-assert.match((await readFileSync(new URL("../src/components/AuroraVisualResponse.css", import.meta.url), "utf8")), /width:min\\(100%,680px\\)/);
+assert.match(visualStylesSource, /width:min\\(100%,680px\\)/);
 
 assert.equal(validateAuroraVisualBlock({type:"metrics",title:"Summary",metrics:[{label:"Count",value:4}]}).value.metrics[0].value, "4");
 assert.equal(validateAuroraVisualBlock({type:"status",title:"Update",status:"stale"}).value.status, "stale");
