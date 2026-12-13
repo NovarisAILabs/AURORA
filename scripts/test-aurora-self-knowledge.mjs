@@ -11,7 +11,7 @@ const runtime = {
 const context = buildAuroraSelfKnowledgeContext(runtime);
 assert.match(context, /Product name: AURORA/);
 assert.match(context, /PERSONAL INTELLIGENCE/);
-assert.match(context, /do not invent an expansion/);
+assert.match(context, /never invent an expansion/);
 assert.match(context, /Novaris AI Labs/);
 assert.match(context, /Tools \/ Explore/);
 assert.match(context, /task.create/);
