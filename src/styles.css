@@ -3311,3 +3311,5 @@ html,body,#root,.app-shell{background-color:#0b0c12;color:#f0eff8}
 .message-internal-navigation{margin:2px 3px;padding:5px 10px;color:#c9c1ff;background:rgba(126,111,255,.1);vertical-align:middle}
 @media(max-width:700px){.aurora-chat-topline{gap:8px}.aurora-chat-brand-group{gap:8px}.aurora-chat-brand-copy small{font-size:7px;letter-spacing:.04em}.aurora-chat-shortcuts{gap:4px}.aurora-chat-shortcuts button{padding:7px 8px;font-size:10px}.aurora-chat-shortcuts button svg{width:13px;height:13px}}
 @media(max-width:420px){.aurora-chat-brand-divider,.aurora-chat-current-page{display:none}.aurora-chat-brand-copy small{max-width:130px;overflow:hidden;text-overflow:ellipsis}.aurora-chat-shortcuts button{padding:7px}.aurora-chat-shortcuts button svg{display:none}}
+
+.aurora-chat-mark img{display:block;width:27px;height:27px;object-fit:contain;filter:drop-shadow(0 0 9px rgba(147,137,255,.35))}
