@@ -4,7 +4,7 @@ import { App as CapacitorApp } from "@capacitor/app";
 import { auroraNative as AuroraNative, auroraApiUrl } from "./lib/aurora-native";
 import { auroraSecureStorage } from "./lib/aurora-secure-storage";
 import { auroraRuntime } from "./core/aurora-runtime";
-import { buildAuroraSelfKnowledgeContext } from "./core/aurora-self-knowledge.js";
+import { buildAuroraSelfKnowledgeContext } from "./core/aurora-self-knowledge.mjs";
 import { selectAuroraAgentsForMode } from "./core/aurora-agent-mode-router.js";
 import { classifyAuroraQueuedMessage } from "./core/aurora-smart-task-queue.js";
 import { runAuroraDeepWork } from "./core/aurora-deep-work-engine.js";
