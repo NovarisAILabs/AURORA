@@ -107,3 +107,19 @@
 .message-rich-content.output-layout-research .aurora-visual-protocol-card,.message-rich-content.output-layout-visual-editorial .aurora-visual-protocol-card{margin-block:18px}
 .message-rich-content.output-layout-research .aurora-visual-gallery,.message-rich-content.output-layout-visual-editorial .aurora-visual-gallery{margin-block:18px}
 @media(max-width:520px){.aurora-visual-gallery.layout-bento .aurora-visual-gallery-grid{gap:7px;grid-auto-rows:minmax(90px,auto)}.aurora-visual-gallery.layout-bento .aurora-visual-gallery-grid>.aurora-visual-image:first-child img{min-height:190px}.aurora-visual-gallery.layout-bento .aurora-visual-image img{max-height:170px}}
+
+/* Cards are supporting content: keep them inside the chat column and proportionate. */
+.message-rich-content,.message-rich-content-body{min-width:0;max-width:100%;width:100%;overflow-wrap:anywhere}
+.message-rich-content-body>.aurora-visual-gallery,.message-rich-content-body>.aurora-visual-protocol-card,
+.message-rich-content-body>.aurora-flow-card,.message-rich-content-body>.aurora-visual-chart,
+.message-rich-content-body>.aurora-info-card,.message-rich-content-body>.aurora-data-card,
+.message-rich-content-body>.aurora-structured-checklist{width:min(100%,680px);max-width:100%;box-sizing:border-box}
+.message-rich-content-body>.aurora-visual-image{width:min(100%,420px);max-width:100%}
+.message-rich-content-body>.aurora-visual-gallery .aurora-visual-image{width:100%;max-width:none}
+.message-rich-content-body img{max-width:100%;height:auto}
+.message-rich-content-body>.aurora-visual-gallery,.message-rich-content-body>.aurora-visual-protocol-card{margin-block:12px;padding:clamp(10px,2vw,14px)}
+@media(max-width:520px){
+ .message-rich-content-body>.aurora-visual-gallery,.message-rich-content-body>.aurora-visual-protocol-card{width:100%;margin-block:10px;padding:10px}
+ .message-rich-content-body>.aurora-visual-image{width:min(100%,360px)}
+ .message-rich-content-body>.aurora-visual-gallery .aurora-visual-image img{max-height:190px}
+}
