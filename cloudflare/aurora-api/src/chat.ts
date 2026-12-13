@@ -86,11 +86,11 @@ function buildVoiceIntelligenceInstructions():string{
 }
 function classifyIntent(messages:any[]):string{
  const latest=[...messages].reverse().find(m=>m.role==='user'),value=String(latest?.content||'').toLowerCase();
- if(/\\b(search the web|look up|find current|latest news|search online|weather|forecast)\\b/.test(value))return 'tool_request';
- if(/\\b(code|coding|debug|javascript|typescript|python|api endpoint|stack trace|compile|build error)\\b/.test(value))return 'coding';
- if(/\\b(teach me|explain step by step|homework|study|practice questions|lesson|learn)\\b/.test(value))return 'learning';
- if(/\\b(write|rewrite|draft|email|essay|summari[sz]e|translate|proofread)\\b/.test(value))return 'writing';
- if(/\\b(compare|analyse|analyze|evaluate|why does|trade-off|pros and cons)\\b/.test(value))return 'analysis';
+ if(/\b(search the web|look up|find current|latest news|search online|weather|forecast)\b/.test(value))return 'tool_request';
+ if(/\b(code|coding|debug|javascript|typescript|python|api endpoint|stack trace|compile|build error)\b/.test(value))return 'coding';
+ if(/\b(teach me|explain step by step|homework|study|practice questions|lesson|learn)\b/.test(value))return 'learning';
+ if(/\b(write|rewrite|draft|email|essay|summari[sz]e|translate|proofread)\b/.test(value))return 'writing';
+ if(/\b(compare|analyse|analyze|evaluate|why does|trade-off|pros and cons)\b/.test(value))return 'analysis';
  return 'general';
 }
 function buildCoreInstructions(messages:any[],toolContext:string):string{
