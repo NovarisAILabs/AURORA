@@ -3249,6 +3249,12 @@ html,body,#root,.app-shell{background-color:#0b0c12;color:#f0eff8}
     overflow:hidden !important;
   }
   .aurora-chat-page { padding:0 12px 4px !important; }
+  .aurora-chat-page {
+    display:grid !important;
+    grid-template-rows:auto minmax(0,1fr) auto !important;
+  }
+  .aurora-chat-thread { min-height:0 !important; }
+  .aurora-chat-composer-dock { grid-row:3 !important; }
   .aurora-chat-topline {
     position:relative !important;
     top:auto !important;
