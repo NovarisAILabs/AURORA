@@ -162,7 +162,7 @@ function makeSpeechFriendly(value) {
 function renderInlineText(text, keyPrefix) {
   // Keep image de-duplication scoped to one rendered message; never rely on an undeclared global.
   const seenImages = new Set();
-  const parts = String(text || "").split(/(!\[[^\]]*\]\(https?:\/\/[^)\s]+\)|\[[^\]]+\]\(https?:\/\/[^)\s]+\)|https?:\/\/[^\s<>()]+|\*\*[^*]+\*\*|\x60[^\x60]+\x60|\*[^*]+\*)/g).filter(Boolean);
+  const parts = String(text || "").split(/(!\[[^\]]*\]\(https?:\/\/[^)\s]+\)|\[[^\]]+\]\(https?:\/\/[^)\s]+\)|\[[^\]]+\]\(aurora:\/\/navigate\/[a-z-]+\)|https?:\/\/[^\s<>()]+|\*\*[^*]+\*\*|\x60[^\x60]+\x60|\*[^*]+\*)/g).filter(Boolean);
   return parts.map((part, index) => {
     const key = keyPrefix + "-" + index;
     const markdownImage = part.match(/^!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)$/);
@@ -175,6 +175,8 @@ function renderInlineText(text, keyPrefix) {
       const metadata = Object.fromEntries([...rawAlt.matchAll(/(?:^|[|;])\s*(creator|photographer|attribution|publisher|provider|license|source|caption|original|mime|retrieved)\s*:\s*([^|;]+)/gi)].map(match => [match[1].toLowerCase(), match[2].trim()]));
       return <AuroraVisualImageCard key={key} image={{ url: imageUrl, thumbnailUrl: imageUrl, title: imageLabel, alt: imageLabel, caption: metadata.caption || "", creator: metadata.creator || metadata.photographer || "", attribution: metadata.attribution || "", publisher: metadata.publisher || metadata.provider || "", license: metadata.license || "", sourceUrl: metadata.source || "", originalUrl: metadata.original || "", mimeType: metadata.mime || "", retrievedAt: metadata.retrieved || "" }}/>;
     }
+    const internalLink = part.match(/^\[([^\]]+)\]\(aurora:\/\/navigate\/([a-z-]+)\)$/i);
+    if (internalLink) return <button key={key} type="button" className="message-internal-navigation" onClick={() => window.dispatchEvent(new CustomEvent("aurora:navigate", { detail: internalLink[2].toLowerCase() }))}>{internalLink[1]} <ArrowUpRight size={13}/></button>;
     const markdownLink = part.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/);
     if (markdownLink) {
       let citationHost = "";
@@ -704,6 +706,7 @@ function AuroraChatExperience({ messages, conversations = [], activeConversation
   const [feedback, setFeedback] = useState({});
   const [copiedMessageId, setCopiedMessageId] = useState("");
   const [showJumpToBottom, setShowJumpToBottom] = useState(false);
+  useEffect(() => { const handleInternalNavigation = event => { const target = String(event.detail || ""); if (["tools","agents","activities","home","profile"].includes(target)) onNavigate?.(target); }; window.addEventListener("aurora:navigate", handleInternalNavigation); return () => window.removeEventListener("aurora:navigate", handleInternalNavigation); }, [onNavigate]);
   const scrollRef = useRef(null);
   const nearBottomRef = useRef(true);
   const scrollToLatest = () => {
