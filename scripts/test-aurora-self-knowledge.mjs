@@ -26,7 +26,9 @@ assert.match(empty, /If a registry is empty/);
 console.log("AURORA self-knowledge identity and live-registry tests passed.");
 
 const appSource = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
-assert.match(appSource, /aurora-chat-shortcuts/);
+assert.match(appSource, /topbar-menu-toggle/);
+assert.match(appSource, /AuroraNavigationDrawer/);
+assert.match(appSource, /aurora-chat-tools-icon/);
 assert.match(appSource, /aurora:navigate/);
 assert.match(appSource, /const taskCommand/);
 assert.match(appSource, /const noteCommand/);
