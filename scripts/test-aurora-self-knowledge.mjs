@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { buildAuroraSelfKnowledgeContext } from "../src/core/aurora-self-knowledge.js";
+import { buildAuroraSelfKnowledgeContext } from "../src/core/aurora-self-knowledge.mjs";
 
 const runtime = {
   capabilities: () => [{ id: "task.create", label: "Create task", category: "productivity", description: "Save a task locally." }],
