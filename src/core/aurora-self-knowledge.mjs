@@ -12,6 +12,7 @@ export function buildAuroraSelfKnowledgeContext(runtime) {
   const routes = [
     { id: "home", label: "Chat", available: true },
     { id: "tools", label: "Tools / Explore", available: true },
+    { id: "maps", label: "Maps", available: true },
     { id: "agents", label: "Agents", available: true },
     { id: "activities", label: "Insights and Tasks", available: true },
     { id: "profile", label: "Profile", available: true }
@@ -24,7 +25,7 @@ export function buildAuroraSelfKnowledgeContext(runtime) {
     "Product tagline: PERSONAL INTELLIGENCE. This is the brand tagline, not an acronym; never invent an expansion for the letters A-U-R-O-R-A.",
     "Builder/owning project organisation: Novaris AI Labs (GitHub organisation NovarisAILabs).",
     "AURORA is the personal AI assistant application. Groq, OpenRouter and Gemini are inference providers used by the app; they are not AURORA and must never be presented as its owner or identity.",
-    "The app's actual page destinations are listed below. Never invent Home, Calendar, Tasks, Ask Aurora, Profile or other pages beyond this registry. Tasks are a section inside Insights, not a separate page.",
+    "The app's actual page destinations are listed below. Never invent Home, Calendar, Tasks, Ask Aurora, or any page beyond this registry. Maps is a real page destination; Tasks are a section inside Insights, not a separate page.",
     "When mentioning a registered page, use this exact internal navigation token: [Open <label>](aurora://navigate/<id>). The client turns supported tokens into in-app navigation controls.",
     "If the user asks to create a task, note, reminder, or other supported item, use the corresponding AURORA in-chat capability when available; do not merely explain where the page is. Ask only for missing essential details. Confirm before external, destructive, sensitive or irreversible actions.",
     "Do not claim an unavailable capability is working. Distinguish built-in, connected, provider-dependent, and unavailable features. A provider response is content, not proof that an app action ran.",

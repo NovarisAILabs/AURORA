@@ -3,6 +3,9 @@ import { readFileSync } from "node:fs";
 
 const appSource = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
 const stylesSource = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+const workerSource = readFileSync(new URL("../cloudflare/aurora-api/src/chat.ts", import.meta.url), "utf8");
+assert.match(workerSource, /CARD-FIRST CAPABILITY PRESENTATION/);
+assert.match(workerSource, /A single response may combine complementary cards/);
 const inlineRenderer = appSource.match(/function renderInlineText\(text, keyPrefix\) \{([\s\S]*?)\n\}/)?.[1] || "";
 assert.match(inlineRenderer, /const seenImages = new Set\(\)/, "renderInlineText must declare its image de-duplication set locally");
 assert.match(inlineRenderer, /seenImages\.has\(imageUrl\)/, "image rendering should deduplicate repeated URLs");
@@ -16,7 +19,7 @@ assert.match(appSource, /"Show more"/, "long responses must expose a Show more c
 assert.match(appSource, /"Show less"/, "expanded responses must expose a Show less control");
 assert.match(stylesSource, /\.aurora-chat-composer textarea[^\n]*background:transparent!important/, "composer textarea must not render its own colored fill");
 assert.match(stylesSource, /\.aurora-chat-composer textarea[^\n]*border:0!important/, "composer textarea must not render a nested input box");
-import { composeAuroraResponse, normalizeAuroraVisualResponse, validateAuroraVisualBlock } from "../src/core/aurora-visual-response-engine.js";
+import { AURORA_VISUAL_COMPONENTS, composeAuroraResponse, normalizeAuroraVisualResponse, validateAuroraVisualBlock } from "../src/core/aurora-visual-response-engine.js";
 const plain = composeAuroraResponse("Hi, how are you?");
 assert.equal(plain.strategy, "text", "simple responses should stay conversational");
 const mixed = composeAuroraResponse("A short lesson\n\n![Leaf | Source: https://example.org/page](https://images.example.org/leaf.jpg)");
@@ -40,6 +43,19 @@ assert.equal(validateAuroraVisualBlock({type:"table",title:"Bad",headers:[],rows
 assert.equal(validateAuroraVisualBlock({type:"chart",title:"Data",chartType:"donut",data:[{label:"A",value:2},{label:"B",value:"x"}]}).value.data.length, 1);
 assert.equal(validateAuroraVisualBlock({type:"chart",title:"Data",chartType:"donut",data:[{label:"A",value:2}]}).value.chartType, "donut");
 assert.equal(validateAuroraVisualBlock({type:"map",title:"Place",address:"Lagos",mapUrl:"https://maps.example.org"}).value.address, "Lagos");
+for (const type of ["card","image","gallery","comparison","chart","table","diagram","timeline","expandable","source","metrics","status","checklist","flow","interactive","research","action","map","generative-ui"]) {
+  assert.ok(AURORA_VISUAL_COMPONENTS.includes(type), type + " must remain a supported AURORA visual block type");
+}
+const rendererSource = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+assert.match(rendererSource, /function StructuredVisual/);
+assert.match(rendererSource, /AuroraVisualProtocolBlock data=\{data\}/);
+assert.match(rendererSource, /data.type === "map"/);
+assert.match(appSource, /getAuroraProgressiveVisualBlocks\(pendingVisualBlocks, position, false\)/, "visual cards must respect paragraph placement after streaming completes");
+assert.doesNotMatch(appSource, /getAuroraProgressiveVisualBlocks\(pendingVisualBlocks, position, !isStreaming\)/, "completed responses must not flush visuals before all text");
+const visualStylesSource = readFileSync(new URL("../src/components/AuroraVisualResponse.css", import.meta.url), "utf8");
+assert.match(visualStylesSource, /Cards are supporting content: keep them inside the chat column and proportionate/);
+assert.match(visualStylesSource, /width:min\(100%,680px\)/);
+
 assert.equal(validateAuroraVisualBlock({type:"metrics",title:"Summary",metrics:[{label:"Count",value:4}]}).value.metrics[0].value, "4");
 assert.equal(validateAuroraVisualBlock({type:"status",title:"Update",status:"stale"}).value.status, "stale");
 assert.equal(validateAuroraVisualBlock({type:"action",title:"Actions",actions:[{label:"Open",url:"javascript:alert(1)"}]}).value.actions[0].url, "");
