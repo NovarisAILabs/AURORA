@@ -709,7 +709,7 @@ function AuroraChatExperience({ messages, conversations = [], activeConversation
   const [feedback, setFeedback] = useState({});
   const [copiedMessageId, setCopiedMessageId] = useState("");
   const [showJumpToBottom, setShowJumpToBottom] = useState(false);
-  useEffect(() => { const handleInternalNavigation = event => { const target = String(event.detail || ""); if (["tools","agents","activities","home","profile"].includes(target)) onNavigate?.(target); }; window.addEventListener("aurora:navigate", handleInternalNavigation); return () => window.removeEventListener("aurora:navigate", handleInternalNavigation); }, [onNavigate]);
+  useEffect(() => { const handleInternalNavigation = event => { const target = String(event.detail || ""); if (["tools","agents","activities","home","maps","profile"].includes(target)) onNavigate?.(target); }; window.addEventListener("aurora:navigate", handleInternalNavigation); return () => window.removeEventListener("aurora:navigate", handleInternalNavigation); }, [onNavigate]);
   const scrollRef = useRef(null);
   const nearBottomRef = useRef(true);
   const scrollToLatest = () => {
