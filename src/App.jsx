@@ -11,7 +11,7 @@ import { runAuroraDeepWork } from "./core/aurora-deep-work-engine.js";
 import { readAuroraNdjsonStream } from "./core/aurora-ndjson-stream.js";
 import { prepareAuroraApiMessages } from "./core/aurora-chat-message-guard.js";
 import { createAuroraChatId, createFreshAuroraChatState, saveAuroraChatState, titleFromMessages } from "./core/aurora-chat-conversations.js";
-import { planAuroraOutput } from "./core/aurora-output-intelligence-engine.js";
+import { prepareAuroraChatUIResponse } from "./core/aurora-chat-ui-response-algorithm.js";
 import { buildAuroraVisualSearchPrompt } from "./core/aurora-visual-search-intent.js";
 import { validateAuroraVisualBlock, normalizeAuroraVisualResponse, safeVisualUrl, getAuroraProgressiveVisualBlocks } from "./core/aurora-visual-response-engine.js";
 import { AuroraVisualImageCard, AuroraVisualProtocolBlock } from "./components/AuroraVisualResponse.jsx";
@@ -207,8 +207,10 @@ function renderInlineText(text, keyPrefix) {
 }
 function FormattedMessage({ content, onChoice, isStreaming = false, accessToken = "", visualBlocks = [] }) {
   const [expanded, setExpanded] = useState(false);
-  const outputPlan = planAuroraOutput(content);
-  const markdownAst = parseStreamingMarkdown(content, { complete: !isStreaming });
+  const chatUIPlan = prepareAuroraChatUIResponse(content, visualBlocks);
+  const outputPlan = chatUIPlan.outputPlan;
+  const renderedContent = chatUIPlan.text;
+  const markdownAst = parseStreamingMarkdown(renderedContent, { complete: !isStreaming });
   const lines = markdownAst.source.split("\n");
   const choiceLine = lines.find((line) => /^\s*\[\[CHOICES:\s*.*\]\]\s*$/.test(line));
   const choices = choiceLine ? (choiceLine.match(/^\s*\[\[CHOICES:\s*(.*?)\]\]\s*$/)?.[1] || "").split("|").map((item) => item.trim()).filter(Boolean).slice(0, 4) : [];
@@ -249,7 +251,7 @@ function FormattedMessage({ content, onChoice, isStreaming = false, accessToken 
   }
   const blocks = [];
   let paragraphCount = 0, visualCursor = 0;
-  const pendingVisualBlocks = (Array.isArray(visualBlocks) ? visualBlocks : []).slice().sort((a, b) => Number(a.afterParagraph ?? 1000) - Number(b.afterParagraph ?? 1000));
+  const pendingVisualBlocks = [...chatUIPlan.visualBlocks].sort((a, b) => Number(a.afterParagraph ?? 1000) - Number(b.afterParagraph ?? 1000));
   const appendVisualBlocks = position => { const availableCount = getAuroraProgressiveVisualBlocks(pendingVisualBlocks, position, !isStreaming).length; while (visualCursor < availableCount) { const visual = pendingVisualBlocks[visualCursor++]; blocks.push(<StructuredVisual data={visual} onAction={onChoice} accessToken={accessToken} key={"provider-visual-" + visualCursor}/>); } };
   let listItems = [], listType = "", taskItems = [], codeLines = [], codeLanguage = "", inCode = false, tableRows = [];
   const flushList = () => {
