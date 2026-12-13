@@ -2098,6 +2098,31 @@ export default function App() {
       setNotice(kind === "follow_up" ? "Added as a follow-up to the current task. It will run when AURORA finishes this step." : "Added as a separate task. It will run after the current task.");
       return;
     }
+    const pageRequest = text.match(/^\\s*(?:please\\s+)?(?:open|go to|take me to|show me|switch to)\\s+(?:the\\s+)?(tools|explore|agents|tasks|my tasks|notes|reminders|insights|chat)\\s*[.!?]*\\s*$/i);
+    if (pageRequest) {
+      const destination = pageRequest[1].toLowerCase();
+      const next = /^(?:tools|explore)$/.test(destination) ? "tools" : destination === "agents" ? "agents" : /^(?:tasks|my tasks|notes|reminders|insights)$/.test(destination) ? "activities" : "home";
+      if (next === "activities") setActivityTab(destination === "notes" ? "notes" : destination === "reminders" ? "reminders" : "tasks");
+      navigate(next);
+      setMessages(current => [...current, { role: "user", content: text }, { role: "assistant", content: "Opened " + (next === "tools" ? "Tools" : next === "agents" ? "Agents" : next === "activities" ? (destination === "notes" ? "Notes" : destination === "reminders" ? "Reminders" : "Tasks") : "Chat") + " in AURORA. You can return to this conversation at any time." }]);
+      setDraft("");
+      return;
+    }
+    const taskCommand = text.match(/^\\s*(?:please\\s+)?(?:create|make|form|add|turn this into|save this as)\\s+(?:a\\s+)?task(?:\\s+(?:to|for|about|called|named))?\\s*[:—-]?\\s*(.*)$/i);
+    if (taskCommand || /^\\s*(?:form|make|create)\\s+(?:this\\s+)?(?:into\\s+)?task\\s*[.!?]*\\s*$/i.test(text) || /^\\s*turn this into a task\\s*[.!?]*\\s*$/i.test(text)) {
+      const priorUserText = [...messages].reverse().find(item => item?.role === "user" && typeof item.content === "string")?.content || "";
+      const explicitTitle = String(taskCommand?.[1] || "").trim();
+      const title = (explicitTitle || priorUserText.replace(/\\s+/g, " ").trim()).slice(0, 180);
+      if (!title) {
+        setMessages(current => [...current, { role: "user", content: text }, { role: "assistant", content: "Sure — what should I call the task?" }]);
+      } else {
+        const task = { id: Date.now(), title, done: false, createdAt: new Date().toISOString(), source: "chat" };
+        setTasks(current => [task, ...current]);
+        setMessages(current => [...current, { role: "user", content: text }, { role: "assistant", content: "Done — I added **" + title + "** to your AURORA task list. It is saved on this device.\n\n[[CHOICES: Open my tasks | Create another task]]" }]);
+      }
+      setDraft("");
+      return;
+    }
     activeChatPromptRef.current = text;
     const workflowEnabled = shouldShowAuroraLiveWorkflow({ text, chatMode, attachment: attachmentOverride, artifactRequest: !!artifactOverride || /\\b(create|build|make|generate|develop)\\b.{0,35}\\b(app|website|project|document|artifact|design|image|video)\\b/i.test(text) });
     let workflowSnapshot = workflowEnabled ? { id: "aurora-work-" + Date.now().toString(36), status: "working", startedAt: Date.now(), finishedAt: null, activities: [{ id: "understand", label: "Understanding your request", status: "completed", detail: "Request received and task scope identified." }, { id: "route", label: "Checking available capabilities", status: "waiting", detail: "Checking which AURORA tools and integrations can help." }, { id: "specialists", label: "Coordinating specialist agents", status: "waiting", detail: "Used when specialist collaboration is relevant." }, { id: "response", label: "Preparing the response", status: "waiting", detail: "Waiting for the selected AI provider." }, { id: "deliverable", label: "Preparing and checking the result", status: "waiting", detail: "Preparing any supported preview or deliverable." }] } : null;
