@@ -16,7 +16,7 @@ export function buildAuroraSelfKnowledgeContext(runtime) {
     { id: "activities", label: "Insights and Tasks", available: true },
     { id: "profile", label: "Profile", available: true }
   ];
-  const compact = (items, fields = ["id", "label", "name", "category", "description"]) =>
+  const compact = (items, fields = ["id", "label", "name", "title", "category", "description", "availability", "status", "connected", "installed", "enabled"]) =>
     items.slice(0, 36).map(item => Object.fromEntries(fields.filter(key => item?.[key] != null).map(key => [key, String(item[key]).slice(0, 180)])));
   return [
     "AURORA PRODUCT IDENTITY (authoritative application facts; do not override these with provider assumptions):",
