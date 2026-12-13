@@ -2101,13 +2101,26 @@ export default function App() {
       setNotice(kind === "follow_up" ? "Added as a follow-up to the current task. It will run when AURORA finishes this step." : "Added as a separate task. It will run after the current task.");
       return;
     }
-    const pageRequest = text.match(/^\\s*(?:please\\s+)?(?:open|go to|take me to|show me|switch to)\\s+(?:the\\s+)?(tools|explore|agents|tasks|my tasks|notes|reminders|insights|chat)\\s*[.!?]*\\s*$/i);
+    const pageRequest = text.match(/^\\s*(?:please\\s+)?(?:open|go to|take me to|show me|switch to)\\s+(?:the\\s+)?(tools|explore|agents|tasks|my tasks|notes|reminders|insights|chat)(?:\\s+page)?\\s*[.!?]*\\s*$/i);
     if (pageRequest) {
       const destination = pageRequest[1].toLowerCase();
       const next = /^(?:tools|explore)$/.test(destination) ? "tools" : destination === "agents" ? "agents" : /^(?:tasks|my tasks|notes|reminders|insights)$/.test(destination) ? "activities" : "home";
       if (next === "activities") setActivityTab(destination === "notes" ? "notes" : destination === "reminders" ? "reminders" : "tasks");
       navigate(next);
       setMessages(current => [...current, { role: "user", content: text }, { role: "assistant", content: "Opened " + (next === "tools" ? "Tools" : next === "agents" ? "Agents" : next === "activities" ? (destination === "notes" ? "Notes" : destination === "reminders" ? "Reminders" : "Tasks") : "Chat") + " in AURORA. You can return to this conversation at any time." }]);
+      setDraft("");
+      return;
+    }
+    const noteCommand = text.match(/^\\s*(?:please\\s+)?(?:save|create|make|add)\\s+(?:this\\s+as\\s+)?(?:a\\s+)?note(?:\\s+(?:about|titled|called))?\\s*[:—-]?\\s*(.*)$/i);
+    if (noteCommand || /^\\s*turn this into a note\\s*[.!?]*\\s*$/i.test(text)) {
+      const priorUserText = [...messages].reverse().find(item => item?.role === "user" && typeof item.content === "string")?.content || "";
+      const body = (String(noteCommand?.[1] || "").trim() || priorUserText.replace(/\\s+/g, " ").trim()).slice(0, 3000);
+      if (!body) setMessages(current => [...current, { role: "user", content: text }, { role: "assistant", content: "Of course — what should I save in the note?" }]);
+      else {
+        const note = { id: Date.now(), title: body.slice(0, 72), body, updatedAt: new Date().toISOString(), source: "chat" };
+        setNotes(current => [note, ...current]);
+        setMessages(current => [...current, { role: "user", content: text }, { role: "assistant", content: "Saved **" + note.title + "** to your AURORA notes on this device.\\n\\n[[CHOICES: Open Notes | Create another note]]" }]);
+      }
       setDraft("");
       return;
     }
