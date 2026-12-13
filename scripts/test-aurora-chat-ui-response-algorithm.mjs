@@ -18,6 +18,13 @@ assert.equal(result.visualBlocks[0].steps.length, 3);
 assert.match(result.text, /Here is the workflow/);
 assert.match(result.text, /AURORA renders this/);
 assert.doesNotMatch(result.text, /\x60{3}json/);
+const bareReply = "This is the workflow:\\n" + JSON.stringify(diagram) + "\\nAURORA created this card itself.";
+const bareResult = prepareAuroraChatUIResponse(bareReply);
+assert.equal(bareResult.visualBlocks.length, 1);
+assert.match(bareResult.text, /This is the workflow/);
+assert.match(bareResult.text, /AURORA created this card itself/);
+assert.doesNotMatch(bareResult.text, /"type"\\s*:\\s*"diagram"/);
+
 assert.equal(result.diagnostics.protocolOwnedBy, "AURORA");
 
 const ordinaryCode = prepareAuroraChatUIResponse("```json\n{ \"hello\": \"world\" }\n```");
