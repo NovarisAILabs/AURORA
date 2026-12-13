@@ -53,7 +53,7 @@ export function prepareAuroraChatUIResponse(content = "", visualBlocks = [], opt
         depth--;
         if (depth === 0) {
           const block = tryVisualObject(text.slice(start, i + 1));
-          if (block) { extracted.push({ ...block, afterParagraph: text.slice(0, start).split(/\\n\\s*\\n/).filter(Boolean).length }); bareRanges.push([start, i + 1]); }
+          if (block) { extracted.push({ ...block, afterParagraph: text.slice(0, start).split(/\n\s*\n/).filter(Boolean).length }); bareRanges.push([start, i + 1]); }
           start = -1;
         }
       }
