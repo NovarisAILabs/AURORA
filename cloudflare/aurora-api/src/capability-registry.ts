@@ -22,7 +22,7 @@ function extractWeatherLocation(query: string): string {
   return match ? match[1].trim().replace(/\s+/g, " ").slice(0, 100) : "";
 }
 
-export function getChatCapabilityRegistry(env: Record<string, any>) {
+export function getChatCapabilityRegistry() {
   return [
     { id: "web_research", label: "Live web research", enabled: true, permission: "read_only", executor: "handleResearch" },
     { id: "weather_current", label: "Current weather and short forecast", enabled: true, permission: "read_only", executor: "handleWeather" }
