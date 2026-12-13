@@ -8,7 +8,7 @@ export function buildAuroraSelfKnowledgeContext(runtime) {
   const agents = safeList(() => runtime?.agents?.list?.());
   const workflows = safeList(() => runtime?.workflows?.list?.());
   const plugins = safeList(() => runtime?.plugins?.list?.());
-  const integrations = safeList(() => runtime?.integrationCatalog?.list?.());
+  const integrations = safeList(() => typeof runtime?.integrationCatalog === "function" ? runtime.integrationCatalog() : runtime?.integrationCatalog?.list?.());
   const routes = [
     { id: "home", label: "Chat", available: true },
     { id: "tools", label: "Tools / Explore", available: true },
