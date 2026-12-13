@@ -253,7 +253,7 @@ function FormattedMessage({ content, onChoice, isStreaming = false, accessToken 
   const blocks = [];
   let paragraphCount = 0, visualCursor = 0;
   const pendingVisualBlocks = [...chatUIPlan.visualBlocks].sort((a, b) => Number(a.afterParagraph ?? 1000) - Number(b.afterParagraph ?? 1000));
-  const appendVisualBlocks = position => { const availableCount = getAuroraProgressiveVisualBlocks(pendingVisualBlocks, position, !isStreaming).length; while (visualCursor < availableCount) { const visual = pendingVisualBlocks[visualCursor++]; blocks.push(<StructuredVisual data={visual} onAction={onChoice} accessToken={accessToken} key={"provider-visual-" + visualCursor}/>); } };
+  const appendVisualBlocks = position => { const availableCount = getAuroraProgressiveVisualBlocks(pendingVisualBlocks, position, false).length; while (visualCursor < availableCount) { const visual = pendingVisualBlocks[visualCursor++]; blocks.push(<StructuredVisual data={visual} onAction={onChoice} accessToken={accessToken} key={"provider-visual-" + visualCursor}/>); } };
   let listItems = [], listType = "", taskItems = [], codeLines = [], codeLanguage = "", inCode = false, tableRows = [];
   const flushList = () => {
     if (!listItems.length) return;
