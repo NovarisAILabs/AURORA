@@ -743,10 +743,9 @@ function AuroraChatExperience({ messages, conversations = [], activeConversation
   const submit = event => { event.preventDefault(); if (draft.trim() && !busy) onSend(); };
   return <section className="aurora-chat-page" aria-label="AURORA chat">
     <header className="aurora-chat-topline">
-      <div className="aurora-chat-brand-group"><button type="button" className="aurora-chat-brand" onClick={onNewChat} aria-label="Start a new AURORA chat"><span className="aurora-chat-mark"><img src="/aurora-logo.svg" alt="AURORA logo"/></span><span className="aurora-chat-brand-copy"><strong>AURORA</strong><small>PERSONAL INTELLIGENCE · BY NOVARIS AI LABS</small></span></button><span className="aurora-chat-brand-divider"/><span className="aurora-chat-current-page">Chat</span></div>
-      <nav className="aurora-chat-shortcuts" aria-label="AURORA quick navigation"><button type="button" onClick={()=>onNavigate?.("tools")}><WandSparkles size={14}/> Tools</button><button type="button" onClick={()=>onNavigate?.("agents")}><Bot size={14}/> Agents</button><button type="button" onClick={()=>onOpenTasks?.()}><Check size={14}/> Tasks</button></nav>
+      <div className="aurora-chat-context"><span className="aurora-chat-ready-dot"/><span>Ready to help</span></div>
       <div className="aurora-chat-top-actions">
-        <button type="button" onClick={()=>setShowHistory(v=>!v)} aria-label="Search this conversation" title="Search this conversation"><Search size={18}/></button>
+        <button type="button" onClick={()=>setShowHistory(v=>!v)} aria-label="Open recent chats" title="Recent chats" aria-expanded={showHistory}><History size={18}/></button>
         <button type="button" onClick={onToggleSound} aria-label={soundOn ? "Turn voice replies off" : "Turn voice replies on"} title={soundOn ? "Voice replies on" : "Voice replies off"} aria-pressed={soundOn}>{soundOn ? <Volume2 size={18}/> : <VolumeX size={18}/>}</button>
         <button type="button" onClick={onNewChat} aria-label="New chat" title="New chat"><SquarePen size={18}/></button>
       </div>
@@ -759,18 +758,26 @@ function AuroraChatExperience({ messages, conversations = [], activeConversation
     </aside>}
     <div className={"aurora-chat-thread"+(messages.length?" has-messages":"")} ref={scrollRef} onScroll={handleThreadScroll}>
       {!messages.length ? <div className="aurora-chat-welcome">
-        <div className="aurora-chat-welcome-mark"><Sparkles size={25}/></div>
-        <h1>What can I help with?</h1>
-        <p>Ask a question, explore an idea, or get something done.</p>
-        <div className="aurora-welcome-modes" aria-label="Quick ways to use AURORA">
-          <button type="button" onClick={() => setDraft("Help me with: ")}><Sparkles size={16}/><span><strong>Auto</strong><small>Everyday help</small></span></button>
-          <button type="button" onClick={() => setDraft("Research this topic and cite reliable sources: ")}><Search size={16}/><span><strong>Research</strong><small>Explore deeply</small></span></button>
-          <button type="button" onClick={() => setDraft("Help me create: ")}><WandSparkles size={16}/><span><strong>Create</strong><small>Make something</small></span></button>
-          <button type="button" onClick={() => setDraft("Analyze this carefully: ")}><NotebookPen size={16}/><span><strong>Analyze</strong><small>Understand data</small></span></button>
+        <div className="aurora-chat-welcome-mark"><img src="/aurora-logo.svg" alt="" /></div>
+        <span className="aurora-chat-welcome-eyebrow">PERSONAL INTELLIGENCE</span>
+        <h1>Hi, I'm AURORA.</h1>
+        <p>Research, create, solve problems, or simply ask me anything.</p>
+        <div className="aurora-chat-prompts" aria-label="Suggested conversations">
+          <button type="button" onClick={() => setDraft("Help me understand a difficult topic in a simple way.")}><span><BookOpen size={19}/></span><span className="aurora-prompt-copy"><strong>Explain anything</strong><small>Make complex topics easier to understand</small></span><ArrowUpRight size={15}/></button>
+          <button type="button" onClick={() => setDraft("Research this topic and prepare a report with reliable sources: ")}><span><Search size={19}/></span><span className="aurora-prompt-copy"><strong>Research a topic</strong><small>Explore ideas with useful sources</small></span><ArrowUpRight size={15}/></button>
+          <button type="button" onClick={() => setDraft("Help me plan and organise this project: ")}><span><NotebookPen size={19}/></span><span className="aurora-prompt-copy"><strong>Plan a project</strong><small>Turn an idea into clear next steps</small></span><ArrowUpRight size={15}/></button>
+          <button type="button" onClick={() => setDraft("Help me create something: ")}><span><WandSparkles size={19}/></span><span className="aurora-prompt-copy"><strong>Create something</strong><small>Turn your ideas into real work</small></span><ArrowUpRight size={15}/></button>
         </div>
-        <div className="aurora-chat-prompts">
-          {["Explain a difficult topic simply","Help me plan a project","Research something for me","Create something new"].map((item,i)=><button type="button" key={item} onClick={()=>setDraft(item)}><span>{[<BookOpen size={17}/>,<NotebookPen size={17}/>,<Search size={17}/>,<WandSparkles size={17}/>][i]}</span>{item}<ArrowUpRight size={14}/></button>)}
-        </div>
+        {recent.length > 0 && <section className="aurora-recent-chats" aria-label="Recent chats">
+          <div className="aurora-recent-chats-heading"><strong>Recent chats</strong><button type="button" onClick={() => { setShowHistory(true); setQuery(""); }}>See all <ArrowUpRight size={13}/></button></div>
+          <div className="aurora-recent-chat-list">{recent.slice(0,3).map(item => {
+            const lastUserMessage = [...(item.messages || [])].reverse().find(message => message.role === "user");
+            const preview = String(lastUserMessage?.content || "Conversation").replace(/\s+/g," ").trim();
+            return <button type="button" key={item.id} onClick={() => onSelectConversation?.(item.id)} className={item.id === activeConversationId ? "is-active" : ""}>
+              <span className="aurora-recent-chat-icon"><MessageCircle size={16}/></span><span className="aurora-recent-chat-copy"><strong>{item.title || "New chat"}</strong><small>{preview.slice(0,72)}</small></span><ChevronRight size={15}/>
+            </button>;
+          })}</div>
+        </section>}
       </div> : <div className="aurora-chat-messages">
         {messages.map((message,index)=><article className={"aurora-chat-message "+(message.role==="user"?"is-user":"is-assistant")} key={message.id||index}>
           {message.role==="user" ? <div className="aurora-chat-user-bubble">{message.content}</div> : <div className="aurora-chat-answer"><div className="aurora-chat-answer-label"><span><Sparkles size={14}/></span><strong>AURORA</strong></div>{renderMessage(message)}
@@ -795,8 +802,7 @@ function AuroraChatExperience({ messages, conversations = [], activeConversation
         <textarea ref={composerRef} value={draft} onChange={onDraftChange} onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();submit(event);}}} rows={1} placeholder="Ask anything…" aria-label="Message AURORA" disabled={busy}/>
         <div className="aurora-chat-composer-tools">
           <button type="button" onClick={onAttach} aria-label="Add attachment" title="Add attachment"><Plus size={20}/></button>
-          <button type="button" className="aurora-chat-tool-trigger" onClick={() => setShowCapabilities(value => !value)} aria-expanded={showCapabilities} aria-label="Open AURORA tools" title="Tools, plugins and agents"><Settings2 size={18}/><span>Tools</span></button>
-          <button type="button" className="aurora-chat-tool-trigger aurora-chat-map-trigger" onClick={() => onNavigate?.("maps")} aria-label="Open Maps" title="Open AURORA Maps"><MapPinned size={18}/><span>Maps</span></button>
+          <button type="button" className="aurora-chat-tool-trigger aurora-chat-tools-icon" onClick={() => setShowCapabilities(value => !value)} aria-expanded={showCapabilities} aria-label="Open AURORA tools, plugins and agents" title="Tools, plugins and agents"><Settings2 size={18}/><span>Tools</span></button>
           <span className="aurora-chat-composer-hint">AURORA can make mistakes. Check important information.</span>
           <div className="aurora-chat-composer-right">
             <button type="button" className={listening?"is-listening":""} onClick={onVoice} aria-label={listening?"Stop voice input":"Voice input"}><Mic size={18}/></button>
@@ -3006,7 +3012,7 @@ export default function App() {
     <div className="app-shell">
       <div className="ambient ambient-left" />
       <div className="ambient ambient-right" />
-      <header className="topbar">
+      <header className={"topbar" + (page === "home" ? " topbar-chat-home" : "")}>
         <div className="topbar-brand-group">
           <button type="button" className="topbar-menu-toggle" onClick={() => setNavigationOpen(true)} aria-label="Open navigation" aria-expanded={navigationOpen}><Menu size={20}/></button>
           <button className="brand-lockup" onClick={() => navigate("home")} aria-label="AURORA home">
@@ -3017,6 +3023,7 @@ export default function App() {
         <div className="topbar-right">
           <div className="connection-pill"><span className="live-dot" /> YOUR AI COMPANION</div>
           <button className="icon-button top-settings" onClick={() => setShowSettings((v) => !v)} aria-label="Open settings"><Settings2 size={19} /></button>
+          {page === "home" && <button className="icon-button chat-home-profile" onClick={() => navigate("profile")} aria-label="Open profile" title="Profile"><UserRound size={19}/></button>}
           {authVerified && String(authSession?.user?.email || "").toLowerCase() === "alwerioghenepeace563@gmail.com" && <button className="auth-signout-button" onClick={() => navigate("admin")} aria-label="Open Admin"><ShieldCheck size={15}/><span>Admin</span></button>}
           {authVerified && <button className="auth-signout-button" onClick={handleSignOut} title={"Signed in as " + (authSession?.user?.email || "your account")} aria-label="Sign out"><UserRound size={15}/><span>Sign out</span></button>}
         </div>
