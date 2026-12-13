@@ -40,7 +40,7 @@ export function prepareAuroraChatUIResponse(content = "", visualBlocks = [], opt
   let inString = false, escaped = false, depth = 0, start = -1;
   for (let i = 0; i < text.length && extracted.length < MAX_CANDIDATES; i++) {
     const ch = text[i];
-    if (inString) { if (escaped) escaped = false; else if (ch === "\\\\") escaped = true; else if (ch === '"') inString = false; continue; }
+    if (inString) { if (escaped) escaped = false; else if (ch === "\\") escaped = true; else if (ch === '"') inString = false; continue; }
     if (ch === '"') { inString = true; continue; }
     if (ch === "{" && depth === 0) {
       const tail = text.slice(i, i + 100);
