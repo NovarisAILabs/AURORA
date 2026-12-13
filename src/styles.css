@@ -3295,3 +3295,21 @@ html,body,#root,.app-shell{background-color:#0b0c12;color:#f0eff8}
 @media(prefers-reduced-motion:reduce) {
   .aurora-chat-thread { scroll-behavior:auto !important; }
 }
+
+
+/* Chat-first AURORA identity and in-chat navigation */
+.aurora-chat-brand-group{display:flex;align-items:center;gap:12px;min-width:0}
+.aurora-chat-brand{display:flex;align-items:center;gap:10px;min-width:0;text-align:left}
+.aurora-chat-brand-copy{display:flex;flex-direction:column;gap:2px;min-width:0}
+.aurora-chat-brand-copy strong{font-size:14px;letter-spacing:.13em}
+.aurora-chat-brand-copy small{font-size:8px;letter-spacing:.09em;color:var(--muted,#9aa4b8);white-space:nowrap}
+.aurora-chat-brand-divider{height:25px;width:1px;background:var(--border,rgba(255,255,255,.12))}
+.aurora-chat-current-page{font-size:12px;color:var(--muted,#9aa4b8)}
+.aurora-chat-shortcuts{display:flex;align-items:center;gap:6px}
+.aurora-chat-shortcuts button,.message-internal-navigation{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--border,rgba(255,255,255,.14));border-radius:999px;background:rgba(255,255,255,.035);color:inherit;padding:7px 11px;font:inherit;font-size:11px;cursor:pointer;transition:background .18s,border-color .18s}
+.aurora-chat-shortcuts button:hover,.message-internal-navigation:hover{background:rgba(126,111,255,.13);border-color:rgba(151,139,255,.5)}
+.message-internal-navigation{margin:2px 3px;padding:5px 10px;color:#c9c1ff;background:rgba(126,111,255,.1);vertical-align:middle}
+@media(max-width:700px){.aurora-chat-topline{gap:8px}.aurora-chat-brand-group{gap:8px}.aurora-chat-brand-copy small{font-size:7px;letter-spacing:.04em}.aurora-chat-shortcuts{gap:4px}.aurora-chat-shortcuts button{padding:7px 8px;font-size:10px}.aurora-chat-shortcuts button svg{width:13px;height:13px}}
+@media(max-width:420px){.aurora-chat-brand-divider,.aurora-chat-current-page{display:none}.aurora-chat-brand-copy small{max-width:130px;overflow:hidden;text-overflow:ellipsis}.aurora-chat-shortcuts button{padding:7px}.aurora-chat-shortcuts button svg{display:none}}
+
+.aurora-chat-mark img{display:block;width:27px;height:27px;object-fit:contain;filter:drop-shadow(0 0 9px rgba(147,137,255,.35))}
