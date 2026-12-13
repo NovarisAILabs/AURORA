@@ -50,8 +50,9 @@ const rendererSource = readFileSync(new URL("../src/App.jsx", import.meta.url), 
 assert.match(rendererSource, /function StructuredVisual/);
 assert.match(rendererSource, /AuroraVisualProtocolBlock data=\{data\}/);
 assert.match(rendererSource, /data.type === "map"/);
-assert.match(appSource, /getAuroraProgressiveVisualBlocks\(pendingVisualBlocks, position, false\)/, "visual cards must respect paragraph placement after streaming completes");
-assert.doesNotMatch(appSource, /getAuroraProgressiveVisualBlocks\(pendingVisualBlocks, position, !isStreaming\)/, "completed responses must not flush visuals before all text");
+assert.match(appSource, /getAuroraProgressiveVisualBlocks\(pendingVisualBlocks, position, complete\)/, "visual cards must respect paragraph placement while streaming");
+assert.match(appSource, /if \(!isStreaming\) appendVisualBlocks\(Infinity, true\)/, "unanchored visual cards must flush after the complete written answer");
+assert.doesNotMatch(appSource, /if \(!isStreaming\) appendVisualBlocks\(Infinity\);/, "final visual flush must explicitly release unanchored blocks");
 const visualStylesSource = readFileSync(new URL("../src/components/AuroraVisualResponse.css", import.meta.url), "utf8");
 assert.match(visualStylesSource, /Cards are supporting content: keep them inside the chat column and proportionate/);
 assert.match(visualStylesSource, /width:min\(100%,680px\)/);

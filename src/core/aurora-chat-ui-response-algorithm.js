@@ -62,11 +62,27 @@ export function prepareAuroraChatUIResponse(content = "", visualBlocks = [], opt
   for (let i = bareRanges.length - 1; i >= 0; i--) text = text.slice(0, bareRanges[i][0]) + text.slice(bareRanges[i][1]);
   const supplied = normalizeAuroraVisualResponse({ text: "", ui: Array.isArray(visualBlocks) ? visualBlocks : [] }).blocks;
   const combined = [...supplied, ...extracted].slice(0, 40);
+  // A provider may return a visual payload without its prose companion. Keep
+  // the chat answer conversational by deriving a small, factual lead-in from
+  // the validated block itself; never invent details or replace existing text.
+  let companionTextAdded = false;
+  if (!text.trim() && combined.length) {
+    const primary = combined[0];
+    const subject = String(primary.title || primary.address || primary.image?.alt || "").trim();
+    const description = String(primary.description || "").trim();
+    const lead = primary.type === "image" || primary.type === "gallery"
+      ? "Here’s the visual result"
+      : primary.type === "map"
+        ? "Here’s the location result"
+        : "Here’s a visual summary";
+    text = lead + (subject ? " for " + subject : "") + "." + (description ? " " + description : "");
+    companionTextAdded = true;
+  }
   const outputPlan = planAuroraOutput(text, options);
   return Object.freeze({
     text,
     visualBlocks: Object.freeze(combined),
     outputPlan,
-    diagnostics: Object.freeze({ extractedInlineVisuals: extracted.length, rejectedOrUnrecognizedJson: 0, protocolOwnedBy: "AURORA" })
+    diagnostics: Object.freeze({ extractedInlineVisuals: extracted.length, rejectedOrUnrecognizedJson: 0, companionTextAdded, protocolOwnedBy: "AURORA" })
   });
 }

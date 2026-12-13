@@ -253,7 +253,7 @@ function FormattedMessage({ content, onChoice, isStreaming = false, accessToken 
   const blocks = [];
   let paragraphCount = 0, visualCursor = 0;
   const pendingVisualBlocks = [...chatUIPlan.visualBlocks].sort((a, b) => Number(a.afterParagraph ?? 1000) - Number(b.afterParagraph ?? 1000));
-  const appendVisualBlocks = position => { const availableCount = getAuroraProgressiveVisualBlocks(pendingVisualBlocks, position, false).length; while (visualCursor < availableCount) { const visual = pendingVisualBlocks[visualCursor++]; blocks.push(<StructuredVisual data={visual} onAction={onChoice} accessToken={accessToken} key={"provider-visual-" + visualCursor}/>); } };
+  const appendVisualBlocks = (position, complete = false) => { const availableCount = getAuroraProgressiveVisualBlocks(pendingVisualBlocks, position, complete).length; while (visualCursor < availableCount) { const visual = pendingVisualBlocks[visualCursor++]; blocks.push(<StructuredVisual data={visual} onAction={onChoice} accessToken={accessToken} key={"provider-visual-" + visualCursor}/>); } };
   let listItems = [], listType = "", taskItems = [], codeLines = [], codeLanguage = "", inCode = false, tableRows = [];
   const flushList = () => {
     if (!listItems.length) return;
@@ -330,7 +330,7 @@ function FormattedMessage({ content, onChoice, isStreaming = false, accessToken 
   });
   if (inCode) flushCode(false);
   flushList(); flushTasks(); flushTable();
-  if (!isStreaming) appendVisualBlocks(Infinity);
+  if (!isStreaming) appendVisualBlocks(Infinity, true);
   // Images and fenced code examples are content, not citations. Exclude them
   // before collecting links so the Sources drawer only lists actual references.
   const sourceText = String(content || "")

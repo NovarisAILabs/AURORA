@@ -40,3 +40,12 @@ const supplied = prepareAuroraChatUIResponse("A simple answer.", [{ type: "statu
 assert.equal(supplied.visualBlocks.length, 1);
 assert.equal(supplied.outputPlan.kind, "conversation");
 console.log("AURORA provider-independent chat UI response algorithm tests passed.");
+
+
+const cardOnly = prepareAuroraChatUIResponse("", [{ type: "card", title: "Photosynthesis", description: "Plants convert light energy into chemical energy." }]);
+assert.match(cardOnly.text, /visual summary for Photosynthesis/i, "a visual-only payload must retain a readable text companion");
+assert.match(cardOnly.text, /Plants convert light energy/);
+assert.equal(cardOnly.diagnostics.companionTextAdded, true);
+const textAndCard = prepareAuroraChatUIResponse("Photosynthesis converts light into stored chemical energy.", [{ type: "card", title: "Photosynthesis" }]);
+assert.equal(textAndCard.text, "Photosynthesis converts light into stored chemical energy.", "existing prose must never be replaced by a card companion");
+assert.equal(textAndCard.diagnostics.companionTextAdded, false);
