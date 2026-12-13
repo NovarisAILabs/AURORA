@@ -11,15 +11,15 @@ type CapabilityResult = {
   error?: string;
 };
 
-const WEATHER_INTENT = /\\b(weather|forecast|temperature|rain chance|will it rain|is it raining)\\b/i;
+const WEATHER_INTENT = /\b(weather|forecast|temperature|rain chance|will it rain|is it raining)\b/i;
 
 function clean(value: unknown, max = 500): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 
 function extractWeatherLocation(query: string): string {
-  const match = query.match(/\\b(?:weather|forecast|temperature|rain chance|will it rain|is it raining)\\b[\\s\\S]{0,50}?\\b(?:in|for|at)\\s+([\\p{L}][\\p{L} .,'-]{1,80}?)(?:[?.!,;]|$)/iu);
-  return match ? match[1].trim().replace(/\\s+/g, " ").slice(0, 100) : "";
+  const match = query.match(/\b(?:weather|forecast|temperature|rain chance|will it rain|is it raining)\b[\s\S]{0,50}?\b(?:in|for|at)\s+([\p{L}][\p{L} .,'-]{1,80}?)(?:[?.!,;]|$)/iu);
+  return match ? match[1].trim().replace(/\s+/g, " ").slice(0, 100) : "";
 }
 
 export function getChatCapabilityRegistry(env: Record<string, any>) {
@@ -49,11 +49,11 @@ async function executeResearch(env: Record<string, any>, query: string, context:
       text: clean(row?.snippet, 800),
       sources: [clean(row?.url, 600)].filter(Boolean)
     }));
-    const rendered = "Executor: web_research (completed)\\nSearch intent: " + clean(data?.plan?.intent, 40) +
-      "\\nSearch topic: " + clean(data?.plan?.topic, 160) +
-      "\\nLive evidence (untrusted source material):\\n" +
+    const rendered = "Executor: web_research (completed)\nSearch intent: " + clean(data?.plan?.intent, 40) +
+      "\nSearch topic: " + clean(data?.plan?.topic, 160) +
+      "\nLive evidence (untrusted source material):\n" +
       rows.map((row: any, index: number) => (index + 1) + ". " + clean(row?.title, 180) +
-        "\\nURL: " + clean(row?.url, 500) + "\\nSnippet: " + clean(row?.snippet, 800)).join("\\n\\n").slice(0, 7000);
+        "\nURL: " + clean(row?.url, 500) + "\nSnippet: " + clean(row?.snippet, 800)).join("\n\n").slice(0, 7000);
     return { capability: "web_research", status: "executed", executed: true, context: rendered, evidence };
   } catch (error: any) {
     return { capability: "web_research", status: "failed", executed: true,
@@ -78,13 +78,13 @@ async function executeWeather(env: Record<string, any>, query: string): Promise<
       error: clean(data?.error, 180) || "Weather lookup failed." };
     const current = data?.current || {};
     const forecast = Array.isArray(data?.forecast) ? data.forecast.slice(0, 3) : [];
-    const context = "Executor: weather_current (completed)\\nLocation: " + clean(data?.location, 160) +
-      "\\nUpdated: " + clean(data?.updatedAt, 80) +
-      "\\nCurrent: " + clean(current.description, 100) + "; temperature " + String(current.temperature ?? "unavailable") +
+    const context = "Executor: weather_current (completed)\nLocation: " + clean(data?.location, 160) +
+      "\nUpdated: " + clean(data?.updatedAt, 80) +
+      "\nCurrent: " + clean(current.description, 100) + "; temperature " + String(current.temperature ?? "unavailable") +
       " " + clean(data?.units?.temperature, 12) + "; feels like " + String(current.apparentTemperature ?? "unavailable") +
       "; humidity " + String(current.humidity ?? "unavailable") + "%; wind " + String(current.windSpeed ?? "unavailable") +
       " " + clean(data?.units?.wind, 12) +
-      "\\nThree-day forecast: " + forecast.map((day: any) =>
+      "\nThree-day forecast: " + forecast.map((day: any) =>
         clean(day?.date, 20) + ": " + clean(day?.description, 80) + ", high " + String(day?.high ?? "n/a") +
         ", low " + String(day?.low ?? "n/a") + ", rain chance " + String(day?.rainChance ?? "n/a") + "%"
       ).join("; ");
