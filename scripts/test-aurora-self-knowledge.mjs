@@ -17,7 +17,7 @@ assert.match(context, /Tools \/ Explore/);
 assert.match(context, /task.create/);
 assert.match(context, /Researcher/);
 assert.match(context, /disconnected/);
-assert.doesNotMatch(context, /Ask Aurora/);
+assert.match(context, /Never invent Home, Calendar, Tasks, Ask Aurora/);
 assert.doesNotMatch(context, /Calendar.*available/);
 const empty = buildAuroraSelfKnowledgeContext({});
 assert.match(empty, /Live registered capabilities: \[\]/);
