@@ -50,6 +50,11 @@ const rendererSource = readFileSync(new URL("../src/App.jsx", import.meta.url), 
 assert.match(rendererSource, /function StructuredVisual/);
 assert.match(rendererSource, /AuroraVisualProtocolBlock data=\{data\}/);
 assert.match(rendererSource, /data.type === "map"/);
+assert.match(appSource, /getAuroraProgressiveVisualBlocks\\(pendingVisualBlocks, position, false\\)/, "visual cards must respect paragraph placement after streaming completes");
+assert.doesNotMatch(appSource, /getAuroraProgressiveVisualBlocks\\(pendingVisualBlocks, position, !isStreaming\\)/, "completed responses must not flush visuals before all text");
+assert.match((await readFileSync(new URL("../src/components/AuroraVisualResponse.css", import.meta.url), "utf8")), /Cards are supporting content: keep them inside the chat column and proportionate/);
+assert.match((await readFileSync(new URL("../src/components/AuroraVisualResponse.css", import.meta.url), "utf8")), /width:min\\(100%,680px\\)/);
+
 assert.equal(validateAuroraVisualBlock({type:"metrics",title:"Summary",metrics:[{label:"Count",value:4}]}).value.metrics[0].value, "4");
 assert.equal(validateAuroraVisualBlock({type:"status",title:"Update",status:"stale"}).value.status, "stale");
 assert.equal(validateAuroraVisualBlock({type:"action",title:"Actions",actions:[{label:"Open",url:"javascript:alert(1)"}]}).value.actions[0].url, "");
