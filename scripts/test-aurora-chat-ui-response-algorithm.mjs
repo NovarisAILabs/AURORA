@@ -1,0 +1,30 @@
+import assert from "node:assert/strict";
+import { prepareAuroraChatUIResponse } from "../src/core/aurora-chat-ui-response-algorithm.js";
+
+const diagram = {
+  type: "diagram",
+  title: "Task lifecycle",
+  steps: [
+    { title: "Capture", text: "Understand the request." },
+    { title: "Plan", text: "Choose the right AURORA capability." },
+    { title: "Execute", text: "Run the approved action." }
+  ]
+};
+const reply = "Here is the workflow.\n\n```json\n" + JSON.stringify(diagram) + "\n```\n\nAURORA renders this using its own component system.";
+const result = prepareAuroraChatUIResponse(reply);
+assert.equal(result.visualBlocks.length, 1);
+assert.equal(result.visualBlocks[0].type, "diagram");
+assert.equal(result.visualBlocks[0].steps.length, 3);
+assert.match(result.text, /Here is the workflow/);
+assert.match(result.text, /AURORA renders this/);
+assert.doesNotMatch(result.text, /\x60{3}json/);
+assert.equal(result.diagnostics.protocolOwnedBy, "AURORA");
+
+const ordinaryCode = prepareAuroraChatUIResponse("```json\n{ \"hello\": \"world\" }\n```");
+assert.equal(ordinaryCode.visualBlocks.length, 0);
+assert.match(ordinaryCode.text, /hello/);
+
+const supplied = prepareAuroraChatUIResponse("A simple answer.", [{ type: "status", title: "Connected", status: "live" }]);
+assert.equal(supplied.visualBlocks.length, 1);
+assert.equal(supplied.outputPlan.kind, "conversation");
+console.log("AURORA provider-independent chat UI response algorithm tests passed.");
