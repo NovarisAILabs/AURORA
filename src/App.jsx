@@ -9,6 +9,7 @@ import { selectAuroraAgentsForMode } from "./core/aurora-agent-mode-router.js";
 import { classifyAuroraQueuedMessage } from "./core/aurora-smart-task-queue.js";
 import { runAuroraDeepWork } from "./core/aurora-deep-work-engine.js";
 import { readAuroraNdjsonStream } from "./core/aurora-ndjson-stream.js";
+import { createAuroraStreamUpdateBuffer } from "./core/aurora-stream-update-buffer.js";
 import { prepareAuroraApiMessages } from "./core/aurora-chat-message-guard.js";
 import { createAuroraChatId, createFreshAuroraChatState, saveAuroraChatState, titleFromMessages } from "./core/aurora-chat-conversations.js";
 import { prepareAuroraChatUIResponse } from "./core/aurora-chat-ui-response-algorithm.js";
@@ -2384,9 +2385,15 @@ export default function App() {
           }
           let stageData = {};
           if (useProviderStream && /application\/x-ndjson/i.test(response.headers.get("content-type") || "")) {
-            const streamed = await readAuroraNdjsonStream(response, {
-              onDelta: streamedReply => setMessages(current => current.map(item => item.id === networkStreamMessageId ? { ...item, content: streamedReply, networkStreaming: true } : item))
-            });
+            const streamBuffer = createAuroraStreamUpdateBuffer(streamedReply => {
+              setMessages(current => current.map(item => item.id === networkStreamMessageId ? { ...item, content: streamedReply, networkStreaming: true } : item));
+            }, { delayMs: 30 });
+            let streamed;
+            try {
+              streamed = await readAuroraNdjsonStream(response, { onDelta: streamedReply => streamBuffer.push(streamedReply) });
+            } finally {
+              streamBuffer.flush();
+            }
             stageData = streamed;
           } else {
             const rawResponse = await response.text();
