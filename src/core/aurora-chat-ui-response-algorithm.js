@@ -44,7 +44,7 @@ export function prepareAuroraChatUIResponse(content = "", visualBlocks = [], opt
     if (ch === '"') { inString = true; continue; }
     if (ch === "{" && depth === 0) {
       const tail = text.slice(i, i + 100);
-      if (!/^\\{\\s*"type"\\s*:\\s*"/.test(tail)) continue;
+      if (!/^\{\s*"type"\s*:\s*"/.test(tail)) continue;
       start = i; depth = 1; continue;
     }
     if (start >= 0) {
