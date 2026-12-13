@@ -54,8 +54,17 @@ function headersFor(request:Request,env:ChatEnv):Headers {
  if(origin&&(sameOrigin||allowed.has(origin)||preview))h.set('Access-Control-Allow-Origin',origin);return h;
 }
 function reply(body:unknown,h:Headers,status=200):Response{return new Response(JSON.stringify(body),{status,headers:h})}
+const TOOL_CALL_PROTOCOL_ERROR = 'The provider attempted to call a tool that AURORA did not make available for this request. No tool was executed; AURORA is trying another configured provider.';
+function providerAttemptedToolCall(provider:string,event:any):boolean {
+ if(!event||typeof event!=='object')return false;
+ if(provider==='anthropic')return event?.type==='content_block_start'&&event?.content_block?.type==='tool_use'||Array.isArray(event?.content)&&event.content.some((part:any)=>part?.type==='tool_use');
+ if(provider==='gemini')return Array.isArray(event?.candidates?.[0]?.content?.parts)&&event.candidates[0].content.parts.some((part:any)=>Boolean(part?.functionCall||part?.function_call));
+ if(provider==='xai')return Array.isArray(event?.output)&&event.output.some((part:any)=>part?.type==='function_call'||part?.type==='tool_call');
+ return Array.isArray(event?.choices)&&event.choices.some((choice:any)=>choice?.finish_reason==='tool_calls'||Array.isArray(choice?.message?.tool_calls)&&choice.message.tool_calls.length>0||Array.isArray(choice?.delta?.tool_calls)&&choice.delta.tool_calls.length>0);
+}
 function classifyProviderFailure(status:number,message:string):{category:string;action:string;retryable:boolean}{
  const value=message.toLowerCase();
+ if(/tool choice is none.{0,120}model called a tool|tool_choice.{0,120}none.{0,120}tool|provider attempted to call a tool/.test(value))return {category:'tool_protocol_mismatch',action:'A provider tried to invoke a tool that was not available to this request. AURORA did not execute it and will fall back to another configured provider; check the provider or MCP tool configuration if this repeats.',retryable:true};
  if(status===401||status===403)return {category:'authentication_or_permission',action:'Check that this provider API key is valid, active, and permitted for the selected model.',retryable:false};
  if(status===402||/billing|credit|quota.*billing|insufficient.*credit/.test(value))return {category:'billing_or_credits',action:'Check the provider account billing, credits, and usage limits.',retryable:false};
  if(status===429)return {category:'rate_limit',action:'The provider is rate-limiting requests. Wait briefly or enable another provider.',retryable:true};
@@ -159,20 +168,22 @@ function streamReply(upstream:Response,provider:string,meta:StreamMeta,h:Headers
   async start(controller){
    const reader=upstream.body?.getReader();upstreamReader=reader||null;
    if(!reader){controller.enqueue(encoder.encode(JSON.stringify({type:'error',error:'Provider returned an empty stream.'})+'\n'));controller.close();return;}
-   let buffer='';
+   let buffer='',toolCallRejected=false;
    const emit=(value:any)=>controller.enqueue(encoder.encode(JSON.stringify(value)+'\n'));
    const processLine=(line:string)=>{
     const trimmed=line.trim();if(!trimmed||trimmed.startsWith(':'))return;
     const payload=trimmed.startsWith('data:')?trimmed.slice(5).trim():trimmed;
     if(payload==='[DONE]')return;
     let event:any;try{event=JSON.parse(payload)}catch{return;}
+    if(providerAttemptedToolCall(provider,event)){toolCallRejected=true;return;}
     const delta=providerDelta(provider,event);if(delta)emit({type:'delta',text:delta});
     if(event?.type==='error'||event?.error)emit({type:'error',error:text(event?.error?.message||event?.message,240)||'The provider stream reported an error.'});
    };
    try{
     while(true){const part=await reader.read();if(part.done)break;buffer+=decoder.decode(part.value,{stream:true});const lines=buffer.split(/\r?\n/);buffer=lines.pop()||'';for(const line of lines)processLine(line);}
     buffer+=decoder.decode();if(buffer.trim())processLine(buffer);
-    emit({type:'done',...meta});controller.close();
+    if(toolCallRejected)emit({type:'error',error:TOOL_CALL_PROTOCOL_ERROR});
+    else emit({type:'done',...meta});controller.close();
    }catch(error:any){emit({type:'error',error:text(error?.message,240)||'The provider stream was interrupted.'});controller.close();}
    finally{try{reader.releaseLock()}catch{}upstreamReader=null;}
   },
@@ -296,7 +307,7 @@ export async function handleChat(request:Request,env:ChatEnv):Promise<Response>{
      return reply({reply:answer,model:data.model||model,provider,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task:route.task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h);
     }
    }else{const candidates=[...new Set([provider===route.selectedProvider?route.selectedModel:resolveProviderModel(env,provider,task), 'gemini-2.5-flash','gemini-2.5-flash-lite','gemini-flash-latest'])];for(const candidate of candidates){model=candidate;response=await fetch(providerEndpoint(provider)+'/'+encodeURIComponent(model)+(providerWantsStream?':streamGenerateContent?alt=sse':':generateContent'),{method:'POST',headers:{'x-goog-api-key':env.GEMINI_API_KEY!,'Content-Type':'application/json'},body:JSON.stringify({systemInstruction:{parts:[{text:systemText}]},contents:geminiContents(body.messages),generationConfig:{temperature:0.7,maxOutputTokens:responseTokenLimit}}),signal:AbortSignal.timeout(providerWantsStream?120000:18000)});if(providerWantsStream&&response.ok)return streamReply(response,provider,{provider,model,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h);data=await response.json().catch(()=>({}));if(response.ok)break;if(![400,404].includes(response.status))break;}const answer=data?.candidates?.[0]?.content?.parts?.map((p:any)=>typeof p.text==='string'?p.text:'').join('').trim();if(response.ok&&answer){return reply({reply:answer,model,provider,routing:{mode:route.mode,intent:route.intent,complexity:route.complexity,task:route.task,attemptedProviders:[...attemptedProviders],providerStatus:'healthy'}},h)}}
-   const status=response.status;const message=text(data?.error?.message,180)||'Provider returned no usable reply';const failureClass=classifyProviderFailure(status,message);failures.push({provider,status,message,code:text(data?.error?.code||data?.error?.type,80),model, ...failureClass});
+   const status=response.status;const attemptedToolCall=providerAttemptedToolCall(provider,data);const providerMessage=text(data?.error?.message,300);const message=attemptedToolCall?TOOL_CALL_PROTOCOL_ERROR:providerMessage||'Provider returned no usable reply';const failureClass=classifyProviderFailure(status,message);failures.push({provider,status,message,code:text(data?.error?.code||data?.error?.type,80),model, ...failureClass});
   }catch(e:any){const message=text(e?.message,180)||'Provider request failed';const failureClass=classifyProviderFailure(0,message);failures.push({provider,status:0,message,model:'',...failureClass})}
  }
  const limited=failures.length>0&&failures.every(x=>x.status===429),timedOut=failures.some(x=>x.status===0);
