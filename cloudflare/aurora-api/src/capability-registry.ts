@@ -1,5 +1,6 @@
 import { handleResearch, shouldSearchWeb } from "./research";
 import { handleWeather } from "./weather";
+import { handleMediaSearch } from "./media-search";
 
 type CapabilityStatus = "available" | "needs_input" | "unavailable" | "failed" | "executed";
 type CapabilityResult = {
@@ -12,6 +13,7 @@ type CapabilityResult = {
 };
 
 const WEATHER_INTENT = /\b(weather|forecast|temperature|rain chance|will it rain|is it raining)\b/i;
+const MEDIA_INTENT = /\b(find|search for|show me|show|display|get me)\b[\s\S]{0,50}\b(images?|photos?|pictures?|visuals?|videos?|footage|clips?)\b|\b(images?|photos?|pictures?|videos?|footage)\b[\s\S]{0,40}\b(of|about|showing)\b/i;
 
 function clean(value: unknown, max = 500): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
@@ -25,7 +27,8 @@ function extractWeatherLocation(query: string): string {
 export function getChatCapabilityRegistry() {
   return [
     { id: "web_research", label: "Live web research", enabled: true, permission: "read_only", executor: "handleResearch" },
-    { id: "weather_current", label: "Current weather and short forecast", enabled: true, permission: "read_only", executor: "handleWeather" }
+    { id: "weather_current", label: "Current weather and short forecast", enabled: true, permission: "read_only", executor: "handleWeather" },
+    { id: "media_search", label: "Image and video discovery", enabled: true, permission: "read_only", executor: "handleMediaSearch" }
   ].map(item => ({ ...item, state: item.enabled ? "registered" : "disabled" }));
 }
 
@@ -96,10 +99,49 @@ async function executeWeather(env: Record<string, any>, query: string): Promise<
   }
 }
 
+async function executeMediaSearch(env: Record<string, any>, query: string): Promise<CapabilityResult> {
+  try {
+    const url = new URL("/api/media-search", "https://aurora-internal.invalid");
+    url.searchParams.set("q", query.slice(0, 140));
+    url.searchParams.set("type", /\b(video|videos|footage|clips?)\b/i.test(query) ? "video" : "image");
+    const response = await handleMediaSearch(new Request(url, { method: "GET" }), env);
+    const data: any = await response.json();
+    const rows = Array.isArray(data?.results) ? data.results.slice(0, 8) : [];
+    if (!response.ok || !rows.length) return {
+      capability: "media_search", status: "failed", executed: true,
+      context: "Media discovery ran but returned no usable results.",
+      error: clean(data?.error, 180) || "No relevant media results were found."
+    };
+    const evidence = rows.map((row: any) => ({
+      label: clean(row?.title, 160),
+      text: [clean(row?.provider, 80), clean(row?.license, 180), clean(row?.attribution, 160)].filter(Boolean).join(" | "),
+      sources: [clean(row?.pageUrl, 600)].filter(Boolean)
+    }));
+    const context = "Executor: media_search (completed)\nMedia results (use only these verified source URLs):\n" +
+      rows.map((row: any, index: number) => [
+        (index + 1) + ". " + clean(row?.title, 160),
+        "Type: " + clean(row?.kind, 20),
+        "Preview: " + clean(row?.previewUrl, 700),
+        "Source page: " + clean(row?.pageUrl, 700),
+        "Provider: " + clean(row?.provider, 80),
+        "Attribution: " + clean(row?.attribution, 180),
+        "Licence: " + clean(row?.license, 180),
+        "Licence details: " + clean(row?.licenseUrl, 500)
+      ].join("\n")).join("\n\n").slice(0, 7000) +
+      "\nRights reminder: tell the user to check the item licence and attribution before reuse.";
+    return { capability: "media_search", status: "executed", executed: true, context, evidence };
+  } catch (error: any) {
+    return { capability: "media_search", status: "failed", executed: true,
+      context: "Media discovery could not complete. Do not invent image or video results.",
+      error: clean(error?.message, 180) || "Media search executor failed." };
+  }
+}
+
 export async function executeChatCapabilities(env: Record<string, any>, query: string, conversationContext = ""): Promise<CapabilityResult | null> {
   const value = clean(query, 600);
   if (!value) return null;
   if (WEATHER_INTENT.test(value)) return executeWeather(env, value);
+  if (MEDIA_INTENT.test(value)) return executeMediaSearch(env, value);
   if (shouldSearchWeb(value, conversationContext)) return executeResearch(env, value, conversationContext);
   return null;
 }
