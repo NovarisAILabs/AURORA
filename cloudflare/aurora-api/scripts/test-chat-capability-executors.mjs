@@ -12,7 +12,7 @@ assert.match(registry, /if \(MEDIA_INTENT\.test\(value\)\) return executeMediaSe
 assert.match(registry, /Preview: /, "media results must preserve preview URLs");
 assert.match(registry, /Licence:/, "media results must preserve usage-rights information");
 assert.match(registry, /export async function executeChatCapabilities/, "chat capability dispatcher must be exported");
-assert.match(registry, /if \(WEATHER_INTENT\.test\(value\)\) return executeWeather\(env, value, conversationContext\)/, "weather intent must pass recent user context to its executor");
+assert.match(registry, /if \(WEATHER_INTENT\.test\(value\) \|\| \(hasRecentExplicitWeatherLocation\(conversationContext\)[\s\S]{0,180}return executeWeather\(env, value, conversationContext\)/, "weather intent and location-only follow-ups must pass recent user context to the executor");
 assert.match(registry, /export function resolveWeatherLocation\(query: string, conversationContext = ""\)/, "weather location resolution must support explicit conversational follow-ups");
 assert.match(registry, /conversationContext\.split\(\/\\n\+\/\)\.reverse\(\)/, "weather location fallback must inspect recent context from newest to oldest");
 assert.match(registry, /hasRecentExplicitWeatherLocation\(conversationContext\)/, "weather follow-up location changes must be scoped to an existing weather thread");
