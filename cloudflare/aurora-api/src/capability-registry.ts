@@ -20,11 +20,11 @@ function clean(value: unknown, max = 500): string {
 }
 
 function extractWeatherLocationFromText(value: string): string {
-  const match = value.match(/\\b(?:weather|forecast|temperature|rain chance|will it rain|is it raining)\\b[\\s\\S]{0,60}?\\b(?:in|for|at)\\s+([\\p{L}][\\p{L} .,'-]{1,80}?)(?:[?.!,;]|$)/iu);
+  const match = value.match(/\b(?:weather|forecast|temperature|rain chance|will it rain|is it raining)\b[\s\S]{0,60}?\b(?:in|for|at)\s+([\p{L}][\p{L} .,'-]{1,80}?)(?:[?.!,;]|$)/iu);
   if (!match) return "";
   const location = match[1]
-    .replace(/\\s+(?:today|tomorrow|tonight|now|currently|this\\s+(?:morning|afternoon|evening|weekend|week)|next\\s+(?:week|weekend)|on\\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\\b[\\s\\S]*$/i, "")
-    .trim().replace(/\\s+/g, " ").replace(/[,. ]+$/, "");
+    .replace(/\s+(?:today|tomorrow|tonight|now|currently|this\s+(?:morning|afternoon|evening|weekend|week)|next\s+(?:week|weekend)|on\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b[\s\S]*$/i, "")
+    .trim().replace(/\s+/g, " ").replace(/[,. ]+$/, "");
   return location.slice(0, 100);
 }
 
@@ -33,7 +33,7 @@ export function resolveWeatherLocation(query: string, conversationContext = ""):
   if (current) return current;
   // Reuse only a location from an earlier user message that explicitly asked about weather.
   // Never infer the user's physical location or borrow an unrelated city from the chat.
-  for (const message of conversationContext.split(/\\n+/).reverse()) {
+  for (const message of conversationContext.split(/\n+/).reverse()) {
     if (!WEATHER_INTENT.test(message)) continue;
     const location = extractWeatherLocationFromText(message);
     if (location) return location;
