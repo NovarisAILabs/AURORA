@@ -138,7 +138,8 @@ function WeatherInsightCard({ data }) {
 export function AuroraVisualProtocolBlock({ data }) {
   if (!data) return null;
   if (data.type === "image") return <AuroraVisualImageCard image={data.image}/>;
-  if (data.type === "weather") return <WeatherInsightCard data={data}/>;\n  if (data.type === "chart") return <section className="aurora-visual-protocol-card" aria-label={data.title}><h4>{data.title}</h4>{data.description && <p>{data.description}</p>}<ChartVisual data={data}/></section>;
+  if (data.type === "weather") return <WeatherInsightCard data={data}/>;
+  if (data.type === "chart") return <section className="aurora-visual-protocol-card" aria-label={data.title}><h4>{data.title}</h4>{data.description && <p>{data.description}</p>}<ChartVisual data={data}/></section>;
   if (data.type === "gallery") return <section className={"aurora-visual-gallery layout-" + data.layout} aria-label={data.title}>
     <header><strong>{data.title}</strong>{data.description && <p>{data.description}</p>}</header>
     {data.layout === "carousel" ? <GalleryCarousel images={data.images} title={data.title}/> : <div className="aurora-visual-gallery-grid">{data.images.map((image, index) => <AuroraVisualImageCard image={image} key={image.url + index}/>)}</div>}
