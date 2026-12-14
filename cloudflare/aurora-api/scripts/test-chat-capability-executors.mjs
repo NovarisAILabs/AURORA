@@ -5,6 +5,11 @@ const registry = await readFile(new URL("../src/capability-registry.ts", import.
 const chat = await readFile(new URL("../src/chat.ts", import.meta.url), "utf8");
 assert.match(registry, /id: "web_research"[\s\S]{0,220}executor: "handleResearch"/, "web research must have a concrete registered executor");
 assert.match(registry, /id: "weather_current"[\s\S]{0,220}executor: "handleWeather"/, "weather must have a concrete registered executor");
+assert.match(registry, /id: "media_search"[\s\S]{0,220}executor: "handleMediaSearch"/, "media search must have a concrete registered executor");
+assert.match(registry, /const MEDIA_INTENT = \/[\s\S]*images\?[\s\S]*videos\?/, "visual requests must be detected without matching ordinary conversation");
+assert.match(registry, /if \(MEDIA_INTENT\.test\(value\)\) return executeMediaSearch/, "visual requests must dispatch to the media executor");
+assert.match(registry, /Preview: /, "media results must preserve preview URLs");
+assert.match(registry, /Licence:/, "media results must preserve usage-rights information");
 assert.match(registry, /export async function executeChatCapabilities/, "chat capability dispatcher must be exported");
 assert.match(registry, /if \(WEATHER_INTENT\.test\(value\)\) return executeWeather/, "weather intent must dispatch to its executor");
 assert.match(registry, /if \(shouldSearchWeb\(value, conversationContext\)\) return executeResearch/, "research intent must dispatch to its executor");
