@@ -13,7 +13,7 @@ assert.match(registry, /Licence:/, "media results must preserve usage-rights inf
 assert.match(registry, /export async function executeChatCapabilities/, "chat capability dispatcher must be exported");
 assert.match(registry, /if \(WEATHER_INTENT\.test\(value\)\) return executeWeather\(env, value, conversationContext\)/, "weather intent must pass recent user context to its executor");
 assert.match(registry, /export function resolveWeatherLocation\(query: string, conversationContext = ""\)/, "weather location resolution must support explicit conversational follow-ups");
-assert.match(registry, /for \(const message of conversationContext\.split\(\\\\n\+\)\.reverse\(\)\)/, "weather location fallback must inspect recent context from newest to oldest");
+assert.match(registry, /conversationContext\.split\(\/\\n\+\/\)\.reverse\(\)/, "weather location fallback must inspect recent context from newest to oldest");
 assert.match(registry, /earlier user message that explicitly asked about weather/, "weather must not borrow unrelated locations from chat history");
 assert.match(registry, /today\|tomorrow\|tonight/, "weather location parsing must strip common time phrases from city names");
 assert.match(registry, /if \(shouldSearchWeb\(value, conversationContext\)\) return executeResearch/, "research intent must dispatch to its executor");
