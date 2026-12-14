@@ -5,7 +5,7 @@
  */
 export const AURORA_VISUAL_PROTOCOL_VERSION = 1;
 export const AURORA_VISUAL_COMPONENTS = Object.freeze([
-  "card", "image", "gallery", "comparison", "chart", "table", "diagram",
+  "card", "image", "gallery", "comparison", "chart", "table", "diagram", "weather",
   "timeline", "expandable", "source", "metrics", "status", "checklist",
   "flow", "interactive", "research", "action", "map", "generative-ui"
 ]);
@@ -51,6 +51,25 @@ export function validateAuroraVisualBlock(input) {
   if (!AURORA_VISUAL_COMPONENTS.includes(type)) return { ok: false, reason: "unsupported_type" };
   const output = { protocol: AURORA_VISUAL_PROTOCOL_VERSION, type, title: text(input.title, 180), description: text(input.description, 600) };
   if (!output.title && type !== "image") return { ok: false, reason: "missing_title" };
+  if (type === "weather") {
+    const current = input.current && typeof input.current === "object" ? input.current : {};
+    output.location = text(input.location, 160);
+    output.condition = text(input.condition || current.description, 100);
+    const numeric = (value) => value === null || value === undefined || value === "" ? null : Number.isFinite(Number(value)) ? Number(value) : null;
+    output.temperature = numeric(input.temperature ?? current.temperature);
+    output.feelsLike = numeric(input.feelsLike ?? current.apparentTemperature);
+    output.humidity = numeric(input.humidity ?? current.humidity);
+    output.windSpeed = numeric(input.windSpeed ?? current.windSpeed);
+    output.precipitation = numeric(input.precipitation ?? current.precipitation);
+    output.temperatureUnit = text(input.temperatureUnit || input.units?.temperature || "°C", 12);
+    output.windUnit = text(input.windUnit || input.units?.wind || "km/h", 12);
+    output.updatedAt = text(input.updatedAt, 80);
+    output.forecast = (Array.isArray(input.forecast) ? input.forecast : []).slice(0, 3).map(day => ({
+      date: text(day?.date, 20), description: text(day?.description, 80),
+      high: numeric(day?.high), low: numeric(day?.low), rainChance: numeric(day?.rainChance)
+    }));
+    if (!output.location || !output.condition || output.temperature === null) return { ok: false, reason: "invalid_weather_data" };
+  }
   if (type === "image") {
     const image = normalizeImage(input.image || input);
     if (!image) return { ok: false, reason: "invalid_image_url" };
