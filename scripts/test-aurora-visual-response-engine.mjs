@@ -76,3 +76,13 @@ const bento = validateAuroraVisualBlock({type:"gallery",title:"NVIDIA",layout:"b
 ]});
 assert.equal(bento.ok, true);
 assert.equal(bento.value.layout, "bento", "bento gallery layout must survive protocol validation");
+
+const weatherCard = validateAuroraVisualBlock({ type:"weather", title:"AURORA Weather Insight", location:"Lagos, Nigeria", updatedAt:"2026-12-14T07:00", source:"Open-Meteo", current:{description:"Partly cloudy",temperature:30,feelsLike:33,humidity:72,windSpeed:12,windUnit:"km/h",temperatureUnit:"°C",rainChance:null}, forecast:[{date:"2026-12-14",description:"Light showers",high:31,low:25,rainChance:40}] });
+assert.equal(weatherCard.ok, true, "weather insight cards should validate");
+assert.equal(weatherCard.value.current.rainChance, null, "unknown current rain probability must stay unknown");
+assert.equal(weatherCard.value.forecast.length, 1);
+assert.equal(validateAuroraVisualBlock({type:"weather",title:"Weather",location:"",current:{description:"Clear",temperature:22}}).ok, false);
+const weatherRenderer = readFileSync(new URL("../src/components/AuroraVisualResponse.jsx", import.meta.url), "utf8");
+assert.match(weatherRenderer, /WeatherInsightCard/);
+assert.match(weatherRenderer, /data.type === "weather"/);
+assert.match(readFileSync(new URL("../src/components/AuroraVisualResponse.css", import.meta.url), "utf8"), /\.aurora-weather-card/);
