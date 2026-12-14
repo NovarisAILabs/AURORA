@@ -127,7 +127,7 @@ function WeatherInsightCard({ data }) {
       <div className="aurora-weather-stats">
         <span><small>Humidity</small><strong>{weatherValue(current.humidity, "%")}</strong></span>
         <span><small>Wind</small><strong>{weatherValue(current.windSpeed, " " + current.windUnit)}</strong></span>
-        <span><small>Rain chance</small><strong>{weatherValue(current.rainChance, "%")}</strong></span>
+        <span><small>Today's rain chance</small><strong>{weatherValue(current.rainChance, "%")}</strong></span>
       </div>
     </div>
     {data.forecast?.length > 0 && <div className="aurora-weather-forecast"><strong>3-day forecast</strong><div>{data.forecast.map((day,index)=><article key={day.date || index}><small>{weatherDayLabel(day.date)}</small><span aria-hidden="true">{weatherGlyph(day.description)}</span><b>{weatherValue(day.high, day.temperatureUnit)}</b><small>{weatherValue(day.low, day.temperatureUnit)}</small><em>{weatherValue(day.rainChance, "%")} rain</em></article>)}</div></div>}
