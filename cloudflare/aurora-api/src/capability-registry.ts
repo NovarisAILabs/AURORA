@@ -19,9 +19,26 @@ function clean(value: unknown, max = 500): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 
-function extractWeatherLocation(query: string): string {
-  const match = query.match(/\b(?:weather|forecast|temperature|rain chance|will it rain|is it raining)\b[\s\S]{0,50}?\b(?:in|for|at)\s+([\p{L}][\p{L} .,'-]{1,80}?)(?:[?.!,;]|$)/iu);
-  return match ? match[1].trim().replace(/\s+/g, " ").slice(0, 100) : "";
+function extractWeatherLocationFromText(value: string): string {
+  const match = value.match(/\b(?:weather|forecast|temperature|rain chance|will it rain|is it raining)\b[\s\S]{0,60}?\b(?:in|for|at)\s+([\p{L}][\p{L} .,'-]{1,80}?)(?:[?.!,;]|$)/iu);
+  if (!match) return "";
+  const location = match[1]
+    .replace(/\s+(?:today|tomorrow|tonight|now|currently|this\s+(?:morning|afternoon|evening|weekend|week)|next\s+(?:week|weekend)|on\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b[\s\S]*$/i, "")
+    .trim().replace(/\s+/g, " ").replace(/[,. ]+$/, "");
+  return location.slice(0, 100);
+}
+
+export function resolveWeatherLocation(query: string, conversationContext = ""): string {
+  const current = extractWeatherLocationFromText(query);
+  if (current) return current;
+  // Reuse only a location from an earlier user message that explicitly asked about weather.
+  // Never infer the user's physical location or borrow an unrelated city from the chat.
+  for (const message of conversationContext.split(/\n+/).reverse()) {
+    if (!WEATHER_INTENT.test(message)) continue;
+    const location = extractWeatherLocationFromText(message);
+    if (location) return location;
+  }
+  return "";
 }
 
 export function getChatCapabilityRegistry() {
@@ -65,8 +82,8 @@ async function executeResearch(env: Record<string, any>, query: string, context:
   }
 }
 
-async function executeWeather(env: Record<string, any>, query: string): Promise<CapabilityResult> {
-  const location = extractWeatherLocation(query);
+async function executeWeather(env: Record<string, any>, query: string, conversationContext = ""): Promise<CapabilityResult> {
+  const location = resolveWeatherLocation(query, conversationContext);
   if (!location) return { capability: "weather_current", status: "needs_input", executed: false,
     context: "Weather was requested, but no city or town was specified. Ask the user which location to check." };
   try {
@@ -140,7 +157,7 @@ async function executeMediaSearch(env: Record<string, any>, query: string): Prom
 export async function executeChatCapabilities(env: Record<string, any>, query: string, conversationContext = ""): Promise<CapabilityResult | null> {
   const value = clean(query, 600);
   if (!value) return null;
-  if (WEATHER_INTENT.test(value)) return executeWeather(env, value);
+  if (WEATHER_INTENT.test(value)) return executeWeather(env, value, conversationContext);
   if (MEDIA_INTENT.test(value)) return executeMediaSearch(env, value);
   if (shouldSearchWeb(value, conversationContext)) return executeResearch(env, value, conversationContext);
   return null;
