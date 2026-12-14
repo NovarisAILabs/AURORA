@@ -99,8 +99,56 @@ function GalleryCarousel({ images, title }) {
     <div className="aurora-gallery-carousel-dots" aria-label={title + " image position"}>{images.map((image,index)=><button type="button" key={image.url + index} className={active === index ? "is-active" : ""} onClick={() => go(index-active)} aria-label={"Show image " + (index+1)}/>)}</div>
   </div>;
 }
+function weatherGlyph(description = "") {
+  const value = String(description).toLowerCase();
+  if (/thunder|storm/.test(value)) return "⛈️";
+  if (/rain|drizzle|shower/.test(value)) return "🌧️";
+  if (/snow/.test(value)) return "❄️";
+  if (/fog/.test(value)) return "🌫️";
+  if (/overcast|cloud/.test(value)) return "☁️";
+  return "☀️";
+}
+function weatherDayLabel(value) {
+  if (!value) return "—";
+  const date = new Date(value + "T12:00:00");
+  return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(date);
+}
+function WeatherInsightCard({ data }) {
+  const updated = data.updatedAt ? new Date(data.updatedAt) : null;
+  const updatedLabel = updated && !Number.isNaN(updated.getTime())
+    ? "Updated " + new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(updated)
+    : "Latest available conditions";
+  return <section className="aurora-weather-card" aria-label={"Weather in " + data.location}>
+    <header className="aurora-weather-card-header">
+      <div><span className="aurora-weather-eyebrow">AURORA WEATHER</span><strong>{data.location}</strong></div>
+      <span className="aurora-weather-live"><i/> LIVE CONDITIONS</span>
+    </header>
+    <div className="aurora-weather-current">
+      <div className="aurora-weather-main"><span className="aurora-weather-glyph" aria-hidden="true">{weatherGlyph(data.condition)}</span>
+        <div><strong>{Math.round(data.temperature)}{data.temperatureUnit}</strong><span>{data.condition}</span></div>
+      </div>
+      <div className="aurora-weather-feels">Feels like {data.feelsLike === null ? "—" : Math.round(data.feelsLike) + data.temperatureUnit}</div>
+    </div>
+    <div className="aurora-weather-metrics">
+      <div><span>Humidity</span><strong>{data.humidity === null ? "—" : data.humidity + "%"}</strong></div>
+      <div><span>Wind</span><strong>{data.windSpeed === null ? "—" : data.windSpeed + " " + data.windUnit}</strong></div>
+      <div><span>Rain now</span><strong>{data.precipitation === null ? "—" : data.precipitation + " mm"}</strong></div>
+    </div>
+    {data.forecast?.length > 0 && <div className="aurora-weather-forecast">
+      <div className="aurora-weather-forecast-title">3-DAY FORECAST</div>
+      <div className="aurora-weather-forecast-grid">{data.forecast.map((day, index) => <div className="aurora-weather-day" key={day.date || index}>
+        <span>{weatherDayLabel(day.date)}</span><i aria-hidden="true">{weatherGlyph(day.description)}</i><small>{day.description}</small>
+        <strong>{day.high === null ? "—" : Math.round(day.high) + "°"} <em>{day.low === null ? "—" : Math.round(day.low) + "°"}</em></strong>
+        <small className="aurora-weather-rain">{day.rainChance === null ? "Rain —" : "Rain " + day.rainChance + "%"}</small>
+      </div>)}</div>
+    </div>}
+    <footer className="aurora-weather-card-footer"><span>Source: Open-Meteo</span><span>{updatedLabel}</span></footer>
+  </section>;
+}
+
 export function AuroraVisualProtocolBlock({ data }) {
   if (!data) return null;
+  if (data.type === "weather") return <WeatherInsightCard data={data}/>;
   if (data.type === "image") return <AuroraVisualImageCard image={data.image}/>;
   if (data.type === "chart") return <section className="aurora-visual-protocol-card" aria-label={data.title}><h4>{data.title}</h4>{data.description && <p>{data.description}</p>}<ChartVisual data={data}/></section>;
   if (data.type === "gallery") return <section className={"aurora-visual-gallery layout-" + data.layout} aria-label={data.title}>
