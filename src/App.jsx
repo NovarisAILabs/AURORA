@@ -2444,7 +2444,7 @@ export default function App() {
     } catch (error) {
       if (networkStreamMessageId) setMessages(current => current.filter(item => item.id !== networkStreamMessageId));
       finishWorkflow(error?.name === "AbortError" ? "cancelled" : "failed");
-      setNotice(error.message || "Couldn't reach AURORA's configured AI service.");
+      if (error?.name !== "AbortError") setNotice("Something went wrong. Please try again.");
     } finally {
       if (workflowSnapshot?.status === "working") finishWorkflow("completed");
       assistantSessionVoiceReplyRef.current = false;
