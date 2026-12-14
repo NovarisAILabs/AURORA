@@ -98,6 +98,21 @@ async function executeWeather(env: Record<string, any>, query: string, conversat
       error: clean(data?.error, 180) || "Weather lookup failed." };
     const current = data?.current || {};
     const forecast = Array.isArray(data?.forecast) ? data.forecast.slice(0, 3) : [];
+    const weatherCard = {
+      type: "weather",
+      title: "AURORA Weather Insight",
+      location: clean(data?.location, 160),
+      condition: clean(current.description, 100),
+      temperature: current.temperature ?? null,
+      feelsLike: current.apparentTemperature ?? null,
+      humidity: current.humidity ?? null,
+      windSpeed: current.windSpeed ?? null,
+      precipitation: current.precipitation ?? null,
+      temperatureUnit: clean(data?.units?.temperature, 12) || "°C",
+      windUnit: clean(data?.units?.wind, 12) || "km/h",
+      updatedAt: clean(data?.updatedAt, 80),
+      forecast
+    };
     const context = "Executor: weather_current (completed)\nLocation: " + clean(data?.location, 160) +
       "\nUpdated: " + clean(data?.updatedAt, 80) +
       "\nCurrent: " + clean(current.description, 100) + "; temperature " + String(current.temperature ?? "unavailable") +
@@ -107,7 +122,8 @@ async function executeWeather(env: Record<string, any>, query: string, conversat
       "\nThree-day forecast: " + forecast.map((day: any) =>
         clean(day?.date, 20) + ": " + clean(day?.description, 80) + ", high " + String(day?.high ?? "n/a") +
         ", low " + String(day?.low ?? "n/a") + ", rain chance " + String(day?.rainChance ?? "n/a") + "%"
-      ).join("; ");
+      ).join("; ") +
+      "\nVerified weather visual payload (render this exact data as one weather block; do not alter or invent values):\n" + JSON.stringify(weatherCard);
     return { capability: "weather_current", status: "executed", executed: true, context };
   } catch (error: any) {
     return { capability: "weather_current", status: "failed", executed: true,
