@@ -123,3 +123,35 @@
  .message-rich-content-body>.aurora-visual-image{width:min(100%,360px)}
  .message-rich-content-body>.aurora-visual-gallery .aurora-visual-image img{max-height:190px}
 }
+
+
+/* Compact AURORA Weather Insight card */
+.aurora-weather-card{width:min(100%,620px);margin:14px 0;padding:0;overflow:hidden;border:1px solid rgba(117,183,222,.25);border-radius:20px;background:linear-gradient(145deg,#102b49 0%,#12233d 58%,#171f38 100%);color:#f4f8ff;box-shadow:0 12px 34px rgba(0,0,0,.18)}
+.aurora-weather-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 17px 12px}
+.aurora-weather-card-head>span{display:grid;gap:4px;min-width:0}
+.aurora-weather-card-head small{font-size:9px;font-weight:800;letter-spacing:.16em;color:#8bcce7}
+.aurora-weather-card-head strong{font-size:16px;overflow-wrap:anywhere}
+.aurora-weather-card-head i{display:flex;align-items:center;gap:6px;flex:none;padding:6px 9px;border:1px solid rgba(110,226,188,.2);border-radius:99px;background:rgba(68,197,151,.1);font-size:10px;font-style:normal;color:#a8f0d2}
+.aurora-weather-card-head i b{width:6px;height:6px;border-radius:50%;background:#62dfaa;box-shadow:0 0 9px #62dfaa}
+.aurora-weather-current{margin:0 12px;padding:15px;border:1px solid rgba(174,211,245,.12);border-radius:16px;background:linear-gradient(120deg,rgba(94,153,202,.18),rgba(255,255,255,.045))}
+.aurora-weather-main{display:flex;align-items:center;gap:12px}
+.aurora-weather-glyph{font-size:42px;line-height:1}
+.aurora-weather-main>span:last-child{display:grid;gap:2px}
+.aurora-weather-main strong{font-size:36px;line-height:1.05;letter-spacing:-.05em}
+.aurora-weather-main small{font-size:12px;color:#c1d6e8}
+.aurora-weather-feels{margin:8px 0 13px 3px;color:#a9c3d9;font-size:11px}
+.aurora-weather-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.aurora-weather-stats span{display:grid;gap:4px;padding:9px 8px;border-radius:11px;background:rgba(3,15,31,.24);min-width:0}
+.aurora-weather-stats small{font-size:10px;color:#a9c3d9}
+.aurora-weather-stats strong{font-size:13px;overflow-wrap:anywhere}
+.aurora-weather-forecast{padding:14px 16px 12px}
+.aurora-weather-forecast>strong{display:block;margin-bottom:10px;font-size:12px}
+.aurora-weather-forecast>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.aurora-weather-forecast article{display:grid;justify-items:center;gap:5px;min-width:0;padding:10px 5px;border:1px solid rgba(174,211,245,.1);border-radius:12px;background:rgba(255,255,255,.035)}
+.aurora-weather-forecast article>small{font-size:10px;color:#b8cce0}
+.aurora-weather-forecast article>span{font-size:23px}
+.aurora-weather-forecast article>b{font-size:13px}
+.aurora-weather-forecast article>small:nth-of-type(2){font-size:10px;color:#9fb4c9}
+.aurora-weather-forecast article>em{font-size:9px;font-style:normal;color:#8fd4ef}
+.aurora-weather-card footer{display:flex;justify-content:space-between;gap:8px;padding:10px 16px 12px;border-top:1px solid rgba(174,211,245,.1);color:#91a9c0;font-size:9px;flex-wrap:wrap}
+@media(max-width:420px){.aurora-weather-card{border-radius:16px}.aurora-weather-card-head{padding:13px}.aurora-weather-current{padding:12px}.aurora-weather-main strong{font-size:32px}.aurora-weather-stats{gap:5px}.aurora-weather-stats span{padding:8px 6px}.aurora-weather-stats small{font-size:9px}.aurora-weather-stats strong{font-size:12px}.aurora-weather-forecast{padding:12px}.aurora-weather-forecast article{padding:8px 3px}}
