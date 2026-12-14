@@ -15,13 +15,16 @@ assert.match(registry, /export async function executeChatCapabilities/, "chat ca
 assert.match(registry, /if \(WEATHER_INTENT\.test\(value\)\) return executeWeather\(env, value, conversationContext\)/, "weather intent must pass recent user context to its executor");
 assert.match(registry, /export function resolveWeatherLocation\(query: string, conversationContext = ""\)/, "weather location resolution must support explicit conversational follow-ups");
 assert.match(registry, /conversationContext\.split\(\/\\n\+\/\)\.reverse\(\)/, "weather location fallback must inspect recent context from newest to oldest");
+assert.match(registry, /hasRecentExplicitWeatherLocation\(conversationContext\)/, "weather follow-up location changes must be scoped to an existing weather thread");
+assert.match(registry, /isDeviceLocationRequest\(query\)/, "device-location requests must not be geocoded as literal place names");
+assert.match(registry, /continuation = query\.match/, "short location-only weather follow-ups must be recognized");
 assert.match(registry, /earlier user message that explicitly asked about weather/, "weather must not borrow unrelated locations from chat history");
 assert.match(registry, /today\|tomorrow\|tonight/, "weather location parsing must strip common time phrases from city names");
 assert.match(registry, /if \(shouldSearchWeb\(value, conversationContext\)\) return executeResearch/, "research intent must dispatch to its executor");
 assert.match(registry, /status: "needs_input", executed: false/, "missing weather location must not be reported as executed");
 assert.match(registry, /status: "executed", executed: true/, "successful executors must explicitly report execution");
-assert.match(weather, /AbortSignal\.timeout\(5000\)/g, "weather provider calls must have bounded timeouts");
-assert.equal((weather.match(/AbortSignal\.timeout\(5000\)/g) || []).length, 2, "both weather provider calls must use the shorter timeout");
+assert.match(weather, /AbortSignal\.timeout\(3500\)/g, "weather provider calls must have bounded timeouts");
+assert.equal((weather.match(/AbortSignal\.timeout\(3500\)/g) || []).length, 2, "both weather provider calls must use the shorter timeout");
 assert.match(chat, /executeChatCapabilities\(env,query,conversationContext\)/, "chat must invoke the registered capability dispatcher");
 assert.match(chat, /status==='executed'/, "chat must gate successful capability claims on executor status");
 assert.match(chat, /getChatCapabilityRegistry\(\)/, "chat must include the server-side registry");
