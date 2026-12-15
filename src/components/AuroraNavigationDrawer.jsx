@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Activity, House, LogOut, MessageSquare, Plus, Search, Sparkles, UserRound, X } from "lucide-react";
+import { Activity, LogOut, MessageSquare, Plus, Search, Sparkles, UserRound, X } from "lucide-react";
 
 const destinations = [
   { id: "tools", label: "Explore", Icon: Sparkles },
