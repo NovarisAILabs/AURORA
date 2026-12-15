@@ -75,7 +75,7 @@
     "aurora:media:providers": "npm --prefix cloudflare/aurora-api run media:providers",
     "aurora:media:doctor": "npm --prefix cloudflare/aurora-api run media:doctor",
     "test:aurora-progressive-ui": "node scripts/test-aurora-progressive-ui.mjs && node scripts/test-aurora-code-highlight.mjs && node scripts/test-aurora-ndjson-stream.mjs",
-    "test:aurora-visual-response": "node scripts/test-aurora-visual-response-engine.mjs && node scripts/test-aurora-output-composition.mjs",
+    "test:aurora-visual-response": "node scripts/test-aurora-visual-response-engine.mjs && node scripts/test-aurora-output-composition.mjs && node scripts/test-aurora-template-system.mjs",
     "test:aurora-google-workspace": "node scripts/test-aurora-google-workspace-actions.cjs",
     "test:aurora-visual-search-intent": "node scripts/test-aurora-visual-search-intent.mjs",
     "test:aurora-mobile-scroll": "node scripts/test-aurora-mobile-scroll.mjs",
@@ -101,6 +101,7 @@
   "type": "module",
   "overrides": {
     "rollup": "4.69.2",
-    "tar": "^8.0.2"
+    "tar": "^8.0.2",
+    "@babel/helpers": "7.29.15"
   }
 }
