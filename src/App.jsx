@@ -750,7 +750,7 @@ function AuroraChatExperience({ messages, conversations = [], activeConversation
     <div className={"aurora-chat-thread"+(messages.length?" has-messages":"")} ref={scrollRef} onScroll={handleThreadScroll}>
       {!messages.length ? <div className="aurora-chat-welcome">
         <div className="aurora-chat-welcome-copy">
-          <h1><span>Hello,</span><strong>I'm AURORA.</strong></h1>
+          <h1 aria-label="Hi, I'm AURORA."><span>Hello,</span><strong>I'm AURORA.</strong></h1>
           <p>What would you like to work on today?</p>
         </div>
         <div className="aurora-chat-prompts" aria-label="Suggested conversations">
