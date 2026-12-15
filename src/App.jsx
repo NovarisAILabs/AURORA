@@ -740,8 +740,6 @@ function AuroraChatExperience({ messages, conversations = [], activeConversation
     }
   };
   const recent = conversations.filter(item => item.id !== activeConversationId || item.messages?.length).slice(0, 40);
-  const latestUserMessage = [...messages].reverse().find(item => item?.role === "user")?.content || "";
-  const weatherLoading = busy && /\\b(weather|forecast|temperature|rain|rainfall|humidity|wind speed|will it rain)\\b/i.test(String(latestUserMessage));
   const submit = event => { event.preventDefault(); if (draft.trim() && !busy) onSend(); };
   return <section className="aurora-chat-page" aria-label="AURORA chat">
     <header className="aurora-chat-topline">
@@ -792,13 +790,7 @@ function AuroraChatExperience({ messages, conversations = [], activeConversation
             </div>
           </div>}
         </article>)}
-        {busy && (weatherLoading
-          ? <div className="aurora-weather-loading" role="status" aria-live="polite">
-              <div className="aurora-weather-loading-top"><span className="aurora-weather-loading-icon">🌤️</span><span><strong>Checking the weather…</strong><small>Getting the latest conditions and forecast</small></span></div>
-              <div className="aurora-weather-loading-skeleton"><i/><i/><i/></div>
-              <div className="aurora-weather-loading-dots"><span/><span/><span/></div>
-            </div>
-          : <div className="aurora-chat-thinking"><span/><span/><span/> <small>AURORA is working</small></div>)}
+        {busy && <div className="aurora-chat-thinking"><span/><span/><span/> <small>AURORA is working</small></div>}
       </div>}
     </div>
     {notice && <div className="aurora-chat-notice" role="status">{notice}</div>}
