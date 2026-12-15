@@ -3422,6 +3422,7 @@ html,body,#root,.app-shell{background-color:#0b0c12;color:#f0eff8}
 .aurora-nav-account small{font-size:12px;color:#a1a1aa}
 .aurora-nav-signout{display:flex;align-items:center;gap:9px;padding:9px 10px;border:0;background:transparent;color:#b4b4bd;text-align:left;font:inherit;font-size:13px;cursor:pointer}
 @media(min-width:901px){
+  .aurora-nav-drawer{transform:none}
   .topbar.topbar-chat-home{display:none}
   .main-layout.page-home{width:calc(100% - 264px);max-width:none;margin-left:264px}
   .aurora-chat-route{min-height:100dvh!important}
