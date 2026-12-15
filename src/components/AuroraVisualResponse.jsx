@@ -99,6 +99,7 @@ function GalleryCarousel({ images, title }) {
     <div className="aurora-gallery-carousel-dots" aria-label={title + " image position"}>{images.map((image,index)=><button type="button" key={image.url + index} className={active === index ? "is-active" : ""} onClick={() => go(index-active)} aria-label={"Show image " + (index+1)}/>)}</div>
   </div>;
 }
+
 export function AuroraVisualProtocolBlock({ data }) {
   if (!data) return null;
   if (data.type === "image") return <AuroraVisualImageCard image={data.image}/>;

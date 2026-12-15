@@ -64,7 +64,7 @@ export async function handleWeather(request: Request, env: WeatherEnv): Promise<
     geoUrl.search = new URLSearchParams({ name: rawCity, count: "1", language: "en", format: "json" }).toString();
     const geoResponse = await fetch(geoUrl, {
       headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(5000)
+      signal: AbortSignal.timeout(3500)
     });
     if (!geoResponse.ok) throw new Error("Location lookup failed.");
     const geoData: any = await geoResponse.json();
@@ -84,7 +84,7 @@ export async function handleWeather(request: Request, env: WeatherEnv): Promise<
     }).toString();
     const weatherResponse = await fetch(weatherUrl, {
       headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(5000)
+      signal: AbortSignal.timeout(3500)
     });
     if (!weatherResponse.ok) throw new Error("Weather provider returned an error.");
     const data: any = await weatherResponse.json();

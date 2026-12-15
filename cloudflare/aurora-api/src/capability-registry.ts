@@ -19,20 +19,38 @@ function clean(value: unknown, max = 500): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 
+function isDeviceLocationRequest(value: string): boolean {
+  return /\b(?:my|current|present)\s+(?:corner\s+)?location\b|\bnear me\b|\bweather here\b/i.test(value);
+}
+
 function extractWeatherLocationFromText(value: string): string {
+  if (isDeviceLocationRequest(value)) return "";
   const match = value.match(/\b(?:weather|forecast|temperature|rain chance|will it rain|is it raining)\b[\s\S]{0,60}?\b(?:in|for|at)\s+([\p{L}][\p{L} .,'-]{1,80}?)(?:[?.!,;]|$)/iu);
-  if (!match) return "";
-  const location = match[1]
-    .replace(/\s+(?:today|tomorrow|tonight|now|currently|this\s+(?:morning|afternoon|evening|weekend|week)|next\s+(?:week|weekend)|on\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b[\s\S]*$/i, "")
-    .trim().replace(/\s+/g, " ").replace(/[,. ]+$/, "");
-  return location.slice(0, 100);
+  if (match) {
+    const location = match[1]
+      .replace(/\s+(?:today|tomorrow|tonight|now|currently|this\s+(?:morning|afternoon|evening|weekend|week)|next\s+(?:week|weekend)|on\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b[\s\S]*$/i, "")
+      .trim().replace(/\s+/g, " ").replace(/[,. ]+$/, "");
+    if (location && !/^(?:my|current|present)\s+(?:corner\s+)?location$/i.test(location)) return location.slice(0, 100);
+  }
+  return "";
+}
+
+function hasRecentExplicitWeatherLocation(conversationContext: string): boolean {
+  return conversationContext.split(/\n+/).reverse().some(message =>
+    WEATHER_INTENT.test(message) && Boolean(extractWeatherLocationFromText(message))
+  );
 }
 
 export function resolveWeatherLocation(query: string, conversationContext = ""): string {
   const current = extractWeatherLocationFromText(query);
   if (current) return current;
+  // A short "okay, in Benin" follow-up is a new location only inside an established weather thread.
+  if (hasRecentExplicitWeatherLocation(conversationContext)) {
+    const continuation = query.match(/^\s*(?:(?:okay|ok|alright|now|and|what about)\s*,?\s*)?(?:in|for|at)\s+([\p{L}][\p{L} .,'-]{1,80}?)[?.!,;]?\s*$/iu);
+    if (continuation?.[1]) return continuation[1].trim().replace(/\s+/g, " ").slice(0, 100);
+  }
   // Reuse only a location from an earlier user message that explicitly asked about weather.
-  // Never infer the user's physical location or borrow an unrelated city from the chat.
+  // Never infer the user's physical location or borrow an unrelated city from chat history.
   for (const message of conversationContext.split(/\n+/).reverse()) {
     if (!WEATHER_INTENT.test(message)) continue;
     const location = extractWeatherLocationFromText(message);
@@ -83,6 +101,8 @@ async function executeResearch(env: Record<string, any>, query: string, context:
 }
 
 async function executeWeather(env: Record<string, any>, query: string, conversationContext = ""): Promise<CapabilityResult> {
+  if (isDeviceLocationRequest(query)) return { capability: "weather_current", status: "needs_input", executed: false,
+    context: "The user asked for weather at their device location, but precise device coordinates are not available to this server request. Ask them to share a city or town; do not guess their location." };
   const location = resolveWeatherLocation(query, conversationContext);
   if (!location) return { capability: "weather_current", status: "needs_input", executed: false,
     context: "Weather was requested, but no city or town was specified. Ask the user which location to check." };
@@ -157,7 +177,7 @@ async function executeMediaSearch(env: Record<string, any>, query: string): Prom
 export async function executeChatCapabilities(env: Record<string, any>, query: string, conversationContext = ""): Promise<CapabilityResult | null> {
   const value = clean(query, 600);
   if (!value) return null;
-  if (WEATHER_INTENT.test(value)) return executeWeather(env, value, conversationContext);
+  if (WEATHER_INTENT.test(value) || (hasRecentExplicitWeatherLocation(conversationContext) && /^\s*(?:(?:okay|ok|alright|now|and|what about)\s*,?\s*)?(?:in|for|at)\s+/i.test(value))) return executeWeather(env, value, conversationContext);
   if (MEDIA_INTENT.test(value)) return executeMediaSearch(env, value);
   if (shouldSearchWeb(value, conversationContext)) return executeResearch(env, value, conversationContext);
   return null;
