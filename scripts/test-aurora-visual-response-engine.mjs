@@ -19,7 +19,16 @@ assert.match(appSource, /"Show more"/, "long responses must expose a Show more c
 assert.match(appSource, /"Show less"/, "expanded responses must expose a Show less control");
 assert.match(stylesSource, /\.aurora-chat-composer textarea[^\n]*background:transparent!important/, "composer textarea must not render its own colored fill");
 assert.match(stylesSource, /\.aurora-chat-composer textarea[^\n]*border:0!important/, "composer textarea must not render a nested input box");
-import { AURORA_VISUAL_COMPONENTS, composeAuroraResponse, normalizeAuroraVisualResponse, validateAuroraVisualBlock } from "../src/core/aurora-visual-response-engine.js";
+import { AURORA_VISUAL_COMPONENTS, AURORA_VISUAL_COMPONENT_REGISTRY, getAuroraVisualComponent, validateAuroraVisualBlocks, composeAuroraResponse, normalizeAuroraVisualResponse, validateAuroraVisualBlock } from "../src/core/aurora-visual-response-engine.js";
+for (const type of AURORA_VISUAL_COMPONENTS) {
+  assert.ok(AURORA_VISUAL_COMPONENT_REGISTRY[type], type + " must have a central renderer registration");
+  assert.ok(["protocol", "structured"].includes(getAuroraVisualComponent(type).surface), type + " must have a renderer surface");
+}
+assert.equal(getAuroraVisualComponent("not-a-card"), null);
+const batch = validateAuroraVisualBlocks([{type:"card",title:"Valid"},{type:"unknown",title:"Invalid"}]);
+assert.equal(batch.acceptedCount, 1);
+assert.equal(batch.rejectedCount, 1);
+assert.equal(batch.rejected[0].reason, "unsupported_type");
 const plain = composeAuroraResponse("Hi, how are you?");
 assert.equal(plain.strategy, "text", "simple responses should stay conversational");
 const mixed = composeAuroraResponse("A short lesson\n\n![Leaf | Source: https://example.org/page](https://images.example.org/leaf.jpg)");
