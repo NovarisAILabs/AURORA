@@ -14,8 +14,9 @@ import { prepareAuroraApiMessages } from "./core/aurora-chat-message-guard.js";
 import { createAuroraChatId, createFreshAuroraChatState, saveAuroraChatState, titleFromMessages } from "./core/aurora-chat-conversations.js";
 import { prepareAuroraChatUIResponse } from "./core/aurora-chat-ui-response-algorithm.js";
 import { buildAuroraVisualSearchPrompt } from "./core/aurora-visual-search-intent.js";
-import { validateAuroraVisualBlock, normalizeAuroraVisualResponse, safeVisualUrl, getAuroraProgressiveVisualBlocks } from "./core/aurora-visual-response-engine.js";
+import { validateAuroraVisualBlock, normalizeAuroraVisualResponse, safeVisualUrl, getAuroraProgressiveVisualBlocks, getAuroraVisualComponent } from "./core/aurora-visual-response-engine.js";
 import { AuroraVisualImageCard, AuroraVisualProtocolBlock } from "./components/AuroraVisualResponse.jsx";
+import { AuroraTemplateHost } from "./components/AuroraTemplateSystem.jsx";
 import "./components/AuroraVisualResponse.css";
 import { connectAuroraNativeLifecycle } from "./core/aurora-native-lifecycle";
 import { createPortal } from "react-dom";
@@ -475,8 +476,9 @@ function AgentCollaborationReceipt({ collaboration }) {
   </section>;
 }
 
-function StructuredVisual({ data, onAction, accessToken = "" }) {
-  if (["image", "gallery", "comparison", "table", "chart", "timeline", "expandable", "source"].includes(data?.type)) return <AuroraVisualProtocolBlock data={data}/>;
+function StructuredVisualRenderer({ data, onAction, accessToken = "" }) {
+  const component = getAuroraVisualComponent(data?.type);
+  if (component?.surface === "protocol") return <AuroraVisualProtocolBlock data={data}/>;
   const safeColor = (value, fallback) => typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
   const safeUrl = (value) => { try { const url = new URL(String(value || "")); return url.protocol === "https:" || url.protocol === "http:" ? url.href : ""; } catch { return ""; } };
   const title = typeof data?.title === "string" ? data.title : "";
@@ -541,6 +543,11 @@ function StructuredVisual({ data, onAction, accessToken = "" }) {
     {actions.length > 0 && <div className="aurora-action-list">{actions.map((action,index)=>{const url=safeUrl(action?.url);return url ? <a className="aurora-action-item" href={url} target="_blank" rel="noreferrer" key={index}><span><strong>{String(action.label || action.title || "Open action")}</strong>{action.description && <small>{String(action.description)}</small>}</span><ArrowUpRight size={15}/></a> : <div className="aurora-action-item is-static" key={index}><span><strong>{String(action.label || action.title || "Action")}</strong>{action.description && <small>{String(action.description)}</small>}</span></div>;})}</div>}
   </section>;
 }
+function StructuredVisual({ data, onAction, accessToken = "" }) {
+  if (!data) return null;
+  return <AuroraTemplateHost data={data}><StructuredVisualRenderer data={data} onAction={onAction} accessToken={accessToken}/></AuroraTemplateHost>;
+}
+
 function findStructuredBlock(line) {
   const candidate = line.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
   if (!candidate.startsWith("{") || !candidate.endsWith("}")) return null;
