@@ -9,6 +9,29 @@ export const AURORA_VISUAL_COMPONENTS = Object.freeze([
   "timeline", "expandable", "source", "metrics", "status", "checklist",
   "flow", "interactive", "research", "action", "map", "generative-ui"
 ]);
+/** One source of truth for protocol validation and renderer ownership. */
+export const AURORA_VISUAL_COMPONENT_REGISTRY = Object.freeze({
+  card:{surface:"structured",fallback:"text"}, image:{surface:"protocol",fallback:"text"}, gallery:{surface:"protocol",fallback:"text"},
+  comparison:{surface:"protocol",fallback:"text"}, chart:{surface:"protocol",fallback:"text"}, table:{surface:"protocol",fallback:"text"},
+  diagram:{surface:"protocol",fallback:"text"}, timeline:{surface:"protocol",fallback:"text"}, expandable:{surface:"protocol",fallback:"text"},
+  source:{surface:"protocol",fallback:"text"}, metrics:{surface:"structured",fallback:"text"}, status:{surface:"structured",fallback:"text"},
+  checklist:{surface:"structured",fallback:"text"}, flow:{surface:"structured",fallback:"text"}, interactive:{surface:"structured",fallback:"text"},
+  research:{surface:"structured",fallback:"text"}, action:{surface:"structured",fallback:"text"}, map:{surface:"structured",fallback:"text"},
+  "generative-ui":{surface:"structured",fallback:"text"}
+});
+export function getAuroraVisualComponent(type) {
+  const key = typeof type === "string" ? type.trim().toLowerCase() : "";
+  return Object.prototype.hasOwnProperty.call(AURORA_VISUAL_COMPONENT_REGISTRY,key) ? AURORA_VISUAL_COMPONENT_REGISTRY[key] : null;
+}
+export function validateAuroraVisualBlocks(inputs) {
+  const accepted=[],rejected=[];
+  for(const [index,input] of (Array.isArray(inputs)?inputs:[]).slice(0,40).entries()){
+    const result=validateAuroraVisualBlock(input);
+    if(result.ok)accepted.push({...result.value,afterParagraph:Number.isInteger(input?.afterParagraph)?Math.max(0,Math.min(1000,input.afterParagraph)):1000});
+    else rejected.push({index,type:typeof input?.type==="string"?input.type:"",reason:result.reason});
+  }
+  return {blocks:accepted,rejected,acceptedCount:accepted.length,rejectedCount:rejected.length};
+}
 const MAX_TEXT = 4000;
 const MAX_ITEMS = 24;
 const text = (value, limit = MAX_TEXT) => typeof value === "string" ? value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").slice(0, limit) : "";
@@ -48,7 +71,7 @@ function normalizeImage(item) {
 export function validateAuroraVisualBlock(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) return { ok: false, reason: "invalid_object" };
   const type = text(input.type, 40).toLowerCase();
-  if (!AURORA_VISUAL_COMPONENTS.includes(type)) return { ok: false, reason: "unsupported_type" };
+  if (!getAuroraVisualComponent(type)) return { ok: false, reason: "unsupported_type" };
   const output = { protocol: AURORA_VISUAL_PROTOCOL_VERSION, type, title: text(input.title, 180), description: text(input.description, 600) };
   if (!output.title && type !== "image") return { ok: false, reason: "missing_title" };
   if (type === "image") {
@@ -165,14 +188,8 @@ export function normalizeAuroraVisualResponse(input) {
   const raw = typeof input === "string" ? { text: input } : input && typeof input === "object" ? input : { text: "" };
   const sourceText = text(raw.text || raw.content || raw.answer || "", 100000);
   const candidates = Array.isArray(raw.ui) ? raw.ui : Array.isArray(raw.blocks) ? raw.blocks : [];
-  const blocks = [];
-  const errors = [];
-  for (const candidate of candidates.slice(0, 40)) {
-    const result = validateAuroraVisualBlock(candidate);
-    if (result.ok) blocks.push({ ...result.value, afterParagraph: Number.isInteger(candidate?.afterParagraph) ? Math.max(0, Math.min(1000, candidate.afterParagraph)) : 1000 });
-    else errors.push(result.reason);
-  }
-  return { protocol: AURORA_VISUAL_PROTOCOL_VERSION, text: sourceText, blocks, errors };
+  const result = validateAuroraVisualBlocks(candidates);
+  return { protocol: AURORA_VISUAL_PROTOCOL_VERSION, text: sourceText, blocks: result.blocks, errors: result.rejected.map(item => item.reason), diagnostics: result };
 }
 export function composeAuroraResponse(content = "", options = {}) {
   const source = String(content || "");
