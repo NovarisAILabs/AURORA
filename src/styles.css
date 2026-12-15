@@ -3382,11 +3382,11 @@ html,body,#root,.app-shell{background-color:#0b0c12;color:#f0eff8}
   position:fixed;inset:0 auto 0 0;width:264px;height:100dvh;box-sizing:border-box;
   display:flex;flex-direction:column;gap:13px;padding:18px 13px calc(14px + env(safe-area-inset-bottom));
   overflow:hidden;background:#171717;border-right:1px solid rgba(255,255,255,.08);
-  color:#ececec;transform:translateX(-105%);transition:transform .22s ease;
+  color:#ececec;z-index:1;transform:translateX(-105%);transition:transform .22s ease;
   box-shadow:18px 0 50px rgba(0,0,0,.25);pointer-events:auto
 }
 .aurora-nav-shell.is-open .aurora-nav-drawer{transform:translateX(0)}
-.aurora-nav-backdrop{position:fixed;inset:0;z-index:-1;width:100vw;height:100dvh;border:0;background:rgba(0,0,0,.58);backdrop-filter:blur(2px);pointer-events:auto}
+.aurora-nav-backdrop{position:fixed;inset:0;z-index:0;width:100vw;height:100dvh;border:0;background:rgba(0,0,0,.58);backdrop-filter:blur(2px);pointer-events:auto}
 .aurora-nav-header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 4px 13px;border-bottom:1px solid rgba(255,255,255,.09)}
 .aurora-nav-brand{display:flex;align-items:center;gap:10px;min-width:0;padding:0;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer}
 .aurora-nav-brand>span:last-child{display:flex;flex-direction:column;gap:3px}
@@ -3423,6 +3423,7 @@ html,body,#root,.app-shell{background-color:#0b0c12;color:#f0eff8}
 .aurora-nav-signout{display:flex;align-items:center;gap:9px;padding:9px 10px;border:0;background:transparent;color:#b4b4bd;text-align:left;font:inherit;font-size:13px;cursor:pointer}
 @media(min-width:901px){
   .aurora-nav-drawer{transform:none}
+  .aurora-nav-close{display:none}
   .topbar.topbar-chat-home{display:none}
   .main-layout.page-home{width:calc(100% - 264px);max-width:none;margin-left:264px}
   .aurora-chat-route{min-height:100dvh!important}
@@ -3431,6 +3432,7 @@ html,body,#root,.app-shell{background-color:#0b0c12;color:#f0eff8}
 }
 @media(max-width:900px){
   .aurora-nav-shell{z-index:2147482000}
+  .aurora-nav-close{display:grid}
   .aurora-nav-drawer{width:min(320px,88vw);padding-top:calc(16px + env(safe-area-inset-top))}
   .aurora-nav-shell:not(.is-open){visibility:hidden}
   .aurora-nav-shell.is-open{visibility:visible}
