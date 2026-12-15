@@ -27,5 +27,9 @@ assert.match(weather, /AbortSignal\.timeout\(3500\)/g, "weather provider calls m
 assert.equal((weather.match(/AbortSignal\.timeout\(3500\)/g) || []).length, 2, "both weather provider calls must use the shorter timeout");
 assert.match(chat, /executeChatCapabilities\(env,query,conversationContext\)/, "chat must invoke the registered capability dispatcher");
 assert.match(chat, /status==='executed'/, "chat must gate successful capability claims on executor status");
-assert.match(chat, /getChatCapabilityRegistry\(\)/, "chat must include the server-side registry");
+assert.match(chat, /getChatCapabilityRegistry\\(\\)/, "chat must include the server-side registry");
+assert.match(chat, /conversationStylePreferences\\(messages:any\\[\\]\\)/, "explicit conversational style preferences must be retained from user messages");
+assert.match(chat, /The user explicitly asked for emojis in every reply/, "emoji preferences must be applied consistently across turns");
+assert.match(chat, /function isSimpleGreeting\\(value:string\\)/, "simple greetings must be handled without a provider dependency");
+assert.match(chat, /provider:'aurora',model:'aurora-conversation'/, "local greeting fallback must identify itself honestly");
 console.log("AURORA chat capability executor contracts passed.");
