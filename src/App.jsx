@@ -476,7 +476,7 @@ function AgentCollaborationReceipt({ collaboration }) {
   </section>;
 }
 
-function StructuredVisualContent({ data, onAction, accessToken = "" }) {
+function StructuredVisualRenderer({ data, onAction, accessToken = "" }) {
   const component = getAuroraVisualComponent(data?.type);
   if (component?.surface === "protocol") return <AuroraVisualProtocolBlock data={data}/>;
   const safeColor = (value, fallback) => typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
@@ -543,9 +543,9 @@ function StructuredVisualContent({ data, onAction, accessToken = "" }) {
     {actions.length > 0 && <div className="aurora-action-list">{actions.map((action,index)=>{const url=safeUrl(action?.url);return url ? <a className="aurora-action-item" href={url} target="_blank" rel="noreferrer" key={index}><span><strong>{String(action.label || action.title || "Open action")}</strong>{action.description && <small>{String(action.description)}</small>}</span><ArrowUpRight size={15}/></a> : <div className="aurora-action-item is-static" key={index}><span><strong>{String(action.label || action.title || "Action")}</strong>{action.description && <small>{String(action.description)}</small>}</span></div>;})}</div>}
   </section>;
 }
-function StructuredVisual(props) {
-  if (!props?.data) return null;
-  return <AuroraTemplateHost data={props.data}><StructuredVisualContent {...props}/></AuroraTemplateHost>;
+function StructuredVisual({ data, onAction, accessToken = "" }) {
+  if (!data) return null;
+  return <AuroraTemplateHost data={data}><StructuredVisualRenderer data={data} onAction={onAction} accessToken={accessToken}/></AuroraTemplateHost>;
 }
 
 function findStructuredBlock(line) {
