@@ -7,7 +7,7 @@ export const AURORA_VISUAL_PROTOCOL_VERSION = 1;
 export const AURORA_VISUAL_COMPONENTS = Object.freeze([
   "card", "image", "gallery", "comparison", "chart", "table", "diagram",
   "timeline", "expandable", "source", "metrics", "status", "checklist",
-  "flow", "interactive", "research", "action", "map", "weather", "generative-ui"
+  "flow", "interactive", "research", "action", "map", "generative-ui"
 ]);
 const MAX_TEXT = 4000;
 const MAX_ITEMS = 24;
@@ -130,29 +130,6 @@ export function validateAuroraVisualBlock(input) {
     output.metrics = (Array.isArray(input.metrics) ? input.metrics : []).slice(0, 6).map(metric => ({
       label: text(metric?.label, 80), value: text(String(metric?.value ?? ""), 48), detail: text(metric?.detail, 120)
     }));
-  }
-  if (type === "weather") {
-    const current = input.current && typeof input.current === "object" ? input.current : {};
-    output.location = text(input.location, 180);
-    output.updatedAt = text(input.updatedAt, 80);
-    output.current = {
-      description: text(current.description, 100),
-      temperature: current.temperature == null ? null : Number.isFinite(Number(current.temperature)) ? Number(current.temperature) : null,
-      feelsLike: current.feelsLike == null ? null : Number.isFinite(Number(current.feelsLike)) ? Number(current.feelsLike) : null,
-      humidity: current.humidity == null ? null : Math.max(0, Math.min(100, Number(current.humidity))),
-      windSpeed: current.windSpeed == null ? null : Math.max(0, Number(current.windSpeed)),
-      windUnit: text(current.windUnit, 16) || "km/h",
-      temperatureUnit: text(current.temperatureUnit, 8) || "°C",
-      rainChance: current.rainChance == null ? null : Math.max(0, Math.min(100, Number(current.rainChance)))
-    };
-    output.forecast = (Array.isArray(input.forecast) ? input.forecast : []).slice(0, 3).map(day => ({
-      date: text(day?.date, 24), description: text(day?.description, 80),
-      high: day?.high == null ? null : Number(day.high), low: day?.low == null ? null : Number(day.low),
-      rainChance: day?.rainChance == null ? null : Math.max(0, Math.min(100, Number(day.rainChance))),
-      temperatureUnit: text(day?.temperatureUnit, 8) || output.current.temperatureUnit
-    }));
-    output.source = text(input.source, 80) || "Open-Meteo";
-    if (!output.location || !output.current.description || output.current.temperature === null) return { ok: false, reason: "incomplete_weather_data" };
   }
   if (type === "status") {
     output.status = ["error", "stale", "info", "live"].includes(input.status) ? input.status : "info";
