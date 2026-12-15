@@ -18,6 +18,7 @@ import { validateAuroraVisualBlock, normalizeAuroraVisualResponse, safeVisualUrl
 import { AuroraVisualImageCard, AuroraVisualProtocolBlock } from "./components/AuroraVisualResponse.jsx";
 import { AuroraTemplateHost } from "./components/AuroraTemplateSystem.jsx";
 import "./components/AuroraVisualResponse.css";
+import "./components/AuroraGeminiChatSkin.css";
 import { connectAuroraNativeLifecycle } from "./core/aurora-native-lifecycle";
 import { createPortal } from "react-dom";
 import MapsWorkspace from "./MapsWorkspace";
