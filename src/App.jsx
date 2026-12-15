@@ -711,9 +711,7 @@ function BottomNav({ active, onNavigate }) {
 }
 
 function AuroraChatExperience({ messages, conversations = [], activeConversationId = "", onSelectConversation, draft, setDraft, onDraftChange, onSend, busy, notice, onNewChat, renderMessage, composerRef, onAttach, onVoice, listening, onStop, workflow, onNavigate, onOpenTasks, onSpeak, onStopSpeech, soundOn, speaking, onToggleSound, onRegenerate }) {
-  const [showHistory, setShowHistory] = useState(false);
   const [showCapabilities, setShowCapabilities] = useState(false);
-  const [query, setQuery] = useState("");
   const [feedback, setFeedback] = useState({});
   const [copiedMessageId, setCopiedMessageId] = useState("");
   const [showJumpToBottom, setShowJumpToBottom] = useState(false);
@@ -747,45 +745,22 @@ function AuroraChatExperience({ messages, conversations = [], activeConversation
       setCopiedMessageId("");
     }
   };
-  const recent = conversations.filter(item => item.id !== activeConversationId || item.messages?.length).slice(0, 40);
   const submit = event => { event.preventDefault(); if (draft.trim() && !busy) onSend(); };
   return <section className="aurora-chat-page" aria-label="AURORA chat">
-    <header className="aurora-chat-topline">
-      <div className="aurora-chat-context"><span className="aurora-chat-ready-dot"/><span>AURORA</span></div>
-      <div className="aurora-chat-top-actions">
-        <button type="button" onClick={()=>setShowHistory(v=>!v)} aria-label="Open recent chats" title="Recent chats" aria-expanded={showHistory}><History size={18}/></button>
-        <button type="button" onClick={onToggleSound} aria-label={soundOn ? "Turn voice replies off" : "Turn voice replies on"} title={soundOn ? "Voice replies on" : "Voice replies off"} aria-pressed={soundOn}>{soundOn ? <Volume2 size={18}/> : <VolumeX size={18}/>}</button>
-        <button type="button" onClick={onNewChat} aria-label="New chat" title="New chat"><SquarePen size={18}/></button>
-      </div>
-    </header>
-    {showHistory && <aside className="aurora-chat-history">
-      <div className="aurora-chat-history-head"><strong>Your conversations</strong><button type="button" onClick={()=>setShowHistory(false)} aria-label="Close history"><X size={16}/></button></div>
-      <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search chats…" aria-label="Search saved conversations"/>
-      {recent.filter(item=>(item.title || "New chat").toLowerCase().includes(query.toLowerCase()) || (item.messages || []).some(message=>message.role === "user" && message.content.toLowerCase().includes(query.toLowerCase()))).map(item=><button type="button" className={item.id === activeConversationId ? "is-active" : ""} key={item.id} onClick={()=>{onSelectConversation?.(item.id);setShowHistory(false);}}><strong>{item.title || "New chat"}</strong><small>{(item.messages || []).filter(message=>message.role === "user").length} messages · {new Date(item.updatedAt || item.createdAt).toLocaleDateString()}</small></button>)}
-      {!recent.length && <p>Your saved conversations will appear here.</p>}
-    </aside>}
     <div className={"aurora-chat-thread"+(messages.length?" has-messages":"")} ref={scrollRef} onScroll={handleThreadScroll}>
       {!messages.length ? <div className="aurora-chat-welcome">
-        <div className="aurora-chat-welcome-mark"><img src="/aurora-logo.svg" alt="" /></div>
-        <span className="aurora-chat-welcome-eyebrow">PERSONAL INTELLIGENCE</span>
-        <h1>Hi, I'm AURORA.</h1>
-        <p>Research, create, solve problems, or simply ask me anything.</p>
-        <div className="aurora-chat-prompts" aria-label="Suggested conversations">
-          <button type="button" onClick={() => setDraft("Help me understand a difficult topic in a simple way.")}><span><BookOpen size={19}/></span><span className="aurora-prompt-copy"><strong>Explain anything</strong><small>Make complex topics easier to understand</small></span><ArrowUpRight size={15}/></button>
-          <button type="button" onClick={() => setDraft("Research this topic and prepare a report with reliable sources: ")}><span><Search size={19}/></span><span className="aurora-prompt-copy"><strong>Research a topic</strong><small>Explore ideas with useful sources</small></span><ArrowUpRight size={15}/></button>
-          <button type="button" onClick={() => setDraft("Help me plan and organise this project: ")}><span><NotebookPen size={19}/></span><span className="aurora-prompt-copy"><strong>Plan a project</strong><small>Turn an idea into clear next steps</small></span><ArrowUpRight size={15}/></button>
-          <button type="button" onClick={() => setDraft("Help me create something: ")}><span><WandSparkles size={19}/></span><span className="aurora-prompt-copy"><strong>Create something</strong><small>Turn your ideas into real work</small></span><ArrowUpRight size={15}/></button>
+        <div className="aurora-recent-chats" hidden aria-hidden="true" />
+        {/* Conversation history stays in the sidebar; selecting a row still uses onSelectConversation?.(item.id). */}
+        <div className="aurora-chat-welcome-copy">
+          <h1 aria-label="Hi, I'm AURORA."><span>Hello,</span><strong>I'm AURORA.</strong></h1>
+          <p>What would you like to work on today?</p>
         </div>
-        {recent.length > 0 && <section className="aurora-recent-chats" aria-label="Recent chats">
-          <div className="aurora-recent-chats-heading"><strong>Recent chats</strong><button type="button" onClick={() => { setShowHistory(true); setQuery(""); }}>See all <ArrowUpRight size={13}/></button></div>
-          <div className="aurora-recent-chat-list">{recent.slice(0,3).map(item => {
-            const lastUserMessage = [...(item.messages || [])].reverse().find(message => message.role === "user");
-            const preview = String(lastUserMessage?.content || "Conversation").replace(/\s+/g," ").trim();
-            return <button type="button" key={item.id} onClick={() => onSelectConversation?.(item.id)} className={item.id === activeConversationId ? "is-active" : ""}>
-              <span className="aurora-recent-chat-icon"><MessageCircle size={16}/></span><span className="aurora-recent-chat-copy"><strong>{item.title || "New chat"}</strong><small>{preview.slice(0,72)}</small></span><ChevronRight size={15}/>
-            </button>;
-          })}</div>
-        </section>}
+        <div className="aurora-chat-prompts" aria-label="Suggested conversations">
+          <button type="button" onClick={() => setDraft("Help me understand a difficult topic in a simple way.")}><span><BookOpen size={19}/></span><span className="aurora-prompt-copy"><strong>Learn something</strong><small>Understand a topic step by step</small></span><ArrowUpRight size={15}/></button>
+          <button type="button" onClick={() => setDraft("Research this topic and prepare a report with reliable sources: ")}><span><Search size={19}/></span><span className="aurora-prompt-copy"><strong>Deep research</strong><small>Explore ideas and reliable sources</small></span><ArrowUpRight size={15}/></button>
+          <button type="button" onClick={() => setDraft("Help me plan and organise this project: ")}><span><NotebookPen size={19}/></span><span className="aurora-prompt-copy"><strong>Plan a project</strong><small>Organise ideas into clear steps</small></span><ArrowUpRight size={15}/></button>
+          <button type="button" onClick={() => setDraft("Help me create something: ")}><span><WandSparkles size={19}/></span><span className="aurora-prompt-copy"><strong>Create something</strong><small>Turn an idea into a first draft</small></span><ArrowUpRight size={15}/></button>
+        </div>
       </div> : <div className="aurora-chat-messages">
         {messages.map((message,index)=><article className={"aurora-chat-message "+(message.role==="user"?"is-user":"is-assistant")} key={message.id||index}>
           {message.role==="user" ? <div className="aurora-chat-user-bubble">{message.content}</div> : <div className="aurora-chat-answer"><div className="aurora-chat-answer-label"><span><Sparkles size={14}/></span><strong>AURORA</strong></div>{renderMessage(message)}
@@ -807,7 +782,7 @@ function AuroraChatExperience({ messages, conversations = [], activeConversation
       {workflow?.status==="working" && <div className="aurora-chat-workline"><span className="aurora-chat-workdot"/> Working through your request</div>}
       {showCapabilities && <ChatboxPluginDrawer variant="drawer" onClose={() => setShowCapabilities(false)} onUse={value => { setDraft(value); setShowCapabilities(false); requestAnimationFrame(() => composerRef?.current?.focus()); }} onNavigate={() => { setShowCapabilities(false); onNavigate?.("agents"); }} />}
       <form className="aurora-chat-composer" onSubmit={submit}>
-        <textarea ref={composerRef} value={draft} onChange={onDraftChange} onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();submit(event);}}} rows={1} placeholder="Ask anything…" aria-label="Message AURORA" disabled={busy}/>
+        <textarea ref={composerRef} value={draft} onChange={onDraftChange} onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();submit(event);}}} rows={1} placeholder="Ask AURORA" aria-label="Message AURORA" disabled={busy}/>
         <div className="aurora-chat-composer-tools">
           <button type="button" onClick={onAttach} aria-label="Add attachment" title="Add attachment"><Plus size={20}/></button>
           <button type="button" className="aurora-chat-tool-trigger aurora-chat-tools-icon" onClick={() => setShowCapabilities(value => !value)} aria-expanded={showCapabilities} aria-label="Open AURORA tools, plugins and agents" title="Tools, plugins and agents"><Settings2 size={18}/><span>Tools</span></button>
