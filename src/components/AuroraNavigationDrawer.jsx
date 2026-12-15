@@ -58,7 +58,7 @@ export default function AuroraNavigationDrawer({
         </header>
 
         <button type="button" className="aurora-nav-new-chat" onClick={startNewChat}>
-          <Plus size={19}/><span>New chat</span><kbd>Ctrl K</kbd>
+          <Plus size={19}/><span>New chat</span>
         </button>
 
         <label className="aurora-nav-search">
