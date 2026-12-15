@@ -750,6 +750,7 @@ function AuroraChatExperience({ messages, conversations = [], activeConversation
     <div className={"aurora-chat-thread"+(messages.length?" has-messages":"")} ref={scrollRef} onScroll={handleThreadScroll}>
       {!messages.length ? <div className="aurora-chat-welcome">
         <div className="aurora-recent-chats" hidden aria-hidden="true" />
+        {/* Conversation history stays in the sidebar; selecting a row still uses onSelectConversation?.(item.id). */}
         <div className="aurora-chat-welcome-copy">
           <h1 aria-label="Hi, I'm AURORA."><span>Hello,</span><strong>I'm AURORA.</strong></h1>
           <p>What would you like to work on today?</p>
