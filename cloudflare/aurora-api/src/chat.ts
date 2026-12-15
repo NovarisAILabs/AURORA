@@ -90,8 +90,8 @@ function conversationStylePreferences(messages:any[]):string{
  for(const message of messages){
   if(message?.role!=='user'||typeof message.content!=='string')continue;
   const value=message.content.trim();
-  if(/\b(?:stop|don't|do not|never)\b[\s\\S]{0,30}\b(?:emoji|emojis)\b/i.test(value))emojis=false;
-  else if(/\b(?:always|every reply|every response|in every message)\b[\s\\S]{0,50}\b(?:emoji|emojis)\b|\b(?:add|use|include)\s+(?:some\s+)?emojis?\b/i.test(value))emojis=true;
+  if(/\b(?:stop|don't|do not|never)\b[\s\S]{0,30}\b(?:emoji|emojis)\b/i.test(value))emojis=false;
+  else if(/\b(?:always|every reply|every response|in every message)\b[\s\S]{0,50}\b(?:emoji|emojis)\b|\b(?:add|use|include)\s+(?:some\s+)?emojis?\b/i.test(value))emojis=true;
  }
  return emojis?'The user explicitly asked for emojis in every reply. Include a few natural, relevant emojis in every response, including short greetings, without overdoing it.':'';
 }
