@@ -3374,3 +3374,91 @@ html,body,#root,.app-shell{background-color:#0b0c12;color:#f0eff8}
 }
 @media(min-width:900px){.aurora-chat-welcome{padding-top:clamp(20px,3vh,34px)}.aurora-chat-prompts{max-width:700px}}
 @media(prefers-reduced-motion:reduce){.aurora-chat-prompts button{transition:none}.aurora-chat-prompts button:hover{transform:none}}
+
+
+/* AURORA conversation-first navigation refresh */
+.aurora-nav-shell{position:fixed;inset:0 auto 0 0;z-index:2147482000;pointer-events:none}
+.aurora-nav-drawer{
+  position:fixed;inset:0 auto 0 0;width:264px;height:100dvh;box-sizing:border-box;
+  display:flex;flex-direction:column;gap:13px;padding:18px 13px calc(14px + env(safe-area-inset-bottom));
+  overflow:hidden;background:#171717;border-right:1px solid rgba(255,255,255,.08);
+  color:#ececec;z-index:1;transform:translateX(-105%);transition:transform .22s ease;
+  box-shadow:18px 0 50px rgba(0,0,0,.25);pointer-events:auto
+}
+.aurora-nav-shell.is-open .aurora-nav-drawer{transform:translateX(0)}
+.aurora-nav-backdrop{position:fixed;inset:0;z-index:0;width:100vw;height:100dvh;border:0;background:rgba(0,0,0,.58);backdrop-filter:blur(2px);pointer-events:auto}
+.aurora-nav-header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 4px 13px;border-bottom:1px solid rgba(255,255,255,.09)}
+.aurora-nav-brand{display:flex;align-items:center;gap:10px;min-width:0;padding:0;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer}
+.aurora-nav-brand>span:last-child{display:flex;flex-direction:column;gap:3px}
+.aurora-nav-brand strong{font-size:16px;letter-spacing:.11em;color:#fff}
+.aurora-nav-brand small{font-size:11px;letter-spacing:.08em;color:#a1a1aa}
+.aurora-nav-mark{width:34px;height:34px;display:grid;place-items:center;border:1px solid rgba(150,140,255,.35);border-radius:11px;background:rgba(139,125,255,.13)}
+.aurora-nav-mark i{width:12px;height:12px;border-radius:50%;background:linear-gradient(135deg,#a5f3fc,#a78bfa);box-shadow:0 0 13px rgba(167,139,250,.55)}
+.aurora-nav-close{width:34px;height:34px;display:grid;place-items:center;border:0;border-radius:9px;background:transparent;color:#b8b8c0;cursor:pointer}
+.aurora-nav-new-chat{display:flex;align-items:center;gap:11px;min-height:46px;padding:0 12px;border:1px solid rgba(255,255,255,.13);border-radius:12px;background:#242424;color:#f5f5f5;font:inherit;font-size:15px;font-weight:600;text-align:left;cursor:pointer}
+.aurora-nav-new-chat:hover,.aurora-nav-destination:hover,.aurora-nav-chat:hover{background:#292929}
+.aurora-nav-new-chat kbd{margin-left:auto;padding:2px 6px;border:1px solid #484848;border-radius:5px;color:#a1a1aa;font:inherit;font-size:11px}
+.aurora-nav-search{display:flex;align-items:center;gap:9px;padding:11px 12px;border:1px solid rgba(255,255,255,.1);border-radius:11px;background:#202020;color:#a1a1aa}
+.aurora-nav-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#f4f4f5;font:inherit;font-size:14px}
+.aurora-nav-search input::placeholder{color:#92929a}
+.aurora-nav-search button{display:grid;place-items:center;border:0;background:transparent;color:#aaa;cursor:pointer}
+.aurora-nav-destinations{display:grid;gap:3px}
+.aurora-nav-destination{display:flex;align-items:center;gap:12px;width:100%;min-height:43px;padding:9px 11px;border:0;border-radius:10px;background:transparent;color:#d4d4d8;text-align:left;font:inherit;font-size:15px;cursor:pointer}
+.aurora-nav-destination.is-active{background:#292929;color:#fff}
+.aurora-nav-destination svg,.aurora-nav-chat svg{flex:none;color:#a1a1aa}
+.aurora-nav-recent{display:flex;flex:1;min-height:0;flex-direction:column;gap:7px;overflow:hidden;padding-top:13px;border-top:1px solid rgba(255,255,255,.09)}
+.aurora-nav-recent-heading{display:flex;align-items:center;justify-content:space-between;padding:2px 9px 5px;color:#a1a1aa;font-size:13px;font-weight:650}
+.aurora-nav-recent-heading span{font-size:12px;color:#777}
+.aurora-nav-chat-list{display:flex;flex-direction:column;gap:2px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#444 transparent}
+.aurora-nav-chat{display:flex;align-items:center;gap:10px;width:100%;min-height:39px;padding:8px 10px;border:0;border-radius:9px;background:transparent;color:#d4d4d8;text-align:left;font:inherit;font-size:14px;cursor:pointer}
+.aurora-nav-chat span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aurora-nav-chat.is-active{background:#303030;color:#fff}
+.aurora-nav-empty{padding:8px 10px;color:#999;font-size:13px;line-height:1.5}
+.aurora-nav-footer{display:grid;gap:7px;padding-top:12px;border-top:1px solid rgba(255,255,255,.09)}
+.aurora-nav-account{display:flex;align-items:center;gap:10px;width:100%;padding:10px;border:0;border-radius:11px;background:#222;color:#eee;text-align:left;cursor:pointer}
+.aurora-nav-avatar{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:#343044;color:#c4b5fd}
+.aurora-nav-account>span:nth-child(2){display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.aurora-nav-account strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.aurora-nav-account small{font-size:12px;color:#a1a1aa}
+.aurora-nav-signout{display:flex;align-items:center;gap:9px;padding:9px 10px;border:0;background:transparent;color:#b4b4bd;text-align:left;font:inherit;font-size:13px;cursor:pointer}
+@media(min-width:901px){
+  .aurora-nav-drawer{transform:none}
+  .aurora-nav-close{display:none}
+  .topbar.topbar-chat-home{display:none}
+  .main-layout.page-home{width:calc(100% - 264px);max-width:none;margin-left:264px}
+  .aurora-chat-route{min-height:100dvh!important}
+  .aurora-chat-page{width:min(100%,960px);min-height:100dvh!important;padding:0 clamp(24px,4vw,54px) 22px}
+  .aurora-chat-messages{width:min(100%,790px)}
+}
+@media(max-width:900px){
+  .aurora-nav-shell{z-index:2147482000}
+  .aurora-nav-close{display:grid}
+  .aurora-nav-drawer{width:min(320px,88vw);padding-top:calc(16px + env(safe-area-inset-top))}
+  .aurora-nav-shell:not(.is-open){visibility:hidden}
+  .aurora-nav-shell.is-open{visibility:visible}
+  .aurora-chat-route,.aurora-chat-page{min-height:calc(100dvh - 62px)!important}
+}
+@media(prefers-reduced-motion:reduce){
+  .aurora-nav-drawer{transition:none}
+}
+
+/* Readability pass: larger, consistent typography across AURORA. */
+.app-shell{font-size:16px}
+.app-shell :is(p,li,label,button,input,textarea,select){font-size:max(1em,14px)}
+.aurora-chat-welcome h1{font-size:clamp(32px,5vw,42px)}
+.aurora-chat-welcome p{font-size:17px;line-height:1.65}
+.aurora-chat-prompts button{font-size:15px;min-height:66px;padding:13px 14px}
+.aurora-prompt-copy strong{font-size:15px}
+.aurora-prompt-copy small{font-size:13px}
+.aurora-chat-user-bubble{font-size:17px;line-height:1.7;padding:14px 18px}
+.aurora-chat-answer,.aurora-chat-answer .message-rich-content{font-size:17px;line-height:1.82}
+.aurora-chat-answer .message-heading{font-size:21px;line-height:1.4}
+.aurora-chat-composer textarea{font-size:17px;line-height:1.6}
+.aurora-chat-composer-hint{font-size:12px}
+.aurora-chat-thinking,.aurora-chat-workline{font-size:13px}
+@media(max-width:700px){
+  .aurora-chat-user-bubble{font-size:16px}
+  .aurora-chat-answer,.aurora-chat-answer .message-rich-content{font-size:16px;line-height:1.78}
+  .aurora-chat-answer .message-heading{font-size:20px}
+  .aurora-chat-composer textarea{font-size:17px}
+}

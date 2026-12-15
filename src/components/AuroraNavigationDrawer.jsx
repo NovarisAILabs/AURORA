@@ -1,14 +1,25 @@
-import { useEffect } from "react";
-import { Activity, House, LogOut, Sparkles, UserRound, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Activity, LogOut, MessageSquare, Plus, Search, Sparkles, UserRound, X } from "lucide-react";
 
 const destinations = [
-  { id: "home", label: "Home", Icon: House },
   { id: "tools", label: "Explore", Icon: Sparkles },
   { id: "activities", label: "Insights", Icon: Activity },
-  { id: "profile", label: "Profile", Icon: UserRound }
+  { id: "profile", label: "Settings & profile", Icon: UserRound }
 ];
 
-export default function AuroraNavigationDrawer({ open, active, onClose, onNavigate, userLabel = "Your AURORA space", onSignOut }) {
+export default function AuroraNavigationDrawer({
+  open,
+  active,
+  onClose,
+  onNavigate,
+  userLabel = "Your AURORA space",
+  onSignOut,
+  conversations = [],
+  activeConversationId = "",
+  onNewChat,
+  onSelectConversation
+}) {
+  const [query, setQuery] = useState("");
   useEffect(() => {
     if (!open) return undefined;
     const previous = document.body.style.overflow;
@@ -21,29 +32,74 @@ export default function AuroraNavigationDrawer({ open, active, onClose, onNaviga
     };
   }, [open, onClose]);
 
-  if (!open) return null;
+  const recent = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    return (Array.isArray(conversations) ? conversations : [])
+      .filter(item => item && (item.messages || []).length)
+      .filter(item => !term || String(item.title || "New chat").toLowerCase().includes(term)
+        || (item.messages || []).some(message => String(message.content || "").toLowerCase().includes(term)))
+      .slice(0, 80);
+  }, [conversations, query]);
+
+  const navigate = id => { onNavigate?.(id); onClose?.(); };
+  const startNewChat = () => { onNewChat?.(); onClose?.(); };
+  const selectChat = id => { onSelectConversation?.(id); onClose?.(); };
+
   return (
-    <div className="aurora-nav-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose?.(); }}>
-      <aside className="aurora-nav-drawer" role="dialog" aria-modal="true" aria-label="AURORA navigation">
+    <div className={"aurora-nav-shell" + (open ? " is-open" : "")}>
+      {open && <button type="button" className="aurora-nav-backdrop" aria-label="Close navigation" onClick={onClose} />}
+      <aside className="aurora-nav-drawer" aria-label="AURORA navigation">
         <header className="aurora-nav-header">
-          <div className="aurora-nav-brand"><span className="aurora-nav-mark"><i /></span><span><strong>AURORA</strong><small>PERSONAL INTELLIGENCE</small></span></div>
+          <button type="button" className="aurora-nav-brand" onClick={() => navigate("home")} aria-label="AURORA home">
+            <span className="aurora-nav-mark"><i /></span>
+            <span><strong>AURORA</strong><small>PERSONAL INTELLIGENCE</small></span>
+          </button>
           <button type="button" className="aurora-nav-close" onClick={onClose} aria-label="Close navigation"><X size={19}/></button>
         </header>
+
+        <button type="button" className="aurora-nav-new-chat" onClick={startNewChat}>
+          <Plus size={19}/><span>New chat</span>
+        </button>
+
+        <label className="aurora-nav-search">
+          <Search size={17}/>
+          <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search chats" aria-label="Search conversations"/>
+          {query && <button type="button" onClick={() => setQuery("")} aria-label="Clear search"><X size={15}/></button>}
+        </label>
+
         <nav className="aurora-nav-destinations" aria-label="Main destinations">
-          <span className="aurora-nav-section-label">YOUR AURORA</span>
+          <button type="button" className={"aurora-nav-destination" + (active === "home" ? " is-active" : "")}
+            onClick={() => navigate("home")} aria-current={active === "home" ? "page" : undefined}>
+            <MessageSquare size={18}/><span>Chat</span>
+          </button>
           {destinations.map(({ id, label, Icon }) => (
             <button type="button" key={id} className={"aurora-nav-destination" + (active === id ? " is-active" : "")}
-              onClick={() => onNavigate(id)} aria-current={active === id ? "page" : undefined}>
+              onClick={() => navigate(id)} aria-current={active === id ? "page" : undefined}>
               <Icon size={18}/><span>{label}</span>
             </button>
           ))}
         </nav>
+
+        <section className="aurora-nav-recent" aria-label="Recent conversations">
+          <div className="aurora-nav-recent-heading"><strong>{query ? "Search results" : "Your chats"}</strong><span>{recent.length}</span></div>
+          <div className="aurora-nav-chat-list">
+            {recent.map(item => (
+              <button type="button" key={item.id} title={item.title || "New chat"}
+                className={"aurora-nav-chat" + (item.id === activeConversationId ? " is-active" : "")}
+                onClick={() => selectChat(item.id)}>
+                <MessageSquare size={15}/><span>{item.title || "New chat"}</span>
+              </button>
+            ))}
+            {!recent.length && <p className="aurora-nav-empty">{query ? "No matching conversations." : "Your conversations will appear here."}</p>}
+          </div>
+        </section>
+
         <footer className="aurora-nav-footer">
-          <button type="button" className="aurora-nav-account" onClick={() => onNavigate("profile")}>
-            <span className="aurora-nav-avatar"><UserRound size={17}/></span>
-            <span><strong>{userLabel}</strong><small>Personalise your space</small></span>
+          <button type="button" className="aurora-nav-account" onClick={() => navigate("profile")}>
+            <span className="aurora-nav-avatar"><UserRound size={18}/></span>
+            <span><strong>{userLabel}</strong><small>Account and preferences</small></span>
           </button>
-          {onSignOut && <button type="button" className="aurora-nav-signout" onClick={onSignOut}><LogOut size={15}/> Sign out</button>}
+          {onSignOut && <button type="button" className="aurora-nav-signout" onClick={onSignOut}><LogOut size={16}/> Sign out</button>}
         </footer>
       </aside>
     </div>

@@ -18,6 +18,7 @@ import { validateAuroraVisualBlock, normalizeAuroraVisualResponse, safeVisualUrl
 import { AuroraVisualImageCard, AuroraVisualProtocolBlock } from "./components/AuroraVisualResponse.jsx";
 import { AuroraTemplateHost } from "./components/AuroraTemplateSystem.jsx";
 import "./components/AuroraVisualResponse.css";
+import "./components/AuroraGeminiChatSkin.css";
 import { connectAuroraNativeLifecycle } from "./core/aurora-native-lifecycle";
 import { createPortal } from "react-dom";
 import MapsWorkspace from "./MapsWorkspace";
@@ -750,7 +751,7 @@ function AuroraChatExperience({ messages, conversations = [], activeConversation
   const submit = event => { event.preventDefault(); if (draft.trim() && !busy) onSend(); };
   return <section className="aurora-chat-page" aria-label="AURORA chat">
     <header className="aurora-chat-topline">
-      <div className="aurora-chat-context"><span className="aurora-chat-ready-dot"/><span>Ready to help</span></div>
+      <div className="aurora-chat-context"><span className="aurora-chat-ready-dot"/><span>AURORA</span></div>
       <div className="aurora-chat-top-actions">
         <button type="button" onClick={()=>setShowHistory(v=>!v)} aria-label="Open recent chats" title="Recent chats" aria-expanded={showHistory}><History size={18}/></button>
         <button type="button" onClick={onToggleSound} aria-label={soundOn ? "Turn voice replies off" : "Turn voice replies on"} title={soundOn ? "Voice replies on" : "Voice replies off"} aria-pressed={soundOn}>{soundOn ? <Volume2 size={18}/> : <VolumeX size={18}/>}</button>
@@ -3040,6 +3041,10 @@ export default function App() {
         active={page}
         onClose={() => setNavigationOpen(false)}
         onNavigate={navigate}
+        conversations={chatConversations}
+        activeConversationId={activeConversationId}
+        onNewChat={startNewChat}
+        onSelectConversation={openConversation}
         userLabel={profile.nickname || profile.name || "Your AURORA space"}
         onSignOut={authVerified ? () => { setNavigationOpen(false); handleSignOut(); } : undefined}
       />      <main className={`main-layout page-${page}`}>
