@@ -32,4 +32,6 @@ assert.match(chat, /conversationStylePreferences\(messages:any\[\]\)/, "explicit
 assert.match(chat, /The user explicitly asked for emojis in every reply/, "emoji preferences must be applied consistently across turns");
 assert.match(chat, /function isSimpleGreeting\(value:string\)/, "simple greetings must be handled without a provider dependency");
 assert.match(chat, /provider:'aurora',model:'aurora-conversation'/, "local greeting fallback must identify itself honestly");
+assert.match(chat, /function streamTextReply\(answer:string,meta:StreamMeta,h:Headers\)/, "local greetings must preserve the NDJSON stream contract");
+assert.match(chat, /body\.stream===true\?streamTextReply\(greeting,meta,h\)/, "streaming greetings must use the local stream response");
 console.log("AURORA chat capability executor contracts passed.");
