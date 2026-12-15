@@ -6,23 +6,19 @@ const stylesSource = readFileSync(new URL("../src/styles.css", import.meta.url),
 const workerSource = readFileSync(new URL("../cloudflare/aurora-api/src/chat.ts", import.meta.url), "utf8");
 assert.match(workerSource, /CARD-FIRST CAPABILITY PRESENTATION/);
 assert.match(workerSource, /A single response may combine complementary cards/);
-const inlineRenderer = appSource.match(/function renderInlineText\(text, keyPrefix\) \{([\s\S]*?)
-\}/)?.[1] || "";
+const inlineRenderer = appSource.match(/function renderInlineText\(text, keyPrefix\) \{([\s\S]*?)\n\}/)?.[1] || "";
 assert.match(inlineRenderer, /const seenImages = new Set\(\)/, "renderInlineText must declare its image de-duplication set locally");
 assert.match(inlineRenderer, /seenImages\.has\(imageUrl\)/, "image rendering should deduplicate repeated URLs");
 assert.match(inlineRenderer, /seenImages\.add\(imageUrl\)/, "image rendering should record URLs it has rendered");
-const sendMessageSource = appSource.match(/function sendMessage\([\s\S]*?(?=
-\s*sendMessageRef\.current)/)?.[0] || "";
+const sendMessageSource = appSource.match(/function sendMessage\([\s\S]*?(?=\n\s*sendMessageRef\.current)/)?.[0] || "";
 assert.match(sendMessageSource, /let networkStreamMessageId = null/, "stream message id must be declared in sendMessage scope so success and catch handlers can access it");
 assert.doesNotMatch(sendMessageSource, /const networkStreamMessageId =/, "stream message id must not be block-scoped inside the try body");
 assert.match(sendMessageSource, /if \(networkStreamMessageId\) setMessages/, "error cleanup must tolerate failures before a stream message is created");
 assert.match(appSource, /message-rich-content-body/, "long responses must use a collapsible content wrapper");
 assert.match(appSource, /"Show more"/, "long responses must expose a Show more control");
 assert.match(appSource, /"Show less"/, "expanded responses must expose a Show less control");
-assert.match(stylesSource, /\.aurora-chat-composer textarea[^
-]*background:transparent!important/, "composer textarea must not render its own colored fill");
-assert.match(stylesSource, /\.aurora-chat-composer textarea[^
-]*border:0!important/, "composer textarea must not render a nested input box");
+assert.match(stylesSource, /\.aurora-chat-composer textarea[^\n]*background:transparent!important/, "composer textarea must not render its own colored fill");
+assert.match(stylesSource, /\.aurora-chat-composer textarea[^\n]*border:0!important/, "composer textarea must not render a nested input box");
 import { AURORA_VISUAL_COMPONENTS, AURORA_VISUAL_COMPONENT_REGISTRY, getAuroraVisualComponent, validateAuroraVisualBlocks, composeAuroraResponse, normalizeAuroraVisualResponse, validateAuroraVisualBlock } from "../src/core/aurora-visual-response-engine.js";
 for (const type of AURORA_VISUAL_COMPONENTS) {
   assert.ok(AURORA_VISUAL_COMPONENT_REGISTRY[type], type + " must have a central renderer registration");
@@ -35,9 +31,7 @@ assert.equal(batch.rejectedCount, 1);
 assert.equal(batch.rejected[0].reason, "unsupported_type");
 const plain = composeAuroraResponse("Hi, how are you?");
 assert.equal(plain.strategy, "text", "simple responses should stay conversational");
-const mixed = composeAuroraResponse("A short lesson
-
-![Leaf | Source: https://example.org/page](https://images.example.org/leaf.jpg)");
+const mixed = composeAuroraResponse("A short lesson\n\n![Leaf | Source: https://example.org/page](https://images.example.org/leaf.jpg)");
 assert.equal(mixed.strategy, "mixed");
 assert.equal(mixed.placements.length, 1);
 assert.equal(mixed.placements[0].afterParagraph, 1);
