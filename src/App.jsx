@@ -14,7 +14,7 @@ import { prepareAuroraApiMessages } from "./core/aurora-chat-message-guard.js";
 import { createAuroraChatId, createFreshAuroraChatState, saveAuroraChatState, titleFromMessages } from "./core/aurora-chat-conversations.js";
 import { prepareAuroraChatUIResponse } from "./core/aurora-chat-ui-response-algorithm.js";
 import { buildAuroraVisualSearchPrompt } from "./core/aurora-visual-search-intent.js";
-import { validateAuroraVisualBlock, normalizeAuroraVisualResponse, safeVisualUrl, getAuroraProgressiveVisualBlocks } from "./core/aurora-visual-response-engine.js";
+import { validateAuroraVisualBlock, normalizeAuroraVisualResponse, safeVisualUrl, getAuroraProgressiveVisualBlocks, getAuroraVisualComponent } from "./core/aurora-visual-response-engine.js";
 import { AuroraVisualImageCard, AuroraVisualProtocolBlock } from "./components/AuroraVisualResponse.jsx";
 import "./components/AuroraVisualResponse.css";
 import { connectAuroraNativeLifecycle } from "./core/aurora-native-lifecycle";
@@ -476,7 +476,8 @@ function AgentCollaborationReceipt({ collaboration }) {
 }
 
 function StructuredVisual({ data, onAction, accessToken = "" }) {
-  if (["image", "gallery", "comparison", "table", "chart", "timeline", "expandable", "source"].includes(data?.type)) return <AuroraVisualProtocolBlock data={data}/>;
+  const component = getAuroraVisualComponent(data?.type);
+  if (component?.surface === "protocol") return <AuroraVisualProtocolBlock data={data}/>;
   const safeColor = (value, fallback) => typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
   const safeUrl = (value) => { try { const url = new URL(String(value || "")); return url.protocol === "https:" || url.protocol === "http:" ? url.href : ""; } catch { return ""; } };
   const title = typeof data?.title === "string" ? data.title : "";
