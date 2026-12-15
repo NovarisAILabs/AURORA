@@ -3040,6 +3040,10 @@ export default function App() {
         active={page}
         onClose={() => setNavigationOpen(false)}
         onNavigate={navigate}
+        conversations={chatConversations}
+        activeConversationId={activeConversationId}
+        onNewChat={startNewChat}
+        onSelectConversation={openConversation}
         userLabel={profile.nickname || profile.name || "Your AURORA space"}
         onSignOut={authVerified ? () => { setNavigationOpen(false); handleSignOut(); } : undefined}
       />      <main className={`main-layout page-${page}`}>
