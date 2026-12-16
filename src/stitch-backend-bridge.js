@@ -8,7 +8,7 @@ const MAX_MESSAGES = 20;
 const PROVIDER_ALIASES = { claude: 'anthropic', grok: 'xai' };
 const PROVIDER_LABELS = { auto: 'Auto-Route', openai: 'GPT', gemini: 'Gemini', anthropic: 'Claude', xai: 'Grok', groq: 'Groq', openrouter: 'OpenRouter' };
 const $ = (id) => document.getElementById(id);
-const state = { threads: readThreads(), activeId: null, messages: [], provider: 'auto', providers: [], health: null, controller: null, attachments: [], isStreaming: false };
+const state = { threads: readThreads(), activeId: null, messages: [], provider: 'auto', providers: [], health: null, controller: null, attachments: [], isStreaming: false, selectedVoice: 'Nova', searchController: null };
 
 function readThreads() {
   try { const value = JSON.parse(localStorage.getItem(THREADS_KEY) || '[]'); return Array.isArray(value) ? value.filter((t) => t && typeof t.id === 'string' && Array.isArray(t.messages)).slice(0, MAX_THREADS) : []; }
@@ -216,7 +216,7 @@ function syncPluginAvailability(health) {
   const connectors = Array.isArray(mcp.connectors) ? mcp.connectors : [];
   const ready = (id) => connectors.some((item) => item.id === id && item.configured);
   const availability = {
-    p1: connectors.some((item) => item.configured),
+    p1: true,
     p2: false,
     p3: false,
     p4: Boolean(integrations.adminCodeEditing),
@@ -230,7 +230,7 @@ function syncPluginAvailability(health) {
     button.disabled = true;
     button.setAttribute('aria-checked', String(enabled));
     button.setAttribute('aria-disabled', 'true');
-    button.title = enabled ? 'Available according to the AURORA Worker. Plugin switches are managed by server configuration.' : 'Not available from the current AURORA Worker configuration.';
+    button.title = enabled ? 'Available in this build; availability is controlled by the AURORA Worker.' : 'Not available from the current AURORA Worker configuration.';
     button.classList.toggle('opacity-50', !enabled);
   });
 }
@@ -252,7 +252,7 @@ function install() {
   }, true);
   $('export-json-btn')?.addEventListener('click', () => downloadExport('aurora-conversations.json', JSON.stringify(state.threads, null, 2), 'application/json'));
   $('export-md-btn')?.addEventListener('click', () => downloadExport('aurora-conversations.md', state.threads.map((t) => '# ' + t.title + '\\n\\n' + t.messages.map((m) => '**' + (m.role === 'assistant' ? 'AURORA' : 'You') + ':**\\n\\n' + String(m.content || '')).join('\\n\\n')).join('\\n\\n---\\n\\n'), 'text/markdown'));
-  $('voice-btn')?.addEventListener('click', startSpeechInput, true);
+  $('voice-btn')?.addEventListener('click', startSpeechInput, true);\n  $('explore-search')?.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); runExploreSearch(); } });\n  $('siri-quick-ask-form')?.addEventListener('submit', async (event) => { event.preventDefault(); const input = $('siri-quick-ask-input'), query = String(input?.value || '').trim(); if (!query) return; if (input) input.value = ''; const status = $('siri-orb-status'); if (status) status.textContent = 'AURORA Ambient · Sending to live chat…'; $('siri-orb-trigger')?.setAttribute('data-orb-state', 'thinking'); await sendPrompt(query); if (status) status.textContent = 'AURORA Ambient · Request completed'; $('siri-orb-trigger')?.setAttribute('data-orb-state', 'idle'); });\n  $('speech-speed-slider')?.addEventListener('input', (event) => { if ($('speech-speed-val')) $('speech-speed-val').textContent = Number(event.target.value).toFixed(2).replace(/0$/, '') + 'x'; });\n  document.querySelectorAll('.voice-card[data-voice]').forEach((button) => button.addEventListener('click', () => { chooseSpeechVoice(button.dataset.voice); document.querySelectorAll('.voice-card').forEach((card) => { card.classList.remove('border-light-primary', 'dark:border-dark-primary', 'bg-light-primary/10', 'dark:bg-dark-primary/10'); card.classList.add('border-light-outline-variant', 'dark:border-dark-outline-variant', 'bg-light-surface-container-low', 'dark:bg-dark-surface-container-low'); }); button.classList.add('border-light-primary', 'dark:border-dark-primary', 'bg-light-primary/10', 'dark:bg-dark-primary/10'); setStatus('Device speech voice selected: ' + button.dataset.voice); }));\n  window.speechSynthesis?.addEventListener?.('voiceschanged', () => chooseSpeechVoice(state.selectedVoice));\n  $('open-memory-modal-btn')?.addEventListener('click', renderLocalMemory, true);\n  $('mcp-form')?.addEventListener('submit', (event) => { event.preventDefault(); event.stopImmediatePropagation(); let note = $('aurora-mcp-server-note'); if (!note) { note = document.createElement('p'); note.id = 'aurora-mcp-server-note'; note.className = 'text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant'; $('mcp-form')?.appendChild(note); } note.textContent = 'Custom MCP registration is managed by the AURORA Worker configuration. This form cannot register a server yet, so no connection has been created.'; }, true);\n  $('open-mcp-modal-btn')?.addEventListener('click', () => { let note = $('aurora-mcp-server-note'); if (!note) { note = document.createElement('p'); note.id = 'aurora-mcp-server-note'; note.className = 'text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant'; $('mcp-form')?.appendChild(note); } note.textContent = 'Configured MCP connectors are read from the AURORA Worker. Custom server registration is not available in this build.'; }, true);\n  document.addEventListener('click', (event) => { if (event.target.closest('.plugin-toggle-btn')) { event.preventDefault(); event.stopImmediatePropagation(); } }, true);
   $('history-nav')?.addEventListener('click', (event) => {
     const open = event.target.closest('[data-aurora-thread]'), remove = event.target.closest('[data-aurora-delete]');
     if (open) loadThread(open.dataset.auroraThread);
@@ -262,7 +262,7 @@ function install() {
     const button = event.target.closest('.provider-option[data-provider]');
     if (button && !button.disabled) selectProvider(button.dataset.provider);
   }, true);
-  renderHistory(); loadProviderCatalog();
+  renderHistory(); loadProviderCatalog();\n  chooseSpeechVoice(state.selectedVoice);\n  const pluginGrid = $('plugins-grid'); if (pluginGrid && window.MutationObserver) new MutationObserver(() => { if (state.health?.ok) syncPluginAvailability(state.health); }).observe(pluginGrid, { childList: true, subtree: true });
   fetch(API('/api/health')).then((r) => r.ok ? r.json() : null).then((health) => { if (health?.ok) { state.health = health; document.documentElement.dataset.auroraBackend = 'connected'; syncPluginAvailability(health); } }).catch(() => { document.documentElement.dataset.auroraBackend = 'unavailable'; });
 }
 window.__AURORA_BACKEND_BRIDGE__ = { sendPrompt, stopGeneration, newChat, selectProvider };
