@@ -62,7 +62,7 @@ function ensureThread() {
   state.activeId = thread.id; state.threads.unshift(thread); return thread;
 }
 function saveTurn(userText, result) {
-  const thread = ensureThread(); thread.messages = state.messages.slice(-MAX_MESSAGES); thread.updatedAt = Date.now();
+  const thread = ensureThread(); thread.messages = state.messages.slice(-MAX_MESSAGES).map(({ image, document, media, ...message }) => message); thread.updatedAt = Date.now();
   if (thread.title === 'New chat') thread.title = userText.slice(0, 54) || 'New chat';
   thread.lastProvider = result?.provider || ''; persistThreads(); renderHistory();
 }
@@ -96,12 +96,12 @@ async function collectAttachment() {
   const data = await readFileAsBase64(file); state.attachments = [{ [kind]: { mimeType: mime, data } }];
   return { name: file.name, kind };
 }
-async function requestChat(messages, signal) {
+async function requestChat(messages, signal, onDelta = () => {}) {
   const payload = { messages: messages.slice(-MAX_MESSAGES), stream: true, ...(currentProvider() ? { preferredProvider: currentProvider() } : {}) };
   const response = await fetch(API('/api/chat'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal });
   const type = response.headers.get('content-type') || '';
   if (!response.ok) { const failure = await response.json().catch(() => ({})); throw new Error(failure.error || failure.message || 'AURORA could not complete this request (' + response.status + ').'); }
-  if (!response.body || !type.includes('ndjson')) { const data = await response.json().catch(() => ({})); if (!data.reply) throw new Error(data.error || 'AURORA returned an empty response.'); return data; }
+  if (!response.body || !type.includes('ndjson')) { const data = await response.json().catch(() => ({})); if (!data.reply) throw new Error(data.error || 'AURORA returned an empty response.'); onDelta(data.reply, data.reply); return data; }
   const reader = response.body.getReader(), decoder = new TextDecoder(); let buffer = '', full = '', meta = {};
   while (true) {
     const part = await reader.read(); if (part.done) break;
