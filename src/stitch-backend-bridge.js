@@ -234,8 +234,80 @@ function syncPluginAvailability(health) {
     button.setAttribute('aria-disabled', 'true');
     button.title = enabled ? 'Available in this build; availability is controlled by the AURORA Worker.' : 'Not available from the current AURORA Worker configuration.';
     button.classList.toggle('opacity-50', !enabled);
+    const thumb = button.querySelector('span');
+    if (thumb) thumb.className = 'inline-block h-4 w-4 transform rounded-full bg-light-on-primary dark:bg-dark-on-primary transition-transform ' + (enabled ? 'translate-x-6' : 'translate-x-1');
+    button.classList.toggle('bg-light-primary', enabled); button.classList.toggle('dark:bg-dark-primary', enabled);
   });
+  const count = Object.values(availability).filter(Boolean).length;
+  if ($('active-plugins-count')) $('active-plugins-count').textContent = count + ' Available Tools';
+  if ($('sidebar-plugin-badge')) $('sidebar-plugin-badge').textContent = String(count);
+  if ($('composer-plugins-count')) $('composer-plugins-count').textContent = count + ' tools';
 }
+
+function safeExternalUrl(value) {
+  try { const url = new URL(value); return ['https:', 'http:'].includes(url.protocol) ? url.href : ''; }
+  catch { return ''; }
+}
+async function runExploreSearch() {
+  const query = String($('explore-search')?.value || '').trim();
+  if (query.length < 2) return;
+  state.searchController?.abort();
+  const controller = new AbortController(); state.searchController = controller;
+  const grid = $('explore-templates-grid'); if (!grid) return;
+  let panel = $('aurora-live-search-results');
+  if (!panel) { panel = document.createElement('section'); panel.id = 'aurora-live-search-results'; panel.className = 'col-span-full flex flex-col gap-3'; grid.prepend(panel); }
+  panel.replaceChildren();
+  const heading = document.createElement('h3'); heading.className = 'font-title text-title-md'; heading.textContent = 'Live web results'; panel.appendChild(heading);
+  const status = document.createElement('p'); status.className = 'text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant'; status.textContent = 'Searching AURORA research…'; panel.appendChild(status);
+  try {
+    const response = await fetch(API('/api/search'), {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ query, context: state.messages.slice(-4).map((message) => message.content || '').join(' ') }),
+      signal: controller.signal
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Live search is unavailable.');
+    const results = Array.isArray(data.results) ? data.results : [];
+    panel.replaceChildren(heading);
+    if (!results.length) { status.textContent = 'No live results were returned.'; panel.appendChild(status); return; }
+    for (const result of results.slice(0, 8)) {
+      const card = document.createElement('article'); card.className = 'rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-2';
+      const title = document.createElement('h4'); title.className = 'font-medium'; title.textContent = String(result.title || 'Untitled result'); card.appendChild(title);
+      const snippet = document.createElement('p'); snippet.className = 'text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant'; snippet.textContent = String(result.snippet || result.text || ''); card.appendChild(snippet);
+      const url = safeExternalUrl(result.url || result.link || '');
+      if (url) { const link = document.createElement('a'); link.href = url; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.className = 'text-sm text-light-primary dark:text-dark-primary underline underline-offset-2'; link.textContent = result.domain || new URL(url).hostname; card.appendChild(link); }
+      panel.appendChild(card);
+    }
+    if (data.source) { const source = document.createElement('p'); source.className = 'text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant'; source.textContent = 'Source: ' + String(data.source); panel.appendChild(source); }
+  } catch (error) {
+    if (error?.name !== 'AbortError') status.textContent = error?.message || 'Live search could not be completed.';
+  } finally { if (state.searchController === controller) state.searchController = null; }
+}
+function renderLocalMemory() {
+  const list = $('memory-list'); if (!list) return;
+  list.replaceChildren();
+  const heading = document.createElement('p'); heading.className = 'text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant'; heading.textContent = 'Saved conversation history on this device'; list.appendChild(heading);
+  if (!state.threads.length) { const empty = document.createElement('p'); empty.textContent = 'No conversations have been saved on this device yet.'; list.appendChild(empty); return; }
+  for (const thread of state.threads.slice(0, 12)) { const item = document.createElement('div'); item.className = 'rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant/60 dark:border-dark-outline-variant/60 px-3 py-2'; item.textContent = thread.title || 'Untitled conversation'; list.appendChild(item); }
+}
+let speechSynthesisVoice = null;
+function chooseSpeechVoice(name) {
+  state.selectedVoice = name;
+  const voices = window.speechSynthesis?.getVoices?.() || [];
+  const patterns = { Nova: /female|samantha|aria|jenny|zira/i, Orion: /male|daniel|david|guy|alex/i, Lyra: /female|samantha|aria|jenny|zira/i, Atlas: /male|daniel|david|guy|alex/i };
+  speechSynthesisVoice = voices.find((voice) => patterns[name]?.test(voice.name)) || voices.find((voice) => voice.lang?.toLowerCase().startsWith((navigator.language || 'en').slice(0, 2).toLowerCase())) || voices[0] || null;
+}
+function speakIfEnabled(value) {
+  if (!window.speechSynthesis || !window.SpeechSynthesisUtterance || !$('settings-panel-voice')?.querySelector('input[type=checkbox]')?.checked) return;
+  const clean = String(value || '').replace(/```[\s\S]*?```/g, 'Code block omitted.').replace(/https?:\/\/\S+/g, 'link').slice(0, 3500);
+  if (!clean.trim()) return;
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(clean);
+  utterance.rate = Number($('speech-speed-slider')?.value || 1);
+  if (speechSynthesisVoice) utterance.voice = speechSynthesisVoice;
+  window.speechSynthesis.speak(utterance);
+}
+
 function install() {
   $('composer-form')?.addEventListener('submit', (event) => {
     if (state.controller) { event.preventDefault(); event.stopImmediatePropagation(); stopGeneration(); }
