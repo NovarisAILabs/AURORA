@@ -118,6 +118,8 @@ async function requestChat(messages, signal, onDelta = () => {}) {
 }
 async function sendPrompt(promptText) {
   const clean = String(promptText || '').trim(); if (!clean || state.isStreaming) return;
+  const composer = $('composer-input');
+  if (composer) { composer.value = ''; composer.dispatchEvent(new Event('input', { bubbles: true })); }
   revealChat(); appendUserMessage(clean);
   const attachment = state.attachments[0] || null; state.attachments = [];
   const fileInput = $('file-upload-input'); if (fileInput) fileInput.value = '';
