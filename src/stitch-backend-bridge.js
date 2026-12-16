@@ -1,0 +1,198 @@
+import { resolveAuroraApiUrl } from './lib/aurora-api-config.js';
+
+const API_ORIGIN = String(import.meta.env.VITE_AURORA_API_BASE_URL || 'https://aurora-api.schoolershubit5.workers.dev').trim().replace(/\/$/, '');
+const API = (path) => resolveAuroraApiUrl(path, { baseUrl: API_ORIGIN });
+const THREADS_KEY = 'aurora.stitch.threads.v1';
+const MAX_THREADS = 40;
+const MAX_MESSAGES = 20;
+const PROVIDER_ALIASES = { claude: 'anthropic', grok: 'xai' };
+const PROVIDER_LABELS = { auto: 'Auto-Route', openai: 'GPT', gemini: 'Gemini', anthropic: 'Claude', xai: 'Grok', groq: 'Groq', openrouter: 'OpenRouter' };
+const $ = (id) => document.getElementById(id);
+const state = { threads: readThreads(), activeId: null, messages: [], provider: 'auto', providers: [], controller: null, attachments: [], isStreaming: false };
+
+function readThreads() {
+  try { const value = JSON.parse(localStorage.getItem(THREADS_KEY) || '[]'); return Array.isArray(value) ? value.filter((t) => t && typeof t.id === 'string' && Array.isArray(t.messages)).slice(0, MAX_THREADS) : []; }
+  catch { return []; }
+}
+function persistThreads() { try { localStorage.setItem(THREADS_KEY, JSON.stringify(state.threads.slice(0, MAX_THREADS))); } catch { /* Storage may be unavailable. */ } }
+function makeId() { return globalThis.crypto?.randomUUID?.() || 'thread-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8); }
+function escapeHtml(value) { return String(value ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
+function markdown(value) {
+  return escapeHtml(value).split('\n').map((line) => {
+    if (/^###\s/.test(line)) return '<h3 class="font-semibold text-base mt-3">' + line.replace(/^###\s/, '') + '</h3>';
+    if (/^##\s/.test(line)) return '<h2 class="font-semibold text-lg mt-3">' + line.replace(/^##\s/, '') + '</h2>';
+    if (/^#\s/.test(line)) return '<h1 class="font-semibold text-xl mt-3">' + line.replace(/^#\s/, '') + '</h1>';
+    if (/^\s*[-*]\s+/.test(line)) return '<li class="ml-5 list-disc">' + line.replace(/^\s*[-*]\s+/, '') + '</li>';
+    if (/^\s*\d+\.\s+/.test(line)) return '<li class="ml-5 list-decimal">' + line.replace(/^\s*\d+\.\s+/, '') + '</li>';
+    return line ? '<p class="leading-relaxed">' + line.replace(/\*\*(.+?)\*\*/g, '<strong class="font-semibold">$1</strong>').replace(/\*(.+?)\*/g, '<em>$1</em>').replace(/`([^`]+)`/g, '<code class="px-1 py-0.5 rounded bg-black/10 dark:bg-white/10 font-mono text-sm">$1</code>') + '</p>' : '';
+  }).join('');
+}
+function setBusy(busy) {
+  state.isStreaming = busy;
+  $('send-btn')?.setAttribute('aria-label', busy ? 'Stop generating' : 'Send message');
+  $('send-icon')?.classList.toggle('hidden', busy);
+  $('stop-icon')?.classList.toggle('hidden', !busy);
+}
+function setStatus(message, error = false) {
+  const status = $('voice-status');
+  if (!status) return;
+  status.hidden = !message; status.textContent = message || '';
+  status.classList.toggle('text-light-error', error); status.classList.toggle('dark:text-dark-error', error);
+}
+function scrollToBottom() { const feed = $('chat-feed'); if (feed) feed.scrollTop = feed.scrollHeight; }
+function revealChat() { $('welcome-screen')?.setAttribute('hidden', ''); $('messages-container')?.removeAttribute('hidden'); }
+function appendUserMessage(content) {
+  const item = document.createElement('div'); item.className = 'flex justify-end';
+  const bubble = document.createElement('div');
+  bubble.className = 'max-w-[82%] rounded-2xl bg-light-surface-container-high dark:bg-[#2F2F2F] text-light-on-surface dark:text-white px-4 py-2.5 text-body-lg leading-relaxed whitespace-pre-wrap break-words';
+  bubble.textContent = content; item.appendChild(bubble); $('messages-container').appendChild(item);
+}
+function appendAssistantMessage() {
+  const item = document.createElement('div'); item.className = 'flex items-start gap-3.5 group';
+  item.innerHTML = `<div class="w-7 h-7 rounded-full bg-light-surface-container dark:bg-[#2F2F2F] border border-light-outline-variant dark:border-white/10 flex items-center justify-center shrink-0 mt-0.5"><i data-lucide="orbit" class="w-3.5 h-3.5 text-light-primary dark:text-dark-primary"></i></div><div class="flex-1 min-w-0 flex flex-col gap-3"><div class="thinking-pill inline-flex items-center gap-gutter-xs text-label-sm text-light-primary dark:text-dark-primary"><i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>Connecting to AURORA…</span></div><div class="markdown-body text-[15.5px] leading-7 text-light-on-surface dark:text-dark-on-surface flex flex-col gap-2.5"></div><div class="reply-actions flex items-center flex-wrap gap-1 pt-1 text-light-on-surface-variant dark:text-white/55"><button type="button" class="reply-copy-btn inline-flex items-center gap-1 px-2 py-1 rounded-md hover:bg-light-surface-container-high dark:hover:bg-white/10 text-xs" title="Copy response"><i data-lucide="copy" class="w-3.5 h-3.5"></i><span>Copy</span></button><span class="provider-meta text-xs"></span></div></div>`;
+  const body = item.querySelector('.markdown-body'), pill = item.querySelector('.thinking-pill');
+  item.querySelector('.reply-copy-btn')?.addEventListener('click', () => navigator.clipboard?.writeText(body?.innerText || '').catch(() => {}));
+  $('messages-container').appendChild(item);
+  if (window.lucide?.createIcons) window.lucide.createIcons({ nodes: [item] });
+  return { item, body, pill, meta: item.querySelector('.provider-meta') };
+}
+function ensureThread() {
+  if (state.activeId) return state.threads.find((t) => t.id === state.activeId);
+  const thread = { id: makeId(), title: 'New chat', updatedAt: Date.now(), messages: [] };
+  state.activeId = thread.id; state.threads.unshift(thread); return thread;
+}
+function saveTurn(userText, result) {
+  const thread = ensureThread(); thread.messages = state.messages.slice(-MAX_MESSAGES); thread.updatedAt = Date.now();
+  if (thread.title === 'New chat') thread.title = userText.slice(0, 54) || 'New chat';
+  thread.lastProvider = result?.provider || ''; persistThreads(); renderHistory();
+}
+function renderHistory() {
+  const nav = $('history-nav'); if (!nav) return;
+  if (!state.threads.length) { nav.innerHTML = '<p class="px-2 py-3 text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">Your conversations will appear here.</p>'; return; }
+  nav.innerHTML = state.threads.slice(0, MAX_THREADS).map((t) => `<div class="group flex items-center justify-between gap-1 px-gutter-sm py-1.5 rounded-md hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"><button type="button" data-aurora-thread="${escapeHtml(t.id)}" class="flex-1 min-w-0 text-left flex items-center gap-gutter-sm text-body-md text-light-on-surface dark:text-dark-on-surface"><i data-lucide="message-square" class="w-3.5 h-3.5 shrink-0"></i><span class="truncate">${escapeHtml(t.title)}</span></button><button type="button" data-aurora-delete="${escapeHtml(t.id)}" aria-label="Delete conversation" class="hidden group-hover:flex p-1 text-light-on-surface-variant hover:text-light-error"><i data-lucide="trash-2" class="w-3 h-3"></i></button></div>`).join('');
+  if (window.lucide?.createIcons) window.lucide.createIcons({ nodes: [nav] });
+}
+function loadThread(id) {
+  const t = state.threads.find((item) => item.id === id); if (!t) return;
+  state.activeId = t.id; state.messages = t.messages.slice(-MAX_MESSAGES);
+  $('messages-container').innerHTML = ''; revealChat();
+  for (const m of state.messages) {
+    if (m.role === 'user') appendUserMessage(m.content);
+    else { const row = appendAssistantMessage(); row.pill?.remove(); row.body.innerHTML = markdown(m.content); row.meta.textContent = m.provider ? '· ' + (PROVIDER_LABELS[m.provider] || m.provider) : ''; }
+  }
+  scrollToBottom();
+}
+function currentProvider() { return state.provider === 'auto' ? undefined : (PROVIDER_ALIASES[state.provider] || state.provider); }
+function readFileAsBase64(file) {
+  return new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result || '').split(',')[1] || ''); reader.onerror = () => reject(new Error('Could not read the selected file.')); reader.readAsDataURL(file); });
+}
+async function collectAttachment() {
+  const file = $('file-upload-input')?.files?.[0]; if (!file) return null;
+  const mime = file.type || '';
+  const kind = mime === 'application/pdf' ? 'document' : mime.startsWith('image/') ? 'image' : (mime.startsWith('audio/') || mime.startsWith('video/')) ? 'media' : '';
+  if (!kind) throw new Error('Choose a PDF, image, audio or video file.');
+  const limit = { document: 9_000_000, image: 4_500_000, media: 3_600_000 }[kind];
+  if (file.size > limit) throw new Error('This attachment is larger than AURORA allows.');
+  const data = await readFileAsBase64(file); state.attachments = [{ [kind]: { mimeType: mime, data } }];
+  return { name: file.name, kind };
+}
+async function requestChat(messages, signal) {
+  const payload = { messages: messages.slice(-MAX_MESSAGES), stream: true, ...(currentProvider() ? { preferredProvider: currentProvider() } : {}) };
+  const response = await fetch(API('/api/chat'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal });
+  const type = response.headers.get('content-type') || '';
+  if (!response.ok) { const failure = await response.json().catch(() => ({})); throw new Error(failure.error || failure.message || 'AURORA could not complete this request (' + response.status + ').'); }
+  if (!response.body || !type.includes('ndjson')) { const data = await response.json().catch(() => ({})); if (!data.reply) throw new Error(data.error || 'AURORA returned an empty response.'); return data; }
+  const reader = response.body.getReader(), decoder = new TextDecoder(); let buffer = '', full = '', meta = {};
+  while (true) {
+    const part = await reader.read(); if (part.done) break;
+    buffer += decoder.decode(part.value, { stream: true }); const lines = buffer.split(/\r?\n/); buffer = lines.pop() || '';
+    for (const line of lines) { if (!line.trim()) continue; let event; try { event = JSON.parse(line); } catch { continue; }
+      if (event.type === 'delta' && typeof event.text === 'string') { full += event.text; onDelta(event.text, full); }
+      else if (event.type === 'done') meta = event;
+      else if (event.type === 'error') throw new Error(event.error || 'The response stream failed.');
+    }
+  }
+  if (buffer.trim()) { const event = JSON.parse(buffer); if (event.type === 'done') meta = event; else if (event.type === 'error') throw new Error(event.error || 'The response stream failed.'); if (event.type === 'delta' && typeof event.text === 'string') { full += event.text; onDelta(event.text, full); } }
+  if (!full.trim()) throw new Error('AURORA returned an empty response.');
+  return { ...meta, reply: full };
+}
+async function sendPrompt(promptText) {
+  const clean = String(promptText || '').trim(); if (!clean || state.isStreaming) return;
+  revealChat(); appendUserMessage(clean);
+  const attachment = state.attachments[0] || null; state.attachments = [];
+  const fileInput = $('file-upload-input'); if (fileInput) fileInput.value = '';
+  const chips = $('attachments-row'); if (chips) { chips.innerHTML = ''; chips.hidden = true; }
+  const userMessage = { role: 'user', content: clean, ...(attachment || {}) }; state.messages.push(userMessage);
+  ensureThread();
+  const assistant = appendAssistantMessage(), controller = new AbortController(); state.controller = controller;
+  setBusy(true); setStatus('AURORA is thinking…'); let full = '';
+  try {
+    const result = await requestChat(state.messages, controller.signal, (_delta, accumulated) => { full = accumulated; assistant.body.innerHTML = markdown(full); scrollToBottom(); });
+    state.messages.push({ role: 'assistant', content: result.reply, provider: result.provider || '' });
+    assistant.pill?.remove(); assistant.meta.textContent = result.provider ? '· ' + (PROVIDER_LABELS[result.provider] || result.provider) : '';
+    saveTurn(clean, result);
+  } catch (error) {
+    assistant.pill?.remove();
+    if (error?.name === 'AbortError') assistant.body.textContent = full || 'Generation stopped.';
+    else { assistant.body.textContent = error?.message || 'AURORA is temporarily unavailable. Please try again.'; assistant.body.classList.add('text-light-error', 'dark:text-dark-error'); }
+  } finally { state.controller = null; setBusy(false); setStatus(''); scrollToBottom(); }
+}
+function stopGeneration() { state.controller?.abort(); }
+function newChat() {
+  state.controller?.abort(); state.activeId = null; state.messages = [];
+  $('messages-container').innerHTML = ''; $('messages-container').setAttribute('hidden', '');
+  $('welcome-screen')?.removeAttribute('hidden'); $('artifact-drawer')?.setAttribute('hidden', ''); $('drawer-toggle-btn')?.setAttribute('hidden', '');
+}
+function selectProvider(provider) {
+  state.provider = provider; const label = PROVIDER_LABELS[provider] || provider;
+  if ($('sidebar-model-label')) $('sidebar-model-label').textContent = label;
+  if ($('header-model-name')) $('header-model-name').textContent = label;
+  $('sidebar-model-menu')?.setAttribute('hidden', ''); $('sidebar-model-btn')?.setAttribute('aria-expanded', 'false');
+}
+async function loadProviderCatalog() {
+  try {
+    const response = await fetch(API('/api/providers'), { headers: { Accept: 'application/json' } });
+    if (!response.ok) throw new Error('Provider catalogue unavailable');
+    const data = await response.json(); state.providers = Array.isArray(data.providers) ? data.providers : [];
+    const configured = new Set(state.providers.filter((p) => p.configured).map((p) => p.id));
+    document.querySelectorAll('.provider-option[data-provider]').forEach((button) => {
+      const alias = PROVIDER_ALIASES[button.dataset.provider] || button.dataset.provider;
+      const enabled = button.dataset.provider === 'auto' || configured.has(alias);
+      button.disabled = !enabled; button.classList.toggle('opacity-40', !enabled); button.setAttribute('aria-disabled', String(!enabled));
+    });
+    document.querySelectorAll('#settings-providers-list [data-toggle-provider]').forEach((button) => {
+      const alias = PROVIDER_ALIASES[button.dataset.toggleProvider] || button.dataset.toggleProvider, enabled = configured.has(alias);
+      button.disabled = !enabled; button.setAttribute('aria-disabled', String(!enabled));
+      button.title = enabled ? 'Configured on AURORA server' : 'Not configured on the AURORA server';
+    });
+  } catch (error) { setStatus('Backend connection unavailable', true); console.warn('[AURORA] Provider catalogue could not be loaded:', error); }
+}
+function handleFileSelection() {
+  collectAttachment().then((file) => {
+    if (!file) return; const row = $('attachments-row'); if (!row) return;
+    row.hidden = false;
+    row.innerHTML = '<span class="inline-flex items-center gap-2 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high px-3 py-1 text-xs">' + escapeHtml(file.name) + '<button type="button" id="aurora-remove-attachment" aria-label="Remove attachment">×</button></span>';
+    $('aurora-remove-attachment')?.addEventListener('click', () => { state.attachments = []; if ($('file-upload-input')) $('file-upload-input').value = ''; row.innerHTML = ''; row.hidden = true; });
+  }).catch((error) => setStatus(error.message, true));
+}
+function install() {
+  $('composer-form')?.addEventListener('submit', (event) => {
+    if (state.controller) { event.preventDefault(); event.stopImmediatePropagation(); stopGeneration(); }
+  }, true);
+  $('send-btn')?.addEventListener('click', () => { if (state.controller) stopGeneration(); }, true);
+  $('new-chat-btn')?.addEventListener('click', newChat, true);
+  $('file-upload-input')?.addEventListener('change', handleFileSelection, true);
+  $('history-nav')?.addEventListener('click', (event) => {
+    const open = event.target.closest('[data-aurora-thread]'), remove = event.target.closest('[data-aurora-delete]');
+    if (open) loadThread(open.dataset.auroraThread);
+    if (remove) { state.threads = state.threads.filter((t) => t.id !== remove.dataset.auroraDelete); if (state.activeId === remove.dataset.auroraDelete) newChat(); persistThreads(); renderHistory(); }
+  });
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('.provider-option[data-provider]');
+    if (button && !button.disabled) selectProvider(button.dataset.provider);
+  }, true);
+  renderHistory(); loadProviderCatalog();
+  fetch(API('/api/health')).then((r) => r.ok ? r.json() : null).then((health) => { if (health?.ok) document.documentElement.dataset.auroraBackend = 'connected'; }).catch(() => {});
+}
+window.__AURORA_BACKEND_BRIDGE__ = { sendPrompt, stopGeneration, newChat, selectProvider };
+install();
