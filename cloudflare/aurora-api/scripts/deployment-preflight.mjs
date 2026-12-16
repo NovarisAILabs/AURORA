@@ -87,17 +87,17 @@ for (const required of ['npm run typecheck', 'npm run build', 'npm run android:c
 }
 assert.equal(await exists(frontendDist), true, 'Run the root Vite build before deployment preflight');
 const builtHtml = await readFile(frontendDist, 'utf8');
-const scriptRefs = [...builtHtml.matchAll(/<script\\b[^>]*src=["']([^"']+)["'][^>]*>/gi)].map(match => match[1]);
-const stylesheetRefs = [...builtHtml.matchAll(/<link\\b[^>]*href=["']([^"']+\\.css(?:\\?[^"']*)?)["'][^>]*>/gi)].map(match => match[1]);
-const hasInlineRuntime = /<script\\b(?![^>]*\\bsrc=)[^>]*>[\\s\\S]*?\\S[\\s\\S]*?<\\/script>/i.test(builtHtml);
-const hasInlineStyles = /<style\\b[^>]*>[\\s\\S]*?\\S[\\s\\S]*?<\\/style>/i.test(builtHtml);
+const scriptRefs = [...builtHtml.matchAll(/<script\b[^>]*src=["']([^"']+)["'][^>]*>/gi)].map(match => match[1]);
+const stylesheetRefs = [...builtHtml.matchAll(/<link\b[^>]*href=["']([^"']+\.css(?:\?[^"']*)?)["'][^>]*>/gi)].map(match => match[1]);
+const hasInlineRuntime = /<script\b(?![^>]*\bsrc=)[^>]*>[\s\S]*?\S[\s\S]*?<\/script>/i.test(builtHtml);
+const hasInlineStyles = /<style\b[^>]*>[\s\S]*?\S[\s\S]*?<\/style>/i.test(builtHtml);
 assert.ok(scriptRefs.length > 0 || hasInlineRuntime, 'Built app shell must contain a runtime script');
 assert.ok(stylesheetRefs.length > 0 || hasInlineStyles, 'Built app shell must contain styles');
 
 for (const asset of [...scriptRefs, ...stylesheetRefs]) {
   // CDN assets are intentionally hosted outside dist; only local build assets belong here.
   if (asset.startsWith('http://') || asset.startsWith('https://') || asset.startsWith('//') || asset.startsWith('data:') || asset.startsWith('blob:')) continue;
-  const assetPath = asset.split('?')[0].replace(/^\\/+/, '');
+  const assetPath = asset.split('?')[0].replace(/^\/+/, '');
   assert.equal(await exists(resolve(root, '../../dist', assetPath)), true, 'Built app asset is missing from dist: ' + assetPath);
 }
 
