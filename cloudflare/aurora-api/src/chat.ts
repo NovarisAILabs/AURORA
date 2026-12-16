@@ -225,6 +225,15 @@ export async function handleChat(request:Request,env:ChatEnv):Promise<Response>{
  const chatCapabilityRegistry=getChatCapabilityRegistry();
  let liveCapabilityFailure='';
  const chatCapabilityResult=await executeChatCapabilities(env,query,conversationContext);
+ if(chatCapabilityResult?.capability==='weather_current'){
+  if(chatCapabilityResult.status==='needs_input'){
+   return reply({reply:'Which city or town should I check the weather for?',provider:'AURORA Weather',routing:{mode:'capability',intent:'weather',task:'weather',attemptedProviders:[],providerStatus:'needs_input'}},h);
+  }
+  if(chatCapabilityResult.status==='executed'&&chatCapabilityResult.reply){
+   return reply({reply:chatCapabilityResult.reply,provider:'AURORA Weather',routing:{mode:'capability',intent:'weather',task:'weather',attemptedProviders:[],providerStatus:'healthy'}},h);
+  }
+  return reply({reply:'I could not retrieve the weather just now. Please try again shortly.',provider:'AURORA Weather',diagnostic:{category:'weather_unavailable',message:chatCapabilityResult.error||'Weather lookup failed.',retryable:true}},h,502);
+ }
  if(chatCapabilityResult){
   if(chatCapabilityResult.evidence?.length)memoryEvidence.push(...chatCapabilityResult.evidence);
   if(chatCapabilityResult.status==='executed')liveContext=chatCapabilityResult.context;
