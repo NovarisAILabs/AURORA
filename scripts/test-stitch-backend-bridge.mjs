@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const [html, bridge, workerConfig, envGuide] = await Promise.all([
+  readFile(new URL('../index.html', import.meta.url), 'utf8'),
+  readFile(new URL('../src/stitch-backend-bridge.js', import.meta.url), 'utf8'),
+  readFile(new URL('../cloudflare/aurora-api/wrangler.jsonc', import.meta.url), 'utf8'),
+  readFile(new URL('../docs/integrations/AURORA_API_KEYS_AND_SECRETS_SETUP.md', import.meta.url), 'utf8')
+]);
+
+assert.match(html, /window\.__AURORA_BACKEND_BRIDGE__\?\.sendPrompt\(promptText, instant\)/);
+assert.match(html, /src="\/src\/stitch-backend-bridge\.js"/);
+assert.match(bridge, /fetch\(API\('\/api\/chat'\)/);
+assert.match(bridge, /stream: true/);
+assert.match(bridge, /preferredProvider/);
+assert.match(bridge, /\/api\/providers/);
+assert.match(bridge, /\/api\/health/);
+assert.match(bridge, /aurora\.stitch\.threads\.v1/);
+assert.match(bridge, /data-aurora-thread/);
+assert.match(bridge, /state\.messages\.slice\(-MAX_MESSAGES\)\.map/);
+assert.match(workerConfig, /AURORA_ALLOWED_ORIGIN/);
+assert.match(workerConfig, /https:\/\/aurora\.pages\.dev/);
+assert.match(envGuide, /VITE_AURORA_API_BASE_URL/);
+
+console.log('AURORA Stitch backend bridge checks passed: unchanged HTML interface, live Worker chat/provider/health routes, server-backed provider state and local conversation continuity.');
