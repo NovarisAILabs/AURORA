@@ -35,7 +35,8 @@
   },
   "vars": {
     "AURORA_BACKEND_STAGE": "stage-7-release-validation",
-    "SUPABASE_URL": "https://cokyhqfgdqdwqltfwmje.supabase.co"
+    "SUPABASE_URL": "https://cokyhqfgdqdwqltfwmje.supabase.co",
+    "AURORA_ALLOWED_ORIGIN": "https://aurora.pages.dev,https://aurora-voicetext.pages.dev"
   },
   "assets": {
     "directory": "../../dist",
