@@ -123,3 +123,77 @@
  .message-rich-content-body>.aurora-visual-image{width:min(100%,360px)}
  .message-rich-content-body>.aurora-visual-gallery .aurora-visual-image img{max-height:190px}
 }
+
+
+/* Unified dark chat surfaces: visuals should feel native to the conversation. */
+.aurora-visual-gallery,
+.aurora-visual-protocol-card {
+  border: 1px solid #3c4043;
+  border-radius: 16px;
+  background: #1e1f20;
+  color: #e3e3e3;
+  box-shadow: none;
+}
+.aurora-visual-comparison article {
+  border: 1px solid #3c4043;
+  border-radius: 12px;
+  background: #242526;
+}
+.aurora-visual-source-list a { background: #292a2d; }
+.aurora-visual-table-block {
+  width: 100%;
+  max-width: 100%;
+  margin: 16px 0;
+  padding: 0;
+  color: #e3e3e3;
+}
+.aurora-visual-table-block h4 {
+  margin: 0 0 6px;
+  color: #e3e3e3;
+  font-size: 15px;
+  font-weight: 650;
+}
+.aurora-visual-table-block > p {
+  margin: 0 0 10px;
+  color: #aeb2b8;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.aurora-visual-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  border-top: 1px solid #3c4043;
+  border-bottom: 1px solid #3c4043;
+  background: transparent;
+}
+.aurora-visual-table-wrap table {
+  width: 100%;
+  min-width: max-content;
+  border-collapse: collapse;
+  background: transparent;
+  font-size: 14px;
+}
+.aurora-visual-table-wrap th,
+.aurora-visual-table-wrap td {
+  padding: 11px 13px;
+  border-bottom: 1px solid rgba(255,255,255,.09);
+  text-align: left;
+  vertical-align: top;
+}
+.aurora-visual-table-wrap th {
+  background: #202122;
+  color: #e3e3e3;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.aurora-visual-table-wrap td { color: #c4c7c5; }
+.aurora-visual-table-wrap tbody tr:last-child td { border-bottom: 0; }
+@media (max-width: 520px) {
+  .aurora-visual-gallery,
+  .aurora-visual-protocol-card { border-radius: 14px; }
+  .aurora-visual-table-block { margin: 13px 0; }
+  .aurora-visual-table-wrap th,
+  .aurora-visual-table-wrap td { padding: 9px 10px; font-size: 13px; }
+}
