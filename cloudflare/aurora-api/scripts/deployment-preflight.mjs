@@ -96,7 +96,7 @@ assert.ok(stylesheetRefs.length > 0 || hasInlineStyles, 'Built app shell must co
 
 for (const asset of [...scriptRefs, ...stylesheetRefs]) {
   // CDN assets are intentionally hosted outside dist; only local build assets belong here.
-  if (/^(?:[a-z][a-z0-9+.-]*:)?\\/\\//i.test(asset) || /^(?:data:|blob:)/i.test(asset)) continue;
+  if (asset.startsWith('http://') || asset.startsWith('https://') || asset.startsWith('//') || asset.startsWith('data:') || asset.startsWith('blob:')) continue;
   const assetPath = asset.split('?')[0].replace(/^\\/+/, '');
   assert.equal(await exists(resolve(root, '../../dist', assetPath)), true, 'Built app asset is missing from dist: ' + assetPath);
 }
