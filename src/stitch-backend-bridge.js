@@ -99,7 +99,9 @@ async function collectAttachment() {
   return { name: file.name, kind };
 }
 async function requestChat(messages, signal, onDelta = () => {}) {
-  const payload = { messages: messages.slice(-MAX_MESSAGES), stream: true, ...(currentProvider() ? { preferredProvider: currentProvider() } : {}) };
+  const style = ({ concise: 'concise', balanced: 'warm', detailed: 'teacher' })[$('settings-response-style')?.value || 'balanced'] || 'warm';
+  const language = String($('settings-language')?.value || 'en-US');
+  const payload = { messages: messages.slice(-MAX_MESSAGES), stream: true, profile: { assistantStyle: style, language }, ...(currentProvider() ? { preferredProvider: currentProvider() } : {}) };
   const response = await fetch(API('/api/chat'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal });
   const type = response.headers.get('content-type') || '';
   if (!response.ok) { const failure = await response.json().catch(() => ({})); throw new Error(failure.error || failure.message || 'AURORA could not complete this request (' + response.status + ').'); }
