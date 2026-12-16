@@ -17,7 +17,8 @@ export default function AuroraNavigationDrawer({
   conversations = [],
   activeConversationId = "",
   onNewChat,
-  onSelectConversation
+  onSelectConversation,
+  onUsePrompt
 }) {
   const [query, setQuery] = useState("");
   useEffect(() => {
@@ -44,6 +45,7 @@ export default function AuroraNavigationDrawer({
   const navigate = id => { onNavigate?.(id); onClose?.(); };
   const startNewChat = () => { onNewChat?.(); onClose?.(); };
   const selectChat = id => { onSelectConversation?.(id); onClose?.(); };
+  const usePrompt = value => { onUsePrompt?.(value); onClose?.(); };
 
   return (
     <div className={"aurora-nav-shell" + (open ? " is-open" : "")}>
@@ -79,6 +81,13 @@ export default function AuroraNavigationDrawer({
             </button>
           ))}
         </nav>
+
+        <section className="aurora-nav-launchers" aria-label="Workspace shortcuts">
+          <div className="aurora-nav-recent-heading"><strong>WORKSPACES</strong><span>03</span></div>
+          <button type="button" onClick={() => usePrompt("Draft a 5-slide pitch deck outline")}><span className="aurora-nav-launch-icon">S</span><span><strong>Slides</strong><small>Presentation outline</small></span></button>
+          <button type="button" onClick={() => usePrompt("Create a spreadsheet for tracking a project budget")}><span className="aurora-nav-launch-icon">Σ</span><span><strong>Sheets</strong><small>Structured data and tables</small></span></button>
+          <button type="button" onClick={() => usePrompt("Help me build and review this code project: ")}><span className="aurora-nav-launch-icon">⌘</span><span><strong>Visual Studio</strong><small>Code and project work</small></span></button>
+        </section>
 
         <section className="aurora-nav-recent" aria-label="Recent conversations">
           <div className="aurora-nav-recent-heading"><strong>{query ? "Search results" : "Your chats"}</strong><span>{recent.length}</span></div>
