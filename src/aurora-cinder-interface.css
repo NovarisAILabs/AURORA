@@ -76,3 +76,25 @@ body{background:var(--cinder-bg);color:var(--cinder-text);font-family:'DM Sans',
 }
 @media(max-width:380px){.aurora-cinder-theme{font-size:0!important;width:34px;height:34px;padding:0!important}.aurora-cinder-theme:after{content:"◐";font-size:15px}.aurora-cinder-brand small{display:none}}
 @media(prefers-reduced-motion:reduce){.aurora-chat-prompts button,.aurora-nav-drawer{transition:none!important}}
+
+/* Apply the Cinder identity consistently to every existing workspace screen. */
+.topbar:not(.topbar-chat-home){width:calc(100% - 282px)!important;margin-left:282px!important;background:var(--cinder-bg)!important;border-bottom:1px solid var(--cinder-line)!important;color:var(--cinder-text)!important}
+.topbar:not(.topbar-chat-home) .brand-name{color:var(--cinder-text)!important;font-family:'Space Grotesk',sans-serif!important}
+.topbar:not(.topbar-chat-home) .brand-mark{border-color:var(--cinder-accent)!important;background:rgba(255,121,84,.1)!important;box-shadow:none!important}
+.topbar:not(.topbar-chat-home) .brand-mark span{background:var(--cinder-accent)!important;box-shadow:none!important}
+.topbar:not(.topbar-chat-home) .brand-dot,.topbar:not(.topbar-chat-home) .brand-name small{color:var(--cinder-accent)!important}
+.topbar:not(.topbar-chat-home) .connection-pill,.topbar:not(.topbar-chat-home) .icon-button,.topbar:not(.topbar-chat-home) .auth-signout-button{border-color:var(--cinder-line)!important;background:var(--cinder-surface)!important;color:var(--cinder-muted)!important}
+.main-layout:not(.page-home){width:calc(100% - 282px)!important;max-width:none!important;margin-left:282px!important;min-height:calc(100dvh - 68px)!important;background:var(--cinder-bg)!important;color:var(--cinder-text)!important}
+.main-layout:not(.page-home) .utility-page{color:var(--cinder-text)!important}
+.main-layout:not(.page-home) .utility-page h1,.main-layout:not(.page-home) .utility-page h2,.main-layout:not(.page-home) .utility-page h3{font-family:'Space Grotesk',sans-serif!important;color:var(--cinder-text)!important}
+.main-layout:not(.page-home) .utility-page h1 span,.main-layout:not(.page-home) .panel-eyebrow{color:var(--cinder-accent)!important}
+.main-layout:not(.page-home) .utility-intro,.main-layout:not(.page-home) .activity-muted,.main-layout:not(.page-home) .activity-card small{color:var(--cinder-muted)!important}
+.main-layout:not(.page-home) .activity-card,.main-layout:not(.page-home) .activity-tool-panel,.main-layout:not(.page-home) .activity-note-card,.main-layout:not(.page-home) .profile-card,.main-layout:not(.page-home) .profile-options,.main-layout:not(.page-home) .admin-panel,.main-layout:not(.page-home) .admin-metric-card{border-color:var(--cinder-line)!important;background:var(--cinder-surface)!important;color:var(--cinder-text)!important;box-shadow:none!important}
+.main-layout:not(.page-home) :is(input,textarea,select){border-color:var(--cinder-line)!important;background:var(--cinder-surface)!important;color:var(--cinder-text)!important}
+.main-layout:not(.page-home) .primary-action{background:var(--cinder-accent)!important;color:var(--cinder-accent-ink)!important;box-shadow:none!important}
+.main-layout:not(.page-home) .outline-action{border-color:var(--cinder-line)!important;background:var(--cinder-raised)!important;color:var(--cinder-accent)!important}
+@media(max-width:820px){
+ .topbar:not(.topbar-chat-home){width:100%!important;margin-left:0!important;height:64px!important;padding:0 14px!important}
+ .main-layout:not(.page-home){width:100%!important;margin-left:0!important;min-height:calc(100dvh - 64px)!important}
+ .topbar-menu-toggle{display:grid!important}
+}
