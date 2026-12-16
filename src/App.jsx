@@ -750,7 +750,7 @@ function AuroraChatExperience({ messages, conversations = [], activeConversation
   return <section className="aurora-chat-page" aria-label="AURORA chat">
     <header className="aurora-cinder-topline">
       <div className="aurora-cinder-brand"><button type="button" className="aurora-cinder-menu" onClick={onOpenNavigation} aria-label="Open navigation"><Menu size={19}/></button><span className="aurora-cinder-brandmark">A</span><span><strong>AURORA</strong><small>PERSONAL INTELLIGENCE</small></span></div>
-      <label className="aurora-cinder-provider"><span>MODEL ROUTING</span><select value={selectedProvider} onChange={event => onProviderChange?.(event.target.value)} aria-label="Choose AI provider"><option value="auto">Auto-route</option><option value="openai">GPT</option><option value="gemini">Gemini</option><option value="claude">Claude</option><option value="grok">Grok</option></select></label>
+      <label className="aurora-cinder-provider"><span>MODEL ROUTING</span><select value={selectedProvider} onChange={event => onProviderChange?.(event.target.value)} aria-label="Choose AI provider"><option value="auto">Auto-route</option><option value="gemini">Gemini</option><option value="groq">Groq</option><option value="openrouter">OpenRouter</option><option value="openai" disabled>GPT · not connected</option><option value="claude" disabled>Claude · not connected</option><option value="grok" disabled>Grok · not connected</option></select></label>
       <button type="button" className="aurora-cinder-theme" onClick={onToggleTheme}>{theme === "dark" ? "Light mode" : "Dark mode"}</button>
     </header>
     <div className={"aurora-chat-thread"+(messages.length?" has-messages":"")} ref={scrollRef} onScroll={handleThreadScroll}>
