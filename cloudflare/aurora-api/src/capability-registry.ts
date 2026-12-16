@@ -10,6 +10,7 @@ type CapabilityResult = {
   context: string;
   evidence?: Array<{ label: string; text: string; sources: string[] }>;
   error?: string;
+  reply?: string;
 };
 
 const WEATHER_INTENT = /\b(weather|forecast|temperature|rain chance|will it rain|is it raining)\b/i;
@@ -108,7 +109,21 @@ async function executeWeather(env: Record<string, any>, query: string, conversat
         clean(day?.date, 20) + ": " + clean(day?.description, 80) + ", high " + String(day?.high ?? "n/a") +
         ", low " + String(day?.low ?? "n/a") + ", rain chance " + String(day?.rainChance ?? "n/a") + "%"
       ).join("; ");
-    return { capability: "weather_current", status: "executed", executed: true, context };
+    const temperature = current.temperature == null ? "unavailable" : String(current.temperature) + " " + clean(data?.units?.temperature, 12);
+    const feelsLike = current.apparentTemperature == null ? "unavailable" : String(current.apparentTemperature) + " " + clean(data?.units?.temperature, 12);
+    const humidity = current.humidity == null ? "unavailable" : String(current.humidity) + "%";
+    const wind = current.windSpeed == null ? "unavailable" : String(current.windSpeed) + " " + clean(data?.units?.wind, 12);
+    const forecastLines = forecast.map((day: any) =>
+      clean(day?.date, 20) + ": " + clean(day?.description, 80) + ", high " + String(day?.high ?? "n/a") +
+      ", low " + String(day?.low ?? "n/a") + ", rain chance " + String(day?.rainChance ?? "n/a") + "%"
+    );
+    const directReply = [
+      "Weather for " + clean(data?.location, 160) + ": " + clean(current.description, 100) + ".",
+      "Temperature: " + temperature + " (feels like " + feelsLike + ").",
+      "Humidity: " + humidity + " · Wind: " + wind + ".",
+      forecastLines.length ? "Short forecast: " + forecastLines.join("; ") + "." : ""
+    ].filter(Boolean).join("\n");
+    return { capability: "weather_current", status: "executed", executed: true, context, reply: directReply };
   } catch (error: any) {
     return { capability: "weather_current", status: "failed", executed: true,
       context: "Weather lookup could not complete. Do not invent current conditions.",
