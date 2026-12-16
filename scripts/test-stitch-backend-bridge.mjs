@@ -8,10 +8,11 @@ const [html, bridge, workerConfig, envGuide] = await Promise.all([
   readFile(new URL('../docs/integrations/AURORA_API_KEYS_AND_SECRETS_SETUP.md', import.meta.url), 'utf8')
 ]);
 
-assert.match(html, /window\.__AURORA_BACKEND_BRIDGE__\?\.sendPrompt\(promptText, instant\)/);
+assert.ok(html.includes('window.__AURORA_BACKEND_BRIDGE__?.sendPrompt(promptText, instant)'), 'Stitch sendPrompt must delegate to the backend bridge');
 assert.match(html, /src="\/src\/stitch-backend-bridge\.js"/);
 assert.match(bridge, /fetch\(API\('\/api\/chat'\)/);
 assert.match(bridge, /stream: true/);
+assert.match(bridge, /composer\.value = ''/);
 assert.match(bridge, /preferredProvider/);
 assert.match(bridge, /\/api\/providers/);
 assert.match(bridge, /\/api\/health/);
