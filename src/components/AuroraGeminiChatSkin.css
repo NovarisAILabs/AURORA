@@ -243,7 +243,7 @@
 }
 @media (max-width: 700px) {
   .aurora-chat-route { height: 100% !important; min-height: 0 !important; }
-  .aurora-chat-page { display: flex !important; padding: 0 12px max(6px, env(safe-area-inset-bottom)) !important; }
-  .aurora-chat-thread { flex: 1 1 0 !important; min-height: 0 !important; }
-  .aurora-chat-composer-dock { padding: 7px 0 max(7px, env(safe-area-inset-bottom)) !important; }
+  .aurora-chat-page { display: grid !important; grid-template-rows: auto minmax(0, 1fr) auto !important; padding: 0 12px max(6px, env(safe-area-inset-bottom)) !important; }
+  .aurora-chat-thread { grid-row: 2 !important; flex: 1 1 0 !important; min-height: 0 !important; }
+  .aurora-chat-composer-dock { grid-row: 3 !important; padding: 7px 0 max(7px, env(safe-area-inset-bottom)) !important; }
 }
