@@ -273,7 +273,9 @@ function install() {
     const button = event.target.closest('.provider-option[data-provider]');
     if (button && !button.disabled) selectProvider(button.dataset.provider);
   }, true);
-  renderHistory(); loadProviderCatalog();\n  chooseSpeechVoice(state.selectedVoice);\n  const pluginGrid = $('plugins-grid'); if (pluginGrid && window.MutationObserver) new MutationObserver(() => { if (state.health?.ok) syncPluginAvailability(state.health); }).observe(pluginGrid, { childList: true, subtree: true });
+  renderHistory(); loadProviderCatalog();
+  chooseSpeechVoice(state.selectedVoice);
+  const pluginGrid = $('plugins-grid'); if (pluginGrid && window.MutationObserver) new MutationObserver(() => { if (state.health?.ok) syncPluginAvailability(state.health); }).observe(pluginGrid, { childList: true, subtree: true });
   fetch(API('/api/health')).then((r) => r.ok ? r.json() : null).then((health) => { if (health?.ok) { state.health = health; document.documentElement.dataset.auroraBackend = 'connected'; syncPluginAvailability(health); } }).catch(() => { document.documentElement.dataset.auroraBackend = 'unavailable'; });
 }
 window.__AURORA_BACKEND_BRIDGE__ = { sendPrompt, stopGeneration, newChat, selectProvider };
