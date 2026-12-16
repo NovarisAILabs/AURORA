@@ -16,7 +16,7 @@ assert.match(bridge, /composer\.value = ''/);
 assert.match(bridge, /preferredProvider/);
 assert.match(bridge, /\/api\/providers/);
 assert.match(bridge, /\/api\/health/);
-assert.match(bridge, /aurora\.stitch\.threads\.v1/);
+assert.match(bridge, /aurora\.stitch\.threads\.v1/);\nassert.match(bridge, /runExploreSearch/);\nassert.match(bridge, /API\('\/api\/search'\)/);\nassert.match(bridge, /siri-quick-ask-form/);\nassert.match(bridge, /speakIfEnabled/);\nassert.match(bridge, /speechSynthesis/);\nassert.match(bridge, /renderLocalMemory/);\nassert.match(bridge, /Custom MCP registration is managed by the AURORA Worker configuration/);\nassert.match(bridge, /MutationObserver/);\nassert.match(bridge, /stopImmediatePropagation\(\)/);
 assert.match(bridge, /data-aurora-thread/);
 assert.match(bridge, /state\.messages\.slice\(-MAX_MESSAGES\)\.map/);
 assert.match(workerConfig, /AURORA_ALLOWED_ORIGIN/);
