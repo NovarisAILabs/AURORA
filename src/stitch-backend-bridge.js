@@ -68,8 +68,10 @@ function saveTurn(userText, result) {
 }
 function renderHistory() {
   const nav = $('history-nav'); if (!nav) return;
-  if (!state.threads.length) { nav.innerHTML = '<p class="px-2 py-3 text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">Your conversations will appear here.</p>'; return; }
-  nav.innerHTML = state.threads.slice(0, MAX_THREADS).map((t) => `<div class="group flex items-center justify-between gap-1 px-gutter-sm py-1.5 rounded-md hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"><button type="button" data-aurora-thread="${escapeHtml(t.id)}" class="flex-1 min-w-0 text-left flex items-center gap-gutter-sm text-body-md text-light-on-surface dark:text-dark-on-surface"><i data-lucide="message-square" class="w-3.5 h-3.5 shrink-0"></i><span class="truncate">${escapeHtml(t.title)}</span></button><button type="button" data-aurora-delete="${escapeHtml(t.id)}" aria-label="Delete conversation" class="hidden group-hover:flex p-1 text-light-on-surface-variant hover:text-light-error"><i data-lucide="trash-2" class="w-3 h-3"></i></button></div>`).join('');
+  const query = String($('history-search')?.value || '').trim().toLowerCase();
+  const visibleThreads = state.threads.filter((t) => !query || t.title.toLowerCase().includes(query) || t.messages.some((m) => String(m.content || '').toLowerCase().includes(query)));
+  if (!visibleThreads.length) { nav.innerHTML = '<p class="px-2 py-3 text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">' + (query ? 'No matching conversations.' : 'Your conversations will appear here.') + '</p>'; return; }
+  nav.innerHTML = visibleThreads.slice(0, MAX_THREADS).map((t) => `<div class="group flex items-center justify-between gap-1 px-gutter-sm py-1.5 rounded-md hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"><button type="button" data-aurora-thread="${escapeHtml(t.id)}" class="flex-1 min-w-0 text-left flex items-center gap-gutter-sm text-body-md text-light-on-surface dark:text-dark-on-surface"><i data-lucide="message-square" class="w-3.5 h-3.5 shrink-0"></i><span class="truncate">${escapeHtml(t.title)}</span></button><button type="button" data-aurora-delete="${escapeHtml(t.id)}" aria-label="Delete conversation" class="hidden group-hover:flex p-1 text-light-on-surface-variant hover:text-light-error"><i data-lucide="trash-2" class="w-3 h-3"></i></button></div>`).join('');
   if (window.lucide?.createIcons) window.lucide.createIcons({ nodes: [nav] });
 }
 function loadThread(id) {
@@ -91,7 +93,7 @@ async function collectAttachment() {
   const mime = file.type || '';
   const kind = mime === 'application/pdf' ? 'document' : mime.startsWith('image/') ? 'image' : (mime.startsWith('audio/') || mime.startsWith('video/')) ? 'media' : '';
   if (!kind) throw new Error('Choose a PDF, image, audio or video file.');
-  const limit = { document: 9_000_000, image: 4_500_000, media: 3_600_000 }[kind];
+  const limit = { document: 6_500_000, image: 4_500_000, media: 3_600_000 }[kind];
   if (file.size > limit) throw new Error('This attachment is larger than AURORA allows.');
   const data = await readFileAsBase64(file); state.attachments = [{ [kind]: { mimeType: mime, data } }];
   return { name: file.name, kind };
@@ -186,6 +188,29 @@ function handleFileSelection() {
     $('aurora-remove-attachment')?.addEventListener('click', () => { state.attachments = []; if ($('file-upload-input')) $('file-upload-input').value = ''; row.innerHTML = ''; row.hidden = true; });
   }).catch((error) => setStatus(error.message, true));
 }
+function downloadExport(filename, content, mime) {
+  const blob = new Blob([content], { type: mime + ';charset=utf-8' });
+  const url = URL.createObjectURL(blob), link = document.createElement('a');
+  link.href = url; link.download = filename; link.click(); URL.revokeObjectURL(url);
+}
+let speechRecognition = null;
+function startSpeechInput(event) {
+  event.preventDefault(); event.stopImmediatePropagation();
+  const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Speech) { setStatus('Speech input is not supported in this browser. You can type your message instead.', true); return; }
+  if (speechRecognition) { speechRecognition.stop(); speechRecognition = null; return; }
+  const recognition = new Speech(); speechRecognition = recognition;
+  recognition.lang = navigator.language || 'en-US'; recognition.interimResults = true; recognition.continuous = false;
+  setStatus('Listening… speak your message.');
+  $('voice-btn')?.classList.add('text-light-primary', 'dark:text-dark-primary');
+  recognition.onresult = (resultEvent) => {
+    const text = Array.from(resultEvent.results).map((result) => result[0]?.transcript || '').join('');
+    if ($('composer-input')) { $('composer-input').value = text; $('composer-input').dispatchEvent(new Event('input', { bubbles: true })); }
+  };
+  recognition.onerror = (errorEvent) => setStatus(errorEvent.error === 'not-allowed' ? 'Microphone permission was not granted.' : 'Speech input stopped. You can type your message instead.', true);
+  recognition.onend = () => { speechRecognition = null; $('voice-btn')?.classList.remove('text-light-primary', 'dark:text-dark-primary'); setStatus(''); };
+  try { recognition.start(); } catch { speechRecognition = null; setStatus('Could not start speech input. Try again or type your message.', true); }
+}
 function install() {
   $('composer-form')?.addEventListener('submit', (event) => {
     if (state.controller) { event.preventDefault(); event.stopImmediatePropagation(); stopGeneration(); }
@@ -193,6 +218,18 @@ function install() {
   $('send-btn')?.addEventListener('click', () => { if (state.controller) stopGeneration(); }, true);
   $('new-chat-btn')?.addEventListener('click', newChat, true);
   $('file-upload-input')?.addEventListener('change', handleFileSelection, true);
+  $('history-search')?.addEventListener('input', renderHistory);
+  $('clear-history-btn')?.addEventListener('click', (event) => {
+    event.preventDefault(); event.stopImmediatePropagation();
+    state.threads = []; state.activeId = null; state.messages = [];
+    persistThreads(); renderHistory();
+    $('messages-container')?.replaceChildren(); $('messages-container')?.setAttribute('hidden', '');
+    $('welcome-screen')?.removeAttribute('hidden');
+    setStatus('Conversation history cleared.');
+  }, true);
+  $('export-json-btn')?.addEventListener('click', () => downloadExport('aurora-conversations.json', JSON.stringify(state.threads, null, 2), 'application/json'));
+  $('export-md-btn')?.addEventListener('click', () => downloadExport('aurora-conversations.md', state.threads.map((t) => '# ' + t.title + '\\n\\n' + t.messages.map((m) => '**' + (m.role === 'assistant' ? 'AURORA' : 'You') + ':**\\n\\n' + String(m.content || '')).join('\\n\\n')).join('\\n\\n---\\n\\n'), 'text/markdown'));
+  $('voice-btn')?.addEventListener('click', startSpeechInput, true);
   $('history-nav')?.addEventListener('click', (event) => {
     const open = event.target.closest('[data-aurora-thread]'), remove = event.target.closest('[data-aurora-delete]');
     if (open) loadThread(open.dataset.auroraThread);
