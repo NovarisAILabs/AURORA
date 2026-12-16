@@ -87,15 +87,18 @@ for (const required of ['npm run typecheck', 'npm run build', 'npm run android:c
 }
 assert.equal(await exists(frontendDist), true, 'Run the root Vite build before deployment preflight');
 const builtHtml = await readFile(frontendDist, 'utf8');
-const builtJs = builtHtml.match(/<script\b[^>]*src=["']([^"']+\.js(?:\?[^"']*)?)["'][^>]*>/i)?.[1];
-const builtCss = builtHtml.match(/<link\b[^>]*href=["']([^"']+\.css(?:\?[^"']*)?)["'][^>]*>/i)?.[1];
-assert.ok(builtJs, 'Built SPA shell must reference its JavaScript entry asset');
-assert.ok(builtCss, 'Built SPA shell must reference its CSS stylesheet asset');
-for (const asset of [builtJs, builtCss]) {
-  // External CDN assets are intentionally hosted outside dist; only local build assets belong here.
+const scriptRefs = [...builtHtml.matchAll(/<script\\b[^>]*src=["']([^"']+)["'][^>]*>/gi)].map(match => match[1]);
+const stylesheetRefs = [...builtHtml.matchAll(/<link\\b[^>]*href=["']([^"']+\\.css(?:\\?[^"']*)?)["'][^>]*>/gi)].map(match => match[1]);
+const hasInlineRuntime = /<script\\b(?![^>]*\\bsrc=)[^>]*>[\\s\\S]*?\\S[\\s\\S]*?<\\/script>/i.test(builtHtml);
+const hasInlineStyles = /<style\\b[^>]*>[\\s\\S]*?\\S[\\s\\S]*?<\\/style>/i.test(builtHtml);
+assert.ok(scriptRefs.length > 0 || hasInlineRuntime, 'Built app shell must contain a runtime script');
+assert.ok(stylesheetRefs.length > 0 || hasInlineStyles, 'Built app shell must contain styles');
+
+for (const asset of [...scriptRefs, ...stylesheetRefs]) {
+  // CDN assets are intentionally hosted outside dist; only local build assets belong here.
   if (/^(?:[a-z][a-z0-9+.-]*:)?\\/\\//i.test(asset) || /^(?:data:|blob:)/i.test(asset)) continue;
   const assetPath = asset.split('?')[0].replace(/^\\/+/, '');
-  assert.equal(await exists(resolve(root, '../../dist', assetPath)), true, 'Built SPA asset is missing from dist: ' + assetPath);
+  assert.equal(await exists(resolve(root, '../../dist', assetPath)), true, 'Built app asset is missing from dist: ' + assetPath);
 }
 
 assert.equal(config.vars?.AURORA_BACKEND_STAGE, 'stage-7-release-validation',
