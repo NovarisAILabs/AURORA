@@ -19,6 +19,7 @@ import { AuroraVisualImageCard, AuroraVisualProtocolBlock } from "./components/A
 import { AuroraTemplateHost } from "./components/AuroraTemplateSystem.jsx";
 import "./components/AuroraVisualResponse.css";
 import "./components/AuroraGeminiChatSkin.css";
+import "./aurora-cinder-interface.css";
 import { connectAuroraNativeLifecycle } from "./core/aurora-native-lifecycle";
 import { createPortal } from "react-dom";
 import MapsWorkspace from "./MapsWorkspace";
@@ -710,7 +711,7 @@ function BottomNav({ active, onNavigate }) {
   );
 }
 
-function AuroraChatExperience({ messages, conversations = [], activeConversationId = "", onSelectConversation, draft, setDraft, onDraftChange, onSend, busy, notice, onNewChat, renderMessage, composerRef, onAttach, onVoice, listening, onStop, workflow, onNavigate, onOpenTasks, onSpeak, onStopSpeech, soundOn, speaking, onToggleSound, onRegenerate }) {
+function AuroraChatExperience({ messages, conversations = [], activeConversationId = "", onSelectConversation, draft, setDraft, onDraftChange, onSend, busy, notice, onNewChat, renderMessage, composerRef, onAttach, onVoice, listening, onStop, workflow, onNavigate, onOpenTasks, onSpeak, onStopSpeech, soundOn, speaking, onToggleSound, onRegenerate, selectedProvider = "auto", onProviderChange, theme = "dark", onToggleTheme, onOpenNavigation }) {
   const [showCapabilities, setShowCapabilities] = useState(false);
   const [feedback, setFeedback] = useState({});
   const [copiedMessageId, setCopiedMessageId] = useState("");
@@ -747,6 +748,11 @@ function AuroraChatExperience({ messages, conversations = [], activeConversation
   };
   const submit = event => { event.preventDefault(); if (draft.trim() && !busy) onSend(); };
   return <section className="aurora-chat-page" aria-label="AURORA chat">
+    <header className="aurora-cinder-topline">
+      <div className="aurora-cinder-brand"><button type="button" className="aurora-cinder-menu" onClick={onOpenNavigation} aria-label="Open navigation"><Menu size={19}/></button><span className="aurora-cinder-brandmark">A</span><span><strong>AURORA</strong><small>PERSONAL INTELLIGENCE</small></span></div>
+      <label className="aurora-cinder-provider"><span>MODEL ROUTING</span><select value={selectedProvider} onChange={event => onProviderChange?.(event.target.value)} aria-label="Choose AI provider"><option value="auto">Auto-route</option><option value="openai">GPT</option><option value="gemini">Gemini</option><option value="claude">Claude</option><option value="grok">Grok</option></select></label>
+      <button type="button" className="aurora-cinder-theme" onClick={onToggleTheme}>{theme === "dark" ? "Light mode" : "Dark mode"}</button>
+    </header>
     <div className={"aurora-chat-thread"+(messages.length?" has-messages":"")} ref={scrollRef} onScroll={handleThreadScroll}>
       {!messages.length ? <div className="aurora-chat-welcome">
         <div className="aurora-recent-chats" hidden aria-hidden="true" />
@@ -756,10 +762,10 @@ function AuroraChatExperience({ messages, conversations = [], activeConversation
           <p>What would you like to work on today?</p>
         </div>
         <div className="aurora-chat-prompts" aria-label="Suggested conversations">
-          <button type="button" onClick={() => setDraft("Help me understand a difficult topic in a simple way.")}><span><BookOpen size={19}/></span><span className="aurora-prompt-copy"><strong>Learn something</strong><small>Understand a topic step by step</small></span><ArrowUpRight size={15}/></button>
-          <button type="button" onClick={() => setDraft("Research this topic and prepare a report with reliable sources: ")}><span><Search size={19}/></span><span className="aurora-prompt-copy"><strong>Deep research</strong><small>Explore ideas and reliable sources</small></span><ArrowUpRight size={15}/></button>
-          <button type="button" onClick={() => setDraft("Help me plan and organise this project: ")}><span><NotebookPen size={19}/></span><span className="aurora-prompt-copy"><strong>Plan a project</strong><small>Organise ideas into clear steps</small></span><ArrowUpRight size={15}/></button>
-          <button type="button" onClick={() => setDraft("Help me create something: ")}><span><WandSparkles size={19}/></span><span className="aurora-prompt-copy"><strong>Create something</strong><small>Turn an idea into a first draft</small></span><ArrowUpRight size={15}/></button>
+          <button type="button" onClick={() => setDraft("Quiz me with flashcards on quantum mechanics")}><span><BookOpen size={19}/></span><span className="aurora-prompt-copy"><strong>Study with flashcards</strong><small>Quantum mechanics recall deck</small></span><ArrowUpRight size={15}/></button>
+          <button type="button" onClick={() => setDraft("Compare Q1–Q4 revenue trends with a chart")}><span><Activity size={19}/></span><span className="aurora-prompt-copy"><strong>Revenue analysis</strong><small>Chart and compare quarterly trends</small></span><ArrowUpRight size={15}/></button>
+          <button type="button" onClick={() => setDraft("Draft a 5-slide pitch deck outline")}><span><FileText size={19}/></span><span className="aurora-prompt-copy"><strong>Pitch deck</strong><small>Draft a five-slide presentation</small></span><ArrowUpRight size={15}/></button>
+          <button type="button" onClick={() => setDraft("Explain neural networks simply")}><span><Sparkles size={19}/></span><span className="aurora-prompt-copy"><strong>Explain an idea</strong><small>Neural networks, made simple</small></span><ArrowUpRight size={15}/></button>
         </div>
       </div> : <div className="aurora-chat-messages">
         {messages.map((message,index)=><article className={"aurora-chat-message "+(message.role==="user"?"is-user":"is-assistant")} key={message.id||index}>
@@ -878,6 +884,8 @@ export default function App() {
     return () => { cancelled = true; };
   }, []);
   const [page, setPage] = useState("home");
+  const [auroraTheme, setAuroraTheme] = useState(() => { try { return localStorage.getItem("aurora-interface-theme") || "dark"; } catch { return "dark"; } });
+  useEffect(() => { try { localStorage.setItem("aurora-interface-theme", auroraTheme); } catch {} }, [auroraTheme]);
 
   const [navigationOpen, setNavigationOpen] = useState(false);
   const [adminData, setAdminData] = useState(null);
@@ -2992,7 +3000,7 @@ export default function App() {
   }
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-theme={auroraTheme}>
       <div className="ambient ambient-left" />
       <div className="ambient ambient-right" />
       <header className={"topbar" + (page === "home" ? " topbar-chat-home" : "")}>
@@ -3020,6 +3028,7 @@ export default function App() {
         activeConversationId={activeConversationId}
         onNewChat={startNewChat}
         onSelectConversation={openConversation}
+        onUsePrompt={value => { setPage("home"); setDraft(value); setNavigationOpen(false); requestAnimationFrame(() => chatComposerRef.current?.focus()); }}
         userLabel={profile.nickname || profile.name || "Your AURORA space"}
         onSignOut={authVerified ? () => { setNavigationOpen(false); handleSignOut(); } : undefined}
       />      <main className={`main-layout page-${page}`}>
@@ -3052,6 +3061,11 @@ export default function App() {
                 onStopSpeech={() => stopSpokenOutput()}
                 soundOn={soundOn}
                 speaking={speaking}
+                selectedProvider={selectedProvider}
+                onProviderChange={setSelectedProvider}
+                theme={auroraTheme}
+                onToggleTheme={() => setAuroraTheme(value => value === "dark" ? "light" : "dark")}
+                onOpenNavigation={() => setNavigationOpen(true)}
                 onToggleSound={() => setSoundOn(value => !value)}
               />
             </motion.div>
