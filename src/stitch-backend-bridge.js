@@ -8,7 +8,7 @@ const MAX_MESSAGES = 20;
 const PROVIDER_ALIASES = { claude: 'anthropic', grok: 'xai' };
 const PROVIDER_LABELS = { auto: 'Auto-Route', openai: 'GPT', gemini: 'Gemini', anthropic: 'Claude', xai: 'Grok', groq: 'Groq', openrouter: 'OpenRouter' };
 const $ = (id) => document.getElementById(id);
-const state = { threads: readThreads(), activeId: null, messages: [], provider: 'auto', providers: [], controller: null, attachments: [], isStreaming: false };
+const state = { threads: readThreads(), activeId: null, messages: [], provider: 'auto', providers: [], health: null, controller: null, attachments: [], isStreaming: false };
 
 function readThreads() {
   try { const value = JSON.parse(localStorage.getItem(THREADS_KEY) || '[]'); return Array.isArray(value) ? value.filter((t) => t && typeof t.id === 'string' && Array.isArray(t.messages)).slice(0, MAX_THREADS) : []; }
@@ -211,6 +211,29 @@ function startSpeechInput(event) {
   recognition.onend = () => { speechRecognition = null; $('voice-btn')?.classList.remove('text-light-primary', 'dark:text-dark-primary'); setStatus(''); };
   try { recognition.start(); } catch { speechRecognition = null; setStatus('Could not start speech input. Try again or type your message.', true); }
 }
+function syncPluginAvailability(health) {
+  const integrations = health?.integrations || {}, mcp = integrations.remoteMcp || {};
+  const connectors = Array.isArray(mcp.connectors) ? mcp.connectors : [];
+  const ready = (id) => connectors.some((item) => item.id === id && item.configured);
+  const availability = {
+    p1: connectors.some((item) => item.configured),
+    p2: false,
+    p3: false,
+    p4: Boolean(integrations.adminCodeEditing),
+    p5: Boolean(mcp.cloudflareBrowserRun?.configured || ready('playwright')),
+    p6: Boolean(integrations.imageGeneration),
+    p7: true,
+    p8: false
+  };
+  document.querySelectorAll('[data-toggle-plugin]').forEach((button) => {
+    const enabled = Boolean(availability[button.dataset.togglePlugin]);
+    button.disabled = true;
+    button.setAttribute('aria-checked', String(enabled));
+    button.setAttribute('aria-disabled', 'true');
+    button.title = enabled ? 'Available according to the AURORA Worker. Plugin switches are managed by server configuration.' : 'Not available from the current AURORA Worker configuration.';
+    button.classList.toggle('opacity-50', !enabled);
+  });
+}
 function install() {
   $('composer-form')?.addEventListener('submit', (event) => {
     if (state.controller) { event.preventDefault(); event.stopImmediatePropagation(); stopGeneration(); }
@@ -240,7 +263,7 @@ function install() {
     if (button && !button.disabled) selectProvider(button.dataset.provider);
   }, true);
   renderHistory(); loadProviderCatalog();
-  fetch(API('/api/health')).then((r) => r.ok ? r.json() : null).then((health) => { if (health?.ok) document.documentElement.dataset.auroraBackend = 'connected'; }).catch(() => {});
+  fetch(API('/api/health')).then((r) => r.ok ? r.json() : null).then((health) => { if (health?.ok) { state.health = health; document.documentElement.dataset.auroraBackend = 'connected'; syncPluginAvailability(health); } }).catch(() => { document.documentElement.dataset.auroraBackend = 'unavailable'; });
 }
 window.__AURORA_BACKEND_BRIDGE__ = { sendPrompt, stopGeneration, newChat, selectProvider };
 install();
