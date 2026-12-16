@@ -92,7 +92,9 @@ const builtCss = builtHtml.match(/<link\b[^>]*href=["']([^"']+\.css(?:\?[^"']*)?
 assert.ok(builtJs, 'Built SPA shell must reference its JavaScript entry asset');
 assert.ok(builtCss, 'Built SPA shell must reference its CSS stylesheet asset');
 for (const asset of [builtJs, builtCss]) {
-  const assetPath = asset.split('?')[0].replace(/^\/+/, '');
+  // External CDN assets are intentionally hosted outside dist; only local build assets belong here.
+  if (/^(?:[a-z][a-z0-9+.-]*:)?\\/\\//i.test(asset) || /^(?:data:|blob:)/i.test(asset)) continue;
+  const assetPath = asset.split('?')[0].replace(/^\\/+/, '');
   assert.equal(await exists(resolve(root, '../../dist', assetPath)), true, 'Built SPA asset is missing from dist: ' + assetPath);
 }
 
