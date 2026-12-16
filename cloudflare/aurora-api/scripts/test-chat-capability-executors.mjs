@@ -26,3 +26,7 @@ assert.match(chat, /executeChatCapabilities\(env,query,conversationContext\)/, "
 assert.match(chat, /status==='executed'/, "chat must gate successful capability claims on executor status");
 assert.match(chat, /getChatCapabilityRegistry\(\)/, "chat must include the server-side registry");
 console.log("AURORA chat capability executor contracts passed.");
+
+assert.match(registry, /reply: directReply/, "successful weather execution must prepare a deterministic user-facing answer");
+assert.match(chat, /chatCapabilityResult\?\.capability==='weather_current'[\s\S]*?chatCapabilityResult\.reply/, "weather requests must return verified weather directly without requiring a model provider");
+assert.match(chat, /weather_unavailable/, "weather failures must return a specific retryable response instead of a generic chat failure");
