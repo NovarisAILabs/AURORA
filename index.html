@@ -2917,7 +2917,6 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     async function sendPrompt(promptText, instant = false) {
       if (!promptText.trim() || isStreaming) return;
       if (window.__AURORA_BACKEND_BRIDGE__?.sendPrompt) return window.__AURORA_BACKEND_BRIDGE__.sendPrompt(promptText, instant);
-      if (window.__AURORA_BACKEND_BRIDGE__?.sendPrompt) return window.__AURORA_BACKEND_BRIDGE__.sendPrompt(promptText, instant);
 
       welcomeScreen.setAttribute('hidden', '');
       messagesContainer.removeAttribute('hidden');
