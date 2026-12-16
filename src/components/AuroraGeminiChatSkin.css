@@ -194,3 +194,56 @@
 .aurora-chat-composer-tools button{width:37px!important;height:37px!important}
 .aurora-chat-composer-tools .aurora-chat-send{width:39px!important;height:39px!important}
 }
+
+
+/* Layout correction: inherit the actual app workspace height instead of
+   subtracting the app bar twice. Keep the composer in the final grid row. */
+.aurora-chat-route {
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: 100% !important;
+  overflow: hidden !important;
+}
+.aurora-chat-page {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: 100% !important;
+  overflow: hidden !important;
+}
+.aurora-chat-thread {
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+}
+.aurora-chat-composer-dock {
+  position: relative !important;
+  inset: auto !important;
+  z-index: 30 !important;
+  flex: 0 0 auto !important;
+  width: min(100%, 820px) !important;
+  margin: 0 auto !important;
+  padding: 8px 0 max(8px, env(safe-area-inset-bottom)) !important;
+  background: #131314 !important;
+}
+.aurora-chat-composer {
+  position: relative !important;
+  z-index: 31 !important;
+  width: 100% !important;
+}
+.aurora-chat-composer-dock .aurora-chat-composer-tools {
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+}
+@media (max-width: 700px) {
+  .aurora-chat-route { height: 100% !important; min-height: 0 !important; }
+  .aurora-chat-page { display: grid !important; grid-template-rows: auto minmax(0, 1fr) auto !important; padding: 0 12px max(6px, env(safe-area-inset-bottom)) !important; }
+  .aurora-chat-thread { grid-row: 2 !important; flex: 1 1 0 !important; min-height: 0 !important; }
+  .aurora-chat-composer-dock { grid-row: 3 !important; padding: 7px 0 max(7px, env(safe-area-inset-bottom)) !important; }
+}
