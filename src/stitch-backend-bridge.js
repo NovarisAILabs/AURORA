@@ -161,9 +161,18 @@ async function loadProviderCatalog() {
       button.disabled = !enabled; button.classList.toggle('opacity-40', !enabled); button.setAttribute('aria-disabled', String(!enabled));
     });
     document.querySelectorAll('#settings-providers-list [data-toggle-provider]').forEach((button) => {
-      const alias = PROVIDER_ALIASES[button.dataset.toggleProvider] || button.dataset.toggleProvider, enabled = configured.has(alias);
-      button.disabled = !enabled; button.setAttribute('aria-disabled', String(!enabled));
-      button.title = enabled ? 'Configured on AURORA server' : 'Not configured on the AURORA server';
+      const alias = PROVIDER_ALIASES[button.dataset.toggleProvider] || button.dataset.toggleProvider;
+      const enabled = configured.has(alias);
+      button.disabled = true;
+      button.setAttribute('aria-disabled', 'true');
+      button.title = enabled ? 'Configured on AURORA server; provider credentials are managed server-side' : 'Not configured on the AURORA server';
+      const badge = button.closest('.rounded-xl')?.querySelector('span.rounded-full');
+      if (badge) {
+        badge.textContent = enabled ? 'Configured on Worker' : 'Not configured';
+        badge.className = enabled
+          ? 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-light-success-container/70 dark:bg-dark-success-container/50 text-light-on-success-container dark:text-dark-on-success-container'
+          : 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant';
+      }
     });
   } catch (error) { setStatus('Backend connection unavailable', true); console.warn('[AURORA] Provider catalogue could not be loaded:', error); }
 }
