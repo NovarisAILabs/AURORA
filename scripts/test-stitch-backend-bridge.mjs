@@ -28,19 +28,8 @@ assert.match(bridge, /Custom MCP registration is managed by the AURORA Worker co
 assert.match(bridge, /MutationObserver/);
 assert.match(bridge, /profile: \{ assistantStyle: style, language \}/);
 assert.match(chat, /Respond in the language associated with locale/);
-assert.match(bridge, /runExploreSearch/);
-assert.match(bridge, /API\('\/api\/search'\)/);
-assert.match(bridge, /siri-quick-ask-form/);
-assert.match(bridge, /speakIfEnabled/);
-assert.match(bridge, /speechSynthesis/);
-assert.match(bridge, /renderLocalMemory/);
-assert.match(bridge, /Custom MCP registration is managed by the AURORA Worker configuration/);
-assert.match(bridge, /MutationObserver/);
-assert.match(bridge, /stopImmediatePropagation\(\)/);
-assert.match(bridge, /data-aurora-thread/);
-assert.match(bridge, /state\.messages\.slice\(-MAX_MESSAGES\)\.map/);
 assert.match(workerConfig, /AURORA_ALLOWED_ORIGIN/);
 assert.match(workerConfig, /https:\/\/aurora\.pages\.dev/);
 assert.match(envGuide, /VITE_AURORA_API_BASE_URL/);
 
-console.log('AURORA Stitch backend bridge checks passed: unchanged HTML interface, live Worker chat/provider/health routes, server-backed provider state and local conversation continuity.');
+console.log('AURORA Stitch integration checks passed: chat, providers, research, voice, preferences, local history and truthful capability states.');
