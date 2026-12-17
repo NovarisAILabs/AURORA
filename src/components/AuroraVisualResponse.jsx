@@ -80,6 +80,36 @@ function ChartVisual({ data }) {
   }
   return <div className="aurora-visual-chart aurora-visual-chart-bars">{rows.map((row,index)=><div className="aurora-chart-row" key={index}><span>{row.label}</span><div><i style={{width:Math.max(1,Math.max(0,row.value)/max*100)+"%"}}/></div><strong>{row.value.toLocaleString()}{data.unit ? " " + data.unit : ""}</strong></div>)}</div>;
 }
+function ComparisonVisual({ data }) {
+  const [selected, setSelected] = useState([]);
+  const [active, setActive] = useState(null);
+  const items = Array.isArray(data.items) ? data.items : [];
+  const toggle = (index) => setSelected(current => current.includes(index) ? current.filter(value => value !== index) : [...current, index]);
+  return <>
+    <section className="aurora-visual-protocol-card" aria-label={data.title}>
+      <h4>{data.title}</h4>{data.description && <p>{data.description}</p>}
+      <div className="aurora-visual-comparison">
+        {items.map((item, index) => <article key={index}>
+          {item.image && <AuroraVisualImageCard image={item.image}/>}
+          <strong>{item.title}</strong><p>{item.description}</p>
+          <div className="aurora-comparison-actions">
+            <label><input type="checkbox" checked={selected.includes(index)} onChange={() => toggle(index)}/> <span>Compare</span></label>
+            <button type="button" onClick={() => setActive(item)}>Details <span aria-hidden="true">→</span></button>
+          </div>
+        </article>)}
+      </div>
+      {selected.length > 0 && <p className="aurora-comparison-selection" aria-live="polite">Selected to compare: {selected.map(index => items[index]?.title).filter(Boolean).join(" · ")}</p>}
+    </section>
+    {active && <div className="aurora-comparison-detail-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setActive(null); }}>
+      <section className="aurora-comparison-detail" role="dialog" aria-modal="true" aria-label={active.title + " details"}>
+        <button type="button" className="aurora-comparison-detail-close" onClick={() => setActive(null)} aria-label="Close details">×</button>
+        {active.image && <AuroraVisualImageCard image={active.image}/>}
+        <h3>{active.title}</h3><p>{active.description}</p>
+        <button type="button" onClick={() => setActive(null)}>Close details</button>
+      </section>
+    </div>}
+  </>;
+}
 function GalleryCarousel({ images, title }) {
   const rail = useRef(null);
   const [active, setActive] = useState(0);
@@ -107,7 +137,7 @@ export function AuroraVisualProtocolBlock({ data }) {
     <header><strong>{data.title}</strong>{data.description && <p>{data.description}</p>}</header>
     {data.layout === "carousel" ? <GalleryCarousel images={data.images} title={data.title}/> : <div className="aurora-visual-gallery-grid">{data.images.map((image, index) => <AuroraVisualImageCard image={image} key={image.url + index}/>)}</div>}
   </section>;
-  if (data.type === "comparison") return <section className="aurora-visual-protocol-card"><h4>{data.title}</h4>{data.description && <p>{data.description}</p>}<div className="aurora-visual-comparison">{data.items.map((item, index) => <article key={index}>{item.image && <AuroraVisualImageCard image={item.image}/>}<strong>{item.title}</strong><p>{item.description}</p></article>)}</div></section>;
+  if (data.type === "comparison") return <ComparisonVisual data={data}/>;
   if (data.type === "table") return <section className="aurora-visual-table-block" aria-label={data.title}><h4>{data.title}</h4>{data.description && <p>{data.description}</p>}<div className="aurora-visual-table-wrap" role="region" aria-label={data.title + " data table"} tabIndex="0"><table><thead><tr>{data.headers.map((cell, index) => <th key={index}>{cell}</th>)}</tr></thead><tbody>{data.rows.map((row, index) => <tr key={index}>{data.headers.map((_, col) => <td key={col}>{row[col] || "—"}</td>)}</tr>)}</tbody></table></div></section>;
   if (data.type === "timeline" || data.type === "diagram" || data.type === "flow") return <section className="aurora-visual-protocol-card"><h4>{data.title}</h4>{data.description && <p>{data.description}</p>}<ol className={"aurora-visual-sequence " + (data.type === "timeline" ? "is-timeline" : "")}>{data.steps.map((step, index) => <li key={index}><span>{index + 1}</span><div><strong>{step.title}</strong>{step.date && <small>{step.date}</small>}{step.text && <p>{step.text}</p>}</div></li>)}</ol></section>;
   if (data.type === "expandable") return <section className="aurora-visual-protocol-card"><h4>{data.title}</h4>{data.description && <p>{data.description}</p>}{data.sections.map((section, index) => <details className="aurora-visual-expandable" key={index}><summary>{section.title}</summary><p>{section.content}</p></details>)}</section>;
