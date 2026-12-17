@@ -87,31 +87,31 @@ async function options(path) {
 
 const { response: appResponse, body: appHtml } = await getText('/');
 assert.ok((appResponse.headers.get('content-type') || '').includes('text/html'), 'Root must serve the AURORA SPA HTML');
-assert.match(appHtml, /<(?:div|main|body)\\b[^>]*\\bid=["']root["']/i,
+assert.match(appHtml, /<(?:div|main|body)\b[^>]*\bid=["']root["']/i,
   'Root HTML must include the AURORA application mount point (React container or standalone Stitch shell)');
 const shellCacheControl = appResponse.headers.get('cache-control') || '';
 const shellIsNotFreshCached = /no-store|no-cache/i.test(shellCacheControl) ||
   (/max-age=0/i.test(shellCacheControl) && /must-revalidate/i.test(shellCacheControl));
 assert.ok(shellIsNotFreshCached,
   `SPA shell must not remain fresh-cached across asset deployments; received Cache-Control: "${shellCacheControl}"`);
-const cssAsset = appHtml.match(/<link\\b[^>]*href=["']([^"']+\\.css(?:\\?[^"']*)?)["'][^>]*>/i)?.[1];
+const cssAsset = appHtml.match(/<link\b[^>]*href=["']([^"']+\.css(?:\?[^"']*)?)["'][^>]*>/i)?.[1];
 if (cssAsset) {
   const cssAssetUrl = new URL(cssAsset, origin);
   cssAssetUrl.searchParams.set('__aurora_asset_probe', String(Date.now()));
   const { response: cssResponse, body: cssBody } = await getTextEventually(cssAssetUrl.toString());
   const cssContentType = cssResponse.headers.get('content-type') || '';
-  assert.match(cssContentType, /text\\/css/i,
+  assert.match(cssContentType, /text\/css/i,
     'Built app stylesheet ' + cssAssetUrl.pathname + ' must be served as CSS; received HTTP ' + cssResponse.status + ', content-type "' + cssContentType + '", body prefix: ' + cssBody.slice(0, 120));
-  assert.ok(/\\.aurora-artifact-card|\\.aurora-orb-shell|\\.flashcard-inner/.test(cssBody),
+  assert.ok(/\.aurora-artifact-card|\.aurora-orb-shell|\.flashcard-inner/.test(cssBody),
     'Built CSS must contain recognizable AURORA interface styles');
 } else {
-  const inlineCss = appHtml.match(/<style\\b[^>]*>([\\s\\S]*?)<\\/style>/i)?.[1] || '';
+  const inlineCss = appHtml.match(/<style\b[^>]*>([\s\S]*?)<\/style>/i)?.[1] || '';
   assert.ok(inlineCss.length > 1000, 'Standalone Stitch shell must include its substantial inline stylesheet');
-  assert.ok(/\\.aurora-orb-shell|\\.flashcard-inner/.test(inlineCss),
+  assert.ok(/\.aurora-orb-shell|\.flashcard-inner/.test(inlineCss),
     'Inline Stitch stylesheet must contain recognizable AURORA interface styles');
 }
-const jsAsset = appHtml.match(/<script\\b(?=[^>]*\\btype=["']module["'])(?=[^>]*\\bsrc=["']([^"']+\\.js(?:\\?[^"']*)?)["'])[^>]*>/i)?.[1]
-  || [...appHtml.matchAll(/<script\\b[^>]*\\bsrc=["']([^"']+\\.js(?:\\?[^"']*)?)["'][^>]*>/gi)]
+const jsAsset = appHtml.match(/<script\b(?=[^>]*\btype=["']module["'])(?=[^>]*\bsrc=["']([^"']+\.js(?:\?[^"']*)?)["'])[^>]*>/i)?.[1]
+  || [...appHtml.matchAll(/<script\b[^>]*\bsrc=["']([^"']+\.js(?:\?[^"']*)?)["'][^>]*>/gi)]
     .map(match => match[1])
     .find(src => new URL(src, origin).origin === origin.origin);
 assert.ok(jsAsset, 'Root HTML must reference a local built JavaScript module');
@@ -121,10 +121,10 @@ jsAssetUrl.searchParams.set('__aurora_asset_probe', String(Date.now()));
 const { response: jsResponse, body: jsBody } = await getTextEventually(jsAssetUrl.toString());
 const jsContentType = jsResponse.headers.get('content-type') || '';
 assert.match(jsContentType, /javascript|ecmascript/i,
-  `Built app JavaScript ${jsAssetUrl.pathname} must be served as JavaScript; received HTTP ${jsResponse.status}, content-type "${jsContentType}", body prefix: ${jsBody.slice(0, 120)}`);
+  'Built app JavaScript ' + jsAssetUrl.pathname + ' must be served as JavaScript; received HTTP ' + jsContentType + ', body prefix: ' + jsBody.slice(0, 120));
 const { response: spaResponse, body: spaHtml } = await getText('/__aurora_cloudflare_spa_probe__');
 assert.ok((spaResponse.headers.get('content-type') || '').includes('text/html'), 'Unknown frontend paths must use SPA fallback');
-assert.match(spaHtml, /<(?:div|main|body)\\b[^>]*\\bid=["']root["']/i,
+assert.match(spaHtml, /<(?:div|main|body)\b[^>]*\bid=["']root["']/i,
   'SPA fallback must serve the AURORA application shell');
 
 await options('/api/admin-code');
