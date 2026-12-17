@@ -94,7 +94,9 @@ const shellIsNotFreshCached = /no-store|no-cache/i.test(shellCacheControl) ||
   (/max-age=0/i.test(shellCacheControl) && /must-revalidate/i.test(shellCacheControl));
 assert.ok(shellIsNotFreshCached,
   `SPA shell must not remain fresh-cached across asset deployments; received Cache-Control: "${shellCacheControl}"`);
-const cssAsset = appHtml.match(/<link\b[^>]*href=["']([^"']+\.css(?:\?[^"']*)?)["'][^>]*>/i)?.[1];
+const cssAsset = [...appHtml.matchAll(/<link\\b[^>]*href=["']([^"']+\\.css(?:\\?[^"']*)?)["'][^>]*>/gi)]
+  .map(match => match[1])
+  .find(href => new URL(href, origin).origin === origin.origin);
 if (cssAsset) {
   const cssAssetUrl = new URL(cssAsset, origin);
   cssAssetUrl.searchParams.set('__aurora_asset_probe', String(Date.now()));
