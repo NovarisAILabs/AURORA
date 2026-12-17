@@ -12,6 +12,13 @@ This is the authoritative setup checklist for the main AURORA Assistant. It is b
 
 ## 1. Main AURORA Vercel project
 
+### A0. Cloudflare Pages frontend → Cloudflare Worker API
+| Variable | Requirement | Purpose |
+|---|---|---|
+| VITE_AURORA_API_BASE_URL | Optional; defaults to the production AURORA Worker origin in the Stitch frontend bridge | Bare HTTPS origin for the Cloudflare Worker API; do not append an /api path |
+
+For the production Pages site, the Worker must allow the exact frontend origin through its server-side `AURORA_ALLOWED_ORIGIN` setting. Keep the list to exact trusted origins; do not use wildcard CORS. This setting is not a client secret.
+
 ### A. Text AI — core chat and provider fallback
 At least one provider key is required for cloud AI chat. For resilience, configure all three:
 
