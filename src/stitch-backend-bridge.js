@@ -1,3 +1,8 @@
+import React from "react";
+import { createRoot } from "react-dom/client";
+import { prepareAuroraChatUIResponse } from "./core/aurora-chat-ui-response-algorithm.js";
+import { AuroraVisualProtocolBlock } from "./components/AuroraVisualResponse.jsx";
+import "./components/AuroraVisualResponse.css";
 import { resolveAuroraApiUrl } from './lib/aurora-api-config.js';
 
 const API_ORIGIN = String(import.meta.env.VITE_AURORA_API_BASE_URL || 'https://aurora-api.schoolershubit5.workers.dev').trim().replace(/\/$/, '');
@@ -9,6 +14,23 @@ const PROVIDER_ALIASES = { claude: 'anthropic', grok: 'xai' };
 const PROVIDER_LABELS = { auto: 'Auto-Route', openai: 'GPT', gemini: 'Gemini', anthropic: 'Claude', xai: 'Grok', groq: 'Groq', openrouter: 'OpenRouter' };
 const $ = (id) => document.getElementById(id);
 const state = { threads: readThreads(), activeId: null, messages: [], provider: 'auto', providers: [], health: null, controller: null, attachments: [], isStreaming: false, selectedVoice: 'Nova', searchController: null };
+const visualRoots = new WeakMap();
+function mountVisualBlocks(container, blocks = []) {
+  if (!container) return;
+  const previous = visualRoots.get(container) || [];
+  previous.forEach((root) => { try { root.unmount(); } catch {} });
+  container.replaceChildren();
+  const roots = [];
+  for (const block of Array.isArray(blocks) ? blocks.slice(0, 12) : []) {
+    const host = document.createElement('div');
+    host.className = 'aurora-live-visual-block min-w-0';
+    container.appendChild(host);
+    const root = createRoot(host);
+    root.render(React.createElement(AuroraVisualProtocolBlock, { data: block }));
+    roots.push(root);
+  }
+  visualRoots.set(container, roots);
+}
 
 function readThreads() {
   try { const value = JSON.parse(localStorage.getItem(THREADS_KEY) || '[]'); return Array.isArray(value) ? value.filter((t) => t && typeof t.id === 'string' && Array.isArray(t.messages)).slice(0, MAX_THREADS) : []; }
@@ -49,12 +71,12 @@ function appendUserMessage(content) {
 }
 function appendAssistantMessage() {
   const item = document.createElement('div'); item.className = 'flex items-start gap-3.5 group';
-  item.innerHTML = `<div class="w-7 h-7 rounded-full bg-light-surface-container dark:bg-[#2F2F2F] border border-light-outline-variant dark:border-white/10 flex items-center justify-center shrink-0 mt-0.5"><i data-lucide="orbit" class="w-3.5 h-3.5 text-light-primary dark:text-dark-primary"></i></div><div class="flex-1 min-w-0 flex flex-col gap-3"><div class="thinking-pill inline-flex items-center gap-gutter-xs text-label-sm text-light-primary dark:text-dark-primary"><i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>Connecting to AURORA…</span></div><div class="markdown-body text-[15.5px] leading-7 text-light-on-surface dark:text-dark-on-surface flex flex-col gap-2.5"></div><div class="reply-actions flex items-center flex-wrap gap-1 pt-1 text-light-on-surface-variant dark:text-white/55"><button type="button" class="reply-copy-btn inline-flex items-center gap-1 px-2 py-1 rounded-md hover:bg-light-surface-container-high dark:hover:bg-white/10 text-xs" title="Copy response"><i data-lucide="copy" class="w-3.5 h-3.5"></i><span>Copy</span></button><span class="provider-meta text-xs"></span></div></div>`;
-  const body = item.querySelector('.markdown-body'), pill = item.querySelector('.thinking-pill');
+  item.innerHTML = `<div class="w-7 h-7 rounded-full bg-light-surface-container dark:bg-[#2F2F2F] border border-light-outline-variant dark:border-white/10 flex items-center justify-center shrink-0 mt-0.5"><i data-lucide="orbit" class="w-3.5 h-3.5 text-light-primary dark:text-dark-primary"></i></div><div class="flex-1 min-w-0 flex flex-col gap-3"><div class="thinking-pill inline-flex items-center gap-gutter-xs text-label-sm text-light-primary dark:text-dark-primary"><i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>Connecting to AURORA…</span></div><div class="markdown-body text-[15.5px] leading-7 text-light-on-surface dark:text-dark-on-surface flex flex-col gap-2.5"></div><div class="aurora-visual-blocks flex flex-col gap-3"></div><div class="reply-actions flex items-center flex-wrap gap-1 pt-1 text-light-on-surface-variant dark:text-white/55"><button type="button" class="reply-copy-btn inline-flex items-center gap-1 px-2 py-1 rounded-md hover:bg-light-surface-container-high dark:hover:bg-white/10 text-xs" title="Copy response"><i data-lucide="copy" class="w-3.5 h-3.5"></i><span>Copy</span></button><span class="provider-meta text-xs"></span></div></div>`;
+  const body = item.querySelector('.markdown-body'), visuals = item.querySelector('.aurora-visual-blocks'), pill = item.querySelector('.thinking-pill');
   item.querySelector('.reply-copy-btn')?.addEventListener('click', () => navigator.clipboard?.writeText(body?.innerText || '').catch(() => {}));
   $('messages-container').appendChild(item);
   if (window.lucide?.createIcons) window.lucide.createIcons({ nodes: [item] });
-  return { item, body, pill, meta: item.querySelector('.provider-meta') };
+  return { item, body, visuals, pill, meta: item.querySelector('.provider-meta') };
 }
 function ensureThread() {
   if (state.activeId) return state.threads.find((t) => t.id === state.activeId);
@@ -80,7 +102,7 @@ function loadThread(id) {
   $('messages-container').innerHTML = ''; revealChat();
   for (const m of state.messages) {
     if (m.role === 'user') appendUserMessage(m.content);
-    else { const row = appendAssistantMessage(); row.pill?.remove(); row.body.innerHTML = markdown(m.content); row.meta.textContent = m.provider ? '· ' + (PROVIDER_LABELS[m.provider] || m.provider) : ''; }
+    else { const row = appendAssistantMessage(); row.pill?.remove(); row.body.innerHTML = markdown(m.content); mountVisualBlocks(row.visuals, m.visualBlocks || []); row.meta.textContent = m.provider ? '· ' + (PROVIDER_LABELS[m.provider] || m.provider) : ''; }
   }
   scrollToBottom();
 }
@@ -134,7 +156,10 @@ async function sendPrompt(promptText) {
   setBusy(true); setStatus('AURORA is thinking…'); let full = '';
   try {
     const result = await requestChat(state.messages, controller.signal, (_delta, accumulated) => { full = accumulated; assistant.body.innerHTML = markdown(full); scrollToBottom(); });
-    state.messages.push({ role: 'assistant', content: result.reply, provider: result.provider || '' });
+    const prepared = prepareAuroraChatUIResponse(result.reply);
+    assistant.body.innerHTML = markdown(prepared.text);
+    mountVisualBlocks(assistant.visuals, prepared.visualBlocks);
+    state.messages.push({ role: 'assistant', content: prepared.text, visualBlocks: prepared.visualBlocks, provider: result.provider || '' });
     assistant.pill?.remove(); assistant.meta.textContent = result.provider ? '· ' + (PROVIDER_LABELS[result.provider] || result.provider) : '';
     saveTurn(clean, result);
   } catch (error) {
