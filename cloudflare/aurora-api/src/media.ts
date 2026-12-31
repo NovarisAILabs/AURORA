@@ -51,6 +51,15 @@ function buildImagePrompt(prompt: string, enhance: boolean, variation: boolean):
     ? varied + "\nVisual direction: create a polished, high-detail image with intentional composition, coherent perspective, natural lighting, rich but balanced colour, refined textures, and clean visual hierarchy. Preserve the requested subject and avoid adding unrequested text or objects."
     : varied;
 }
+function detectImageMime(data: string): string | null {
+  try {
+    const bytes = Uint8Array.from(atob(data.slice(0, 64)), char => char.charCodeAt(0));
+    if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a) return "image/png";
+    if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+    if (bytes.length >= 12 && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP") return "image/webp";
+  } catch {}
+  return null;
+}
 function extractImage(result: any): ImageInput | null {
   let image = result?.output_image;
   if (!image?.data && Array.isArray(result?.steps)) {
@@ -60,9 +69,13 @@ function extractImage(result: any): ImageInput | null {
     }
   }
   const data = typeof image?.data === "string" ? image.data : "";
-  const mimeType = typeof image?.mime_type === "string" ? image.mime_type : "image/png";
+  const detectedMime = data && data.length <= 14_000_000 && /^[A-Za-z0-9+/=]+$/.test(data) ? detectImageMime(data) : null;
+  const declaredMime = typeof image?.mime_type === "string" ? image.mime_type : "";
+  const mimeType = detectedMime || declaredMime;
   return data && data.length <= 14_000_000 && /^[A-Za-z0-9+/=]+$/.test(data) &&
-    ["image/png", "image/jpeg", "image/webp"].includes(mimeType) ? { data, mimeType } : null;
+    ["image/png", "image/jpeg", "image/webp"].includes(mimeType) &&
+    (!detectedMime || !declaredMime || detectedMime === declaredMime)
+    ? { data, mimeType } : null;
 }
 async function runGemini(env: MediaEnv, prompt: string, aspectRatio: string, references: ImageInput[]): Promise<{ image: ImageInput; model: string }> {
   if (!env.GEMINI_API_KEY || String(env.GEMINI_IMAGE_FREE_TIER_ENABLED).toLowerCase() !== "true") {
