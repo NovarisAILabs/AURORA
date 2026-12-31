@@ -6,7 +6,7 @@ import { BookOpen, Captions, FolderKanban, Plus, Save, Trash2, Download, Refresh
 
 const subjects=["biology","chemistry","physics","mathematics","english","computer_science","microbiology","other"];
 const projectTypes=["writing","video","audio","design","research","study","other"];
-function CreativeLearningWorkspace({ authSession, autoStartOnFileSelect = false, onAutoStartConsumed }){
+function CreativeLearningWorkspace({ authSession, autoStartOnFileSelect = false, onAutoStartConsumed, onSendToChat }){
  const [tab,setTab]=useState("projects"),[projects,setProjects]=useState([]),[selected,setSelected]=useState(""),[drafts,setDrafts]=useState([]),[assets,setAssets]=useState([]),[decks,setDecks]=useState([]),[plans,setPlans]=useState([]);
  const [projectTitle,setProjectTitle]=useState(""),[projectType,setProjectType]=useState("study"),[projectGoal,setProjectGoal]=useState("");
  const [draftTitle,setDraftTitle]=useState("Working draft"),[draftText,setDraftText]=useState("");
