@@ -99,7 +99,9 @@ async function runCloudflare(env: MediaEnv, prompt: string, aspectRatio: string,
   form.append("height", String(size.height));
   references.forEach((image, index) => {
     const bytes = Uint8Array.from(atob(image.data), char => char.charCodeAt(0));
-    form.append("input_image_" + index, new Blob([bytes], { type: image.mimeType }), "reference-" + index);
+    const buffer = new ArrayBuffer(bytes.byteLength);
+    new Uint8Array(buffer).set(bytes);
+    form.append("input_image_" + index, new Blob([buffer], { type: image.mimeType }), "reference-" + index);
   });
   const serialized = new Response(form);
   const output: any = await env.AI.run(CLOUDFLARE_MODEL, {
@@ -125,7 +127,11 @@ export async function handleMediaGenerate(request: Request, env: MediaEnv): Prom
   const contentLength = Number(request.headers.get("Content-Length") || 0);
   if (contentLength > MAX_REQUEST_BYTES) return json({ error: "Image request is too large. Use reference images under 6 MB each." }, headers, 413);
   let body: any;
-  try { body = await request.json(); } catch { return json({ error: "Send a valid JSON image request." }, headers, 400); }
+  try {
+    const rawBody = await request.text();
+    if (rawBody.length > MAX_REQUEST_BYTES) return json({ error: "Image request is too large. Use reference images under 6 MB each." }, headers, 413);
+    body = JSON.parse(rawBody);
+  } catch { return json({ error: "Send a valid JSON image request." }, headers, 400); }
   const prompt = typeof body?.prompt === "string" ? body.prompt.trim() : "";
   const aspectRatio = ASPECT_RATIOS.has(body?.aspectRatio) ? body.aspectRatio : "1:1";
   const references: ImageInput[] = Array.isArray(body?.referenceImages) ? body.referenceImages : body?.referenceImage ? [body.referenceImage] : [];
