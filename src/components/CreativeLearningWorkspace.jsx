@@ -25,7 +25,7 @@ function CreativeLearningWorkspace({ authSession, autoStartOnFileSelect = false,
  const [analysisFile,setAnalysisFile]=useState(null),[analysisOutput,setAnalysisOutput]=useState(""),[analysisBusy,setAnalysisBusy]=useState(false);
  const [mediaFile,setMediaFile]=useState(null),[mediaTranscript,setMediaTranscript]=useState(""),[mediaBusy,setMediaBusy]=useState(false),[mediaResumeOffset,setMediaResumeOffset]=useState(0),[mediaProgress,setMediaProgress]=useState("");
  const [mediaSearchQuery,setMediaSearchQuery]=useState(""),[mediaSearchResults,setMediaSearchResults]=useState([]),[mediaSearchBusy,setMediaSearchBusy]=useState(false),[mediaSearchSource,setMediaSearchSource]=useState(""),[mediaSearchKind,setMediaSearchKind]=useState("image"),[mediaDownloading,setMediaDownloading]=useState("");
- const [imagePrompt,setImagePrompt]=useState(""),[imageAspect,setImageAspect]=useState("1:1"),[imageBusy,setImageBusy]=useState(false),[generatedImage,setGeneratedImage]=useState(null);
+ const [imagePrompt,setImagePrompt]=useState(""),[imageAspect,setImageAspect]=useState("1:1"),[imageBusy,setImageBusy]=useState(false),[generatedImage,setGeneratedImage]=useState(null),[imageReference,setImageReference]=useState(null);
  const [notice,setNotice]=useState("");
  const [autoStartPending,setAutoStartPending]=useState(false);
  const refresh=()=>{
@@ -88,17 +88,24 @@ function CreativeLearningWorkspace({ authSession, autoStartOnFileSelect = false,
  };
  const saveGeneratedLesson=()=>{const plan=plans.find(item=>item.id===lessonPlanId)||plans[0];const topic=plan?.topics.find(item=>item.id===lessonTopic)||plan?.topics.find(item=>item.status!=="completed")||plan?.topics[0];if(!selected){setNotice("Select a creative project in the Projects tab before saving this lesson as a draft.");return;}if(!lessonOutput.trim()){setNotice("Generate or enter lesson content first.");return;}run(()=>auroraRuntime.saveCreativeDraft({projectId:selected,title:(plan?.subject||"Study")+" — "+(topic?.name||"Lesson"),content:lessonOutput,userApproved:true}),"Lesson saved as a draft in your selected creative project.");};
 
- const generateCreativeImage=async()=>{
+ const generateCreativeImage=async(variation=false)=>{
   const prompt=imagePrompt.trim();
   if(prompt.length<8){setNotice("Describe the image in at least 8 characters.");return;}
-  setImageBusy(true);setGeneratedImage(null);setNotice("AURORA is generating your image. This may take a little while…");
+  setImageBusy(true);setGeneratedImage(null);setNotice(imageReference?"AURORA is editing your reference image…":"AURORA is generating your image. This may take a little while…");
   try{
-   const response=await fetch(auroraApiUrl("/api/media-generate"),{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+(authSession?.access_token||"")},body:JSON.stringify({prompt,aspectRatio:imageAspect})});
+   let referenceImages=[];
+   if(imageReference){
+    const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=()=>reject(new Error("Could not read the reference image."));reader.readAsDataURL(imageReference);});
+    const encoded=String(dataUrl).split(",")[1]||"";
+    if(!encoded)throw new Error("The reference image could not be prepared.");
+    referenceImages=[{data:encoded,mimeType:imageReference.type}];
+   }
+   const response=await fetch(auroraApiUrl("/api/media-generate"),{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+(authSession?.access_token||"")},body:JSON.stringify({prompt,aspectRatio:imageAspect,provider:"auto",enhancePrompt:true,variation,referenceImages})});
    const data=await response.json().catch(()=>({}));
    if(!response.ok)throw new Error(data.error||"Image generation is unavailable.");
    if(!data.image?.data||!["image/png","image/jpeg","image/webp"].includes(data.image.mimeType))throw new Error("The image service returned an unsupported image.");
-   setGeneratedImage({data:data.image.data,mimeType:data.image.mimeType,model:data.model||"Gemini image model"});
-   setNotice("Image generated. Preview it, then download it if you want to keep it.");
+   setGeneratedImage({data:data.image.data,mimeType:data.image.mimeType,model:data.model||"AURORA image model",provider:data.provider||"unknown",operation:data.operation||"generate"});
+   setNotice(data.operation==="edit"?"Image edited. Preview it, then download it if you want to keep it.":"Image generated. Preview it, then download it if you want to keep it.");
   }catch(error){setNotice(error?.message||"Image generation failed. Check provider configuration and try again.");}
   finally{setImageBusy(false);}
  };
