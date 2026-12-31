@@ -42,6 +42,8 @@ if (!token) {
     body: JSON.stringify({ prompt: "A safe test image of a blue geometric flower" })
   });
   assert.equal(unauth.status, 401, "Unauthenticated generation must be rejected before provider usage.");
+  const unauthBody = await unauth.json().catch(() => ({}));
+  assert.equal(unauthBody.code, "AUTH_REQUIRED", "Unauthenticated requests must return the stable AUTH_REQUIRED code.");
   console.log("Authentication guard passed. Live generation skipped: set AURORA_IMAGE_SMOKE_TOKEN to an authenticated test session to run a real provider request.");
   process.exit(0);
 }
