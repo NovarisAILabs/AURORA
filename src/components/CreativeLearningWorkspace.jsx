@@ -95,10 +95,22 @@ function CreativeLearningWorkspace({ authSession, autoStartOnFileSelect = false,
   try{
    let referenceImages=[];
    if(imageReference){
-    const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=()=>reject(new Error("Could not read the reference image."));reader.readAsDataURL(imageReference);});
+    if(imageReference.size>6*1024*1024)throw new Error("Choose a reference image smaller than 6 MB.");
+    let referenceBlob=imageReference;
+    if(typeof createImageBitmap==="function"){
+     const bitmap=await createImageBitmap(imageReference);
+     const scale=Math.min(1,510/Math.max(bitmap.width,bitmap.height));
+     const canvas=document.createElement("canvas");
+     canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+     const context=canvas.getContext("2d");
+     if(!context)throw new Error("Could not prepare the reference image.");
+     context.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();
+     referenceBlob=await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("Could not resize the reference image.")),imageReference.type||"image/png",0.9));
+    }
+    const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=()=>reject(new Error("Could not read the reference image."));reader.readAsDataURL(referenceBlob);});
     const encoded=String(dataUrl).split(",")[1]||"";
     if(!encoded)throw new Error("The reference image could not be prepared.");
-    referenceImages=[{data:encoded,mimeType:imageReference.type}];
+    referenceImages=[{data:encoded,mimeType:referenceBlob.type||imageReference.type}];
    }
    const response=await fetch(auroraApiUrl("/api/media-generate"),{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+(authSession?.access_token||"")},body:JSON.stringify({prompt,aspectRatio:imageAspect,provider:"auto",enhancePrompt:true,variation,referenceImages})});
    const data=await response.json().catch(()=>({}));
