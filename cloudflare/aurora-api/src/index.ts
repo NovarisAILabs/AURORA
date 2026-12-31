@@ -438,9 +438,9 @@ export default {
     }
 
     if (url.pathname === "/api/media-generate") {
-      const mediaConfigured = Boolean((env.SUPABASE_URL || env.VITE_SUPABASE_URL || env.VITE_SUPABASE_API) && (env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY) && env.GEMINI_API_KEY);
-      if (request.method !== "POST" || !workerRouteOriginAllowed(request, env) || mediaConfigured) return handleMediaGenerate(request, env);
-      return proxyToLegacy(request, env);
+      // Image generation is free-only: never proxy to the legacy Gemini route,
+      // which may not have the same quota guard or Cloudflare AI binding.
+      return handleMediaGenerate(request, env);
     }
 
     if (url.pathname === "/api/admin/agent-factory") return handleAgentFactory(request, env);
