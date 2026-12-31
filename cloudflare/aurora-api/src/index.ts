@@ -150,7 +150,7 @@ async function handleMetadata(request: Request, env: Env, route: string): Promis
         supabaseConnectivity: supabaseProbe.status,
         supabaseAuth: supabaseProbe.status === "reachable",
         userScopedData: supabase && supabaseProbe.status === "reachable",
-        imageGeneration: Boolean(env.GEMINI_API_KEY),
+        imageGeneration: Boolean(env.AI || (env.GEMINI_API_KEY && String(env.GEMINI_IMAGE_FREE_TIER_ENABLED).toLowerCase() === "true")),
         imageSearch: {
           brave: Boolean(env.BRAVE_SEARCH_API_KEY),
           pexels: Boolean(env.PEXELS_API_KEY),
