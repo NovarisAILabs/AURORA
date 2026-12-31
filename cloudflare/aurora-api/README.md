@@ -357,3 +357,29 @@ In Cloudflare Dashboard:
 5. Refresh AURORA after the production health check passes.
 
 Do not put the key in source control, `wrangler.jsonc`, or frontend build-time variables. The Worker exposes only the public anon key through its existing public-config endpoint; database access must remain protected by Supabase Row Level Security.
+
+
+### Stages 5–6: provider readiness and live image verification
+
+The health endpoints expose a safe `imageGeneration` diagnostic: Cloudflare AI
+binding presence, Gemini key presence, the explicit Gemini free-tier switch, and
+which providers are eligible for an attempt. This is configuration reporting,
+not a claim that a provider is healthy or that quota remains. Provider quota
+balances are not exposed or inferred.
+
+Run the local image contract suite with `npm run test:image-generation`.
+After deployment, set `AURORA_WORKER_URL` to the bare HTTPS Worker origin and
+run `npm run test:image-generation:deployed`. Without a token, the deployed
+smoke test verifies health, metadata, and that unauthenticated image requests
+are rejected before provider use. To perform one real generation, additionally
+set `AURORA_IMAGE_SMOKE_TOKEN` to a valid short-lived Supabase access token
+for a test account. The script validates the returned image bytes and MIME
+type. It never prints or stores the token.
+
+Reference-edit smoke testing is opt-in: set `AURORA_IMAGE_SMOKE_EDIT=true`
+only when you intentionally want a second provider request using the generated
+test image as a reference. These live requests may consume the configured
+Cloudflare Workers AI free allocation. Gemini remains disabled unless the
+project's image-model free-tier eligibility is independently confirmed and
+`GEMINI_IMAGE_FREE_TIER_ENABLED=true` is explicitly set. No paid fallback is
+available.
