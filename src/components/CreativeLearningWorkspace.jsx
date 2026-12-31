@@ -389,11 +389,13 @@ function CreativeLearningWorkspace({ authSession, autoStartOnFileSelect = false,
     <div className="clw-panel clw-wide">
    <div className="clw-panel clw-wide">
     <h3>AI Image Creator</h3>
-    <p className="clw-help">Generate an original image from your description using the configured Gemini image service. Your prompt is sent only when you press Generate. The result is previewed here and downloaded only when you choose.</p>
-    <label>Describe the image<textarea rows={4} maxLength={1800} value={imagePrompt} onChange={e=>setImagePrompt(e.target.value)} placeholder="A detailed educational illustration of a plant cell, with clear organelles and a clean textbook diagram style…"/></label>
+    <p className="clw-help">Create or edit images with AURORA's free-first Gemini and Cloudflare image providers. Prompt enhancement is enabled automatically. Images are only downloaded when you choose.</p>
+    <label>Describe the image or edit<textarea rows={4} maxLength={1800} value={imagePrompt} onChange={e=>setImagePrompt(e.target.value)} placeholder="A cinematic, highly detailed futuristic city at sunset…"/></label>
+    <label>Reference image (optional; adds image-editing mode)<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>setImageReference(e.target.files?.[0]||null)}/></label>
+    {imageReference&&<small>Reference selected: {imageReference.name} · <button type="button" onClick={()=>setImageReference(null)}>Remove</button></small>}
     <label>Image shape<select value={imageAspect} onChange={e=>setImageAspect(e.target.value)}><option value="1:1">Square</option><option value="16:9">Landscape</option><option value="9:16">Portrait</option><option value="4:3">Classic landscape</option><option value="3:4">Classic portrait</option></select></label>
-    <div className="clw-actions"><button className="clw-primary" onClick={generateCreativeImage} disabled={imageBusy||imagePrompt.trim().length<8}>{imageBusy?"Generating image…":"Generate image"}</button><button onClick={downloadGeneratedImage} disabled={!generatedImage}>Download image</button></div>
-    {generatedImage&&<div className="clw-generated-image"><img src={"data:"+generatedImage.mimeType+";base64,"+generatedImage.data} alt="AURORA-generated creative image"/><small>Generated with {generatedImage.model}. Review the result before publishing.</small></div>}
+    <div className="clw-actions"><button className="clw-primary" onClick={()=>generateCreativeImage(false)} disabled={imageBusy||imagePrompt.trim().length<8}>{imageBusy?(imageReference?"Editing image…":"Generating image…"):(imageReference?"Edit image":"Generate image")}</button><button onClick={()=>generateCreativeImage(true)} disabled={imageBusy||imagePrompt.trim().length<8}>Create variation</button><button onClick={downloadGeneratedImage} disabled={!generatedImage}>Download image</button></div>
+    {generatedImage&&<div className="clw-generated-image"><img src={"data:"+generatedImage.mimeType+";base64,"+generatedImage.data} alt="AURORA-generated creative image"/><small>Generated with {generatedImage.model} via {generatedImage.provider}. Review the result before publishing.</small></div>}
    </div>
    <h3>AURORA Media Browser & Download Centre</h3>
    <p className="clw-help">Search public media libraries, preview matching images and videos, then download direct files into Android Downloads. Other providers open their official pages so you can use their own download controls.</p>
