@@ -19,3 +19,11 @@ export async function deleteAuroraImage(id){return transact("readwrite",store=>s
 export async function getAuroraImageStorageSummary(){
  const items=await listAuroraImages(250);return {count:items.length,bytes:items.reduce((sum,item)=>sum+(item.bytes||0),0)};
 }
+
+const USAGE_KEY="aurora-image-generation-usage-v1";
+export function recordAuroraGeneration(provider){
+ try{const today=new Date().toISOString().slice(0,10),current=JSON.parse(localStorage.getItem(USAGE_KEY)||"{}"),entry=current.date===today?current:{date:today,total:0,cloudflare:0,gemini:0};entry.total=(entry.total||0)+1;if(provider==="cloudflare"||provider==="gemini")entry[provider]=(entry[provider]||0)+1;localStorage.setItem(USAGE_KEY,JSON.stringify(entry));return entry;}catch{return {date:new Date().toISOString().slice(0,10),total:null,cloudflare:null,gemini:null};}
+}
+export function getAuroraGenerationUsage(){
+ try{const today=new Date().toISOString().slice(0,10),entry=JSON.parse(localStorage.getItem(USAGE_KEY)||"{}");return entry.date===today?entry:{date:today,total:0,cloudflare:0,gemini:0};}catch{return {date:new Date().toISOString().slice(0,10),total:null,cloudflare:null,gemini:null};}
+}
