@@ -14,7 +14,8 @@
     "media": "node scripts/aurora-media-cli.mjs",
     "media:providers": "node scripts/aurora-media-cli.mjs providers",
     "media:doctor": "node scripts/aurora-media-cli.mjs doctor",
-    "test:image-generation": "node scripts/test-image-generation.mjs"
+    "test:image-generation": "node scripts/test-image-generation.mjs",
+    "test:image-generation:deployed": "node scripts/test-image-generation-deployed.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261119.1",
