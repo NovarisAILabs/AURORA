@@ -205,3 +205,11 @@ AURORA can optionally read a user-supplied public webpage using Cloudflare Brows
 | AURORA_CLOUDFLARE_BROWSER_ENABLED | Optional; defaults true when credentials exist | Set false to disable the integration |
 
 The integration only runs when the user explicitly asks AURORA to read/browse a message containing a public HTTP(S) URL. It uses one Markdown Quick Action per request, does not launch a persistent browser session, and caps returned text. If Cloudflare returns a daily-limit response, AURORA falls back to its existing search/provider path. Keep the account on the Workers Free plan and monitor the Browser Run usage dashboard. Never put the API token in a VITE_ variable, source file, APK, or chat message.
+
+
+## Image-generation free-tier controls
+
+- `GEMINI_IMAGE_FREE_TIER_ENABLED` — defaults to `false`. Set to `true` only after confirming the selected Gemini image model is eligible for free use in the Google project. This is a server-side flag; never expose it as a `VITE_` variable.
+- `GEMINI_IMAGE_MODEL` — optional server-side image model override; defaults to `gemini-3.1-flash-image` (Nano Banana 2). Model access and free-tier eligibility are controlled by Google and can change.
+- Cloudflare Workers AI image generation uses the Worker's `AI` binding and its published free allocation. It does not need a provider API key in the frontend.
+- AURORA's image provider router never falls back to a paid image provider. If the available free quota is exhausted, it returns an availability message instead.
