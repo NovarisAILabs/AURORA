@@ -213,3 +213,23 @@ The integration only runs when the user explicitly asks AURORA to read/browse a 
 - `GEMINI_IMAGE_MODEL` — optional server-side image model override; defaults to `gemini-3.1-flash-image` (Nano Banana 2). Model access and free-tier eligibility are controlled by Google and can change.
 - Cloudflare Workers AI image generation uses the Worker's `AI` binding and its published free allocation. It does not need a provider API key in the frontend.
 - AURORA's image provider router never falls back to a paid image provider. If the available free quota is exhausted, it returns an availability message instead.
+
+
+## Image-generation release verification (Stages 5–6)
+
+The Cloudflare Worker health endpoints report image-provider configuration
+without exposing credentials. `cloudflareWorkersAI.bindingConfigured` means
+the Worker has an AI binding; it does not guarantee model availability or
+remaining free allocation. Gemini image inference remains opt-in and must not
+be enabled until the exact Google project/model free-tier eligibility has been
+verified. The API does not estimate provider quota.
+
+For post-deployment verification, set `AURORA_WORKER_URL` to the bare HTTPS
+origin and run `npm run test:image-generation:deployed` from
+`cloudflare/aurora-api`. The no-token run checks health/metadata and confirms
+that unauthenticated generation is rejected. For one real generation, provide
+`AURORA_IMAGE_SMOKE_TOKEN` as a short-lived Supabase access token belonging to
+a test account. Set `AURORA_IMAGE_SMOKE_EDIT=true` only to opt into a second
+reference-edit request. Do not paste access tokens into source files, commits,
+or logs. These live tests can consume Workers AI free allocation; no paid
+provider fallback is used.
