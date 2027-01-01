@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const library=fs.readFileSync(new URL("../src/core/aurora-image-library.js",import.meta.url),"utf8");
+const workspace=fs.readFileSync(new URL("../src/components/CreativeLearningWorkspace.jsx",import.meta.url),"utf8");
+const app=fs.readFileSync(new URL("../src/App.jsx",import.meta.url),"utf8");
+for(const token of ["indexedDB.open","image/png","image/jpeg","image/webp","saveAuroraImage","listAuroraImages","deleteAuroraImage","getAuroraImageStorageSummary"])assert.ok(library.includes(token),`library missing ${token}`);
+for(const token of ["Image library","Save to library","Open full screen","Delete image","getAuroraImageStorageSummary"])assert.ok(workspace.includes(token),`workspace missing ${token}`);
+assert.ok(app.includes("onSendToChat"),"workspace-to-chat integration callback missing");
+assert.ok(app.includes("generatedImage"),"chat generated-image rendering missing");
+console.log("AURORA image management and chat integration contracts passed.");

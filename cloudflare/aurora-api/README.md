@@ -244,14 +244,27 @@ legacy request fields, verifies the caller's Supabase access token before
 contacting ElevenLabs, and returns MPEG audio on success. Configure the
 Supabase URL, anon key, and ElevenLabs API key as Worker runtime secrets.
 
-## Migrated authenticated image-generation endpoint
+## Free-first image-generation and editing engine
 
-The `POST /api/media-generate` route runs in the Cloudflare Worker when the
-Supabase URL, anon key, and Gemini key are configured. It verifies the caller
-before contacting the provider and returns generated image data to the
-authenticated client. Keep provider credentials in Worker secrets only.
+The authenticated `POST /api/media-generate` Worker endpoint supports text-to-image
+generation, reference-image editing, prompt enhancement, and distinct variations.
+It routes to Cloudflare Workers AI `@cf/black-forest-labs/flux-2-klein-9b` first,
+with Gemini Nano Banana (`gemini-3.1-flash-image`) available only when
+`GEMINI_IMAGE_FREE_TIER_ENABLED=true` is explicitly set after verifying that
+the Google project is eligible for free-tier image inference. This guard prevents
+an existing Gemini key from silently triggering potentially billable image calls.
 
+Cloudflare Workers AI is configured by the `AI` binding in `wrangler.jsonc`.
+The Cloudflare model supports text-to-image and up to four reference images for
+editing; reference-image constraints are model-specific. Gemini accepts image
+and text inputs through the Interactions API. The endpoint validates caller
+Supabase sessions, prompts, reference-image types and payload sizes, returns
+base64 image data, and never saves user images automatically.
 
+Provider fallback is free-only. If no eligible free provider is configured or
+all free quotas are exhausted, the endpoint returns a clear error instead of
+switching to a paid provider. Generated images remain in the client until the
+user explicitly downloads or saves them.
 ## Free-first federated image and media search
 
 `GET /api/media-search?q=...` searches a free-first provider pool in parallel:
@@ -344,3 +357,29 @@ In Cloudflare Dashboard:
 5. Refresh AURORA after the production health check passes.
 
 Do not put the key in source control, `wrangler.jsonc`, or frontend build-time variables. The Worker exposes only the public anon key through its existing public-config endpoint; database access must remain protected by Supabase Row Level Security.
+
+
+### Stages 5–6: provider readiness and live image verification
+
+The health endpoints expose a safe `imageGeneration` diagnostic: Cloudflare AI
+binding presence, Gemini key presence, the explicit Gemini free-tier switch, and
+which providers are eligible for an attempt. This is configuration reporting,
+not a claim that a provider is healthy or that quota remains. Provider quota
+balances are not exposed or inferred.
+
+Run the local image contract suite with `npm run test:image-generation`.
+After deployment, set `AURORA_WORKER_URL` to the bare HTTPS Worker origin and
+run `npm run test:image-generation:deployed`. Without a token, the deployed
+smoke test verifies health, metadata, and that unauthenticated image requests
+are rejected before provider use. To perform one real generation, additionally
+set `AURORA_IMAGE_SMOKE_TOKEN` to a valid short-lived Supabase access token
+for a test account. The script validates the returned image bytes and MIME
+type. It never prints or stores the token.
+
+Reference-edit smoke testing is opt-in: set `AURORA_IMAGE_SMOKE_EDIT=true`
+only when you intentionally want a second provider request using the generated
+test image as a reference. These live requests may consume the configured
+Cloudflare Workers AI free allocation. Gemini remains disabled unless the
+project's image-model free-tier eligibility is independently confirmed and
+`GEMINI_IMAGE_FREE_TIER_ENABLED=true` is explicitly set. No paid fallback is
+available.

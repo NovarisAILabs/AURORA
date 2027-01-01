@@ -11,7 +11,7 @@ for (const value of [
   "prompt.length > 1800",
   "AbortSignal.timeout(90000)",
   "image_size: \"1K\"",
-  "data.length > 14000000",
+  "data.length <= 14000000",
   "saved: false"
 ]) assert.ok(endpoint.includes(value), "Image endpoint safeguard missing: " + value);
 

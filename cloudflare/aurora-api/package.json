@@ -7,13 +7,15 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "typecheck": "tsc --noEmit",
-    "test:contracts": "node scripts/test-tool-call-lifecycle.mjs && node scripts/test-chat-intent-classification.mjs && node scripts/test-chat-capability-executors.mjs && node scripts/test-agent-factory-contracts.mjs && node scripts/test-mcp-architecture.mjs && node scripts/test-mcp-app-origin-discovery.mjs && node scripts/test-worker-contracts.mjs && node scripts/test-provider-registry.mjs && node scripts/test-media-search-contracts.mjs && node scripts/test-media-image-proxy.mjs && node scripts/test-search-intent-contracts.mjs && node scripts/test-chat-mobile-contracts.mjs",
+    "test:contracts": "node scripts/test-tool-call-lifecycle.mjs && node scripts/test-chat-intent-classification.mjs && node scripts/test-chat-capability-executors.mjs && node scripts/test-agent-factory-contracts.mjs && node scripts/test-mcp-architecture.mjs && node scripts/test-mcp-app-origin-discovery.mjs && node scripts/test-worker-contracts.mjs && node scripts/test-provider-registry.mjs && node scripts/test-media-search-contracts.mjs && node scripts/test-media-image-proxy.mjs && node scripts/test-search-intent-contracts.mjs && node scripts/test-chat-mobile-contracts.mjs && npm run test:image-generation",
     "test:smoke-contracts": "node scripts/test-deployed-worker-contracts.mjs",
     "test:deployed": "node scripts/test-deployed-worker.mjs && node scripts/test-supabase-rls.mjs",
     "test:preflight": "node scripts/deployment-preflight.mjs",
     "media": "node scripts/aurora-media-cli.mjs",
     "media:providers": "node scripts/aurora-media-cli.mjs providers",
-    "media:doctor": "node scripts/aurora-media-cli.mjs doctor"
+    "media:doctor": "node scripts/aurora-media-cli.mjs doctor",
+    "test:image-generation": "node scripts/test-image-generation.mjs",
+    "test:image-generation:deployed": "node scripts/test-image-generation-deployed.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261119.1",

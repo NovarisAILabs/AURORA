@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { auroraRuntime } from "../core/aurora-runtime";
 import { auroraNative, auroraApiUrl } from "../lib/aurora-native";
+import { saveAuroraImage, listAuroraImages, getAuroraImage, deleteAuroraImage, getAuroraImageStorageSummary, recordAuroraGeneration, getAuroraGenerationUsage } from "../core/aurora-image-library.js";
 import { BookOpen, Captions, FolderKanban, Plus, Save, Trash2, Download, RefreshCw, Mic, Square, FileText } from "lucide-react";
 
 const subjects=["biology","chemistry","physics","mathematics","english","computer_science","microbiology","other"];
 const projectTypes=["writing","video","audio","design","research","study","other"];
-function CreativeLearningWorkspace({ authSession, autoStartOnFileSelect = false, onAutoStartConsumed }){
+function CreativeLearningWorkspace({ authSession, autoStartOnFileSelect = false, onAutoStartConsumed, onSendToChat }){
  const [tab,setTab]=useState("projects"),[projects,setProjects]=useState([]),[selected,setSelected]=useState(""),[drafts,setDrafts]=useState([]),[assets,setAssets]=useState([]),[decks,setDecks]=useState([]),[plans,setPlans]=useState([]);
  const [projectTitle,setProjectTitle]=useState(""),[projectType,setProjectType]=useState("study"),[projectGoal,setProjectGoal]=useState("");
  const [draftTitle,setDraftTitle]=useState("Working draft"),[draftText,setDraftText]=useState("");
@@ -25,14 +26,14 @@ function CreativeLearningWorkspace({ authSession, autoStartOnFileSelect = false,
  const [analysisFile,setAnalysisFile]=useState(null),[analysisOutput,setAnalysisOutput]=useState(""),[analysisBusy,setAnalysisBusy]=useState(false);
  const [mediaFile,setMediaFile]=useState(null),[mediaTranscript,setMediaTranscript]=useState(""),[mediaBusy,setMediaBusy]=useState(false),[mediaResumeOffset,setMediaResumeOffset]=useState(0),[mediaProgress,setMediaProgress]=useState("");
  const [mediaSearchQuery,setMediaSearchQuery]=useState(""),[mediaSearchResults,setMediaSearchResults]=useState([]),[mediaSearchBusy,setMediaSearchBusy]=useState(false),[mediaSearchSource,setMediaSearchSource]=useState(""),[mediaSearchKind,setMediaSearchKind]=useState("image"),[mediaDownloading,setMediaDownloading]=useState("");
- const [imagePrompt,setImagePrompt]=useState(""),[imageAspect,setImageAspect]=useState("1:1"),[imageBusy,setImageBusy]=useState(false),[generatedImage,setGeneratedImage]=useState(null);
+ const [imagePrompt,setImagePrompt]=useState(""),[imageAspect,setImageAspect]=useState("1:1"),[imageBusy,setImageBusy]=useState(false),[generatedImage,setGeneratedImage]=useState(null),[imageReference,setImageReference]=useState(null);\n const [savedImages,setSavedImages]=useState([]),[imagePreview,setImagePreview]=useState(null),[imageStorage,setImageStorage]=useState({count:0,bytes:0}),[imageUsage,setImageUsage]=useState(getAuroraGenerationUsage());
  const [notice,setNotice]=useState("");
  const [autoStartPending,setAutoStartPending]=useState(false);
  const refresh=()=>{
   const ps=auroraRuntime.listCreativeProjects();setProjects(ps);setSelected(current=>ps.some(p=>p.id===current)?current:(ps[0]?.id||""));
   setDrafts(auroraRuntime.listCreativeDrafts());setAssets(auroraRuntime.listCreativeAssets());setDecks(auroraRuntime.listFlashcardDecks());setPlans(auroraRuntime.listStudyPlans());setQuizHistory(auroraRuntime.listPracticeQuizAttempts({limit:20}));setQuizPerformance(auroraRuntime.practiceQuizPerformance());setDueCards(auroraRuntime.listDueFlashcards({limit:100}));setFlashSummary(auroraRuntime.flashcardReviewSummary());setLearningInsights(auroraRuntime.getLearningInsights());
  };
- useEffect(()=>{refresh();},[]);
+ useEffect(()=>{refresh();void refreshImageLibrary();},[]);
  useEffect(()=>()=>{try{browserRecognition.current?.stop();}catch{}if(auroraNative.isAndroid())auroraNative.stopSpeechRecognition().catch(()=>{});const handles=speechHandles.current.splice(0);handles.forEach(handle=>{try{handle.remove();}catch{}});},[]);
  const activeProject=projects.find(p=>p.id===selected);
  const projectDrafts=useMemo(()=>drafts.filter(d=>d.projectId===selected),[drafts,selected]);
@@ -88,17 +89,42 @@ function CreativeLearningWorkspace({ authSession, autoStartOnFileSelect = false,
  };
  const saveGeneratedLesson=()=>{const plan=plans.find(item=>item.id===lessonPlanId)||plans[0];const topic=plan?.topics.find(item=>item.id===lessonTopic)||plan?.topics.find(item=>item.status!=="completed")||plan?.topics[0];if(!selected){setNotice("Select a creative project in the Projects tab before saving this lesson as a draft.");return;}if(!lessonOutput.trim()){setNotice("Generate or enter lesson content first.");return;}run(()=>auroraRuntime.saveCreativeDraft({projectId:selected,title:(plan?.subject||"Study")+" — "+(topic?.name||"Lesson"),content:lessonOutput,userApproved:true}),"Lesson saved as a draft in your selected creative project.");};
 
- const generateCreativeImage=async()=>{
+
+ const refreshImageLibrary=async()=>{try{const [items,summary]=await Promise.all([listAuroraImages(100),getAuroraImageStorageSummary()]);setSavedImages(items);setImageStorage(summary);}catch(error){setNotice(error?.message||"The local image library is unavailable.");}};
+ const saveCurrentImage=async()=>{if(!generatedImage?.data)return;try{await saveAuroraImage({...generatedImage,prompt:imagePrompt});await refreshImageLibrary();setNotice("Image saved to your private on-device library.");}catch(error){setNotice(error?.message||"Could not save this image locally.");}};
+ const openSavedImage=async(id)=>{try{const item=await getAuroraImage(id);if(item)setImagePreview(item);}catch(error){setNotice(error?.message||"Could not open saved image.");}};
+ const removeSavedImage=async(id)=>{try{await deleteAuroraImage(id);if(imagePreview?.id===id)setImagePreview(null);await refreshImageLibrary();setNotice("Saved image deleted from this device.");}catch(error){setNotice(error?.message||"Could not delete saved image.");}};
+ const downloadSavedImage=(item)=>{if(!item?.data)return;const extension=item.mimeType==="image/jpeg"?"jpg":item.mimeType==="image/webp"?"webp":"png";const link=document.createElement("a");link.href="data:"+item.mimeType+";base64,"+item.data;link.download="aurora-image."+extension;link.click();setNotice("Image download requested.");};
+\n const generateCreativeImage=async(variation=false)=>{
   const prompt=imagePrompt.trim();
   if(prompt.length<8){setNotice("Describe the image in at least 8 characters.");return;}
-  setImageBusy(true);setGeneratedImage(null);setNotice("AURORA is generating your image. This may take a little while…");
+  setImageBusy(true);setGeneratedImage(null);setNotice(imageReference?"AURORA is editing your reference image…":"AURORA is generating your image. This may take a little while…");
   try{
-   const response=await fetch(auroraApiUrl("/api/media-generate"),{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+(authSession?.access_token||"")},body:JSON.stringify({prompt,aspectRatio:imageAspect})});
+   let referenceImages=[];
+   if(imageReference){
+    if(imageReference.size>6*1024*1024)throw new Error("Choose a reference image smaller than 6 MB.");
+    let referenceBlob=imageReference;
+    if(typeof createImageBitmap==="function"){
+     const bitmap=await createImageBitmap(imageReference);
+     const scale=Math.min(1,510/Math.max(bitmap.width,bitmap.height));
+     const canvas=document.createElement("canvas");
+     canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+     const context=canvas.getContext("2d");
+     if(!context)throw new Error("Could not prepare the reference image.");
+     context.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();
+     referenceBlob=await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("Could not resize the reference image.")),imageReference.type||"image/png",0.9));
+    }
+    const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=()=>reject(new Error("Could not read the reference image."));reader.readAsDataURL(referenceBlob);});
+    const encoded=String(dataUrl).split(",")[1]||"";
+    if(!encoded)throw new Error("The reference image could not be prepared.");
+    referenceImages=[{data:encoded,mimeType:referenceBlob.type||imageReference.type}];
+   }
+   const response=await fetch(auroraApiUrl("/api/media-generate"),{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+(authSession?.access_token||"")},body:JSON.stringify({prompt,aspectRatio:imageAspect,provider:"auto",enhancePrompt:true,variation,referenceImages})});
    const data=await response.json().catch(()=>({}));
    if(!response.ok)throw new Error(data.error||"Image generation is unavailable.");
    if(!data.image?.data||!["image/png","image/jpeg","image/webp"].includes(data.image.mimeType))throw new Error("The image service returned an unsupported image.");
-   setGeneratedImage({data:data.image.data,mimeType:data.image.mimeType,model:data.model||"Gemini image model"});
-   setNotice("Image generated. Preview it, then download it if you want to keep it.");
+   setGeneratedImage({data:data.image.data,mimeType:data.image.mimeType,model:data.model||"AURORA image model",provider:data.provider||"unknown",operation:data.operation||"generate"});setImageUsage(recordAuroraGeneration(data.provider||"unknown"));
+   setNotice(data.operation==="edit"?"Image edited. Preview it, then download it if you want to keep it.":"Image generated. Preview it, then download it if you want to keep it.");
   }catch(error){setNotice(error?.message||"Image generation failed. Check provider configuration and try again.");}
   finally{setImageBusy(false);}
  };
@@ -382,13 +408,23 @@ function CreativeLearningWorkspace({ authSession, autoStartOnFileSelect = false,
     <div className="clw-panel clw-wide">
    <div className="clw-panel clw-wide">
     <h3>AI Image Creator</h3>
-    <p className="clw-help">Generate an original image from your description using the configured Gemini image service. Your prompt is sent only when you press Generate. The result is previewed here and downloaded only when you choose.</p>
-    <label>Describe the image<textarea rows={4} maxLength={1800} value={imagePrompt} onChange={e=>setImagePrompt(e.target.value)} placeholder="A detailed educational illustration of a plant cell, with clear organelles and a clean textbook diagram style…"/></label>
+    <p className="clw-help">Create or edit images with AURORA's free-first Gemini and Cloudflare image providers. Prompt enhancement is enabled automatically. Images are only downloaded when you choose.</p>
+    <label>Describe the image or edit<textarea rows={4} maxLength={1800} value={imagePrompt} onChange={e=>setImagePrompt(e.target.value)} placeholder="A cinematic, highly detailed futuristic city at sunset…"/></label>
+    <label>Reference image (optional; adds image-editing mode)<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>setImageReference(e.target.files?.[0]||null)}/></label>
+    {imageReference&&<small>Reference selected: {imageReference.name} · <button type="button" onClick={()=>setImageReference(null)}>Remove</button></small>}
     <label>Image shape<select value={imageAspect} onChange={e=>setImageAspect(e.target.value)}><option value="1:1">Square</option><option value="16:9">Landscape</option><option value="9:16">Portrait</option><option value="4:3">Classic landscape</option><option value="3:4">Classic portrait</option></select></label>
-    <div className="clw-actions"><button className="clw-primary" onClick={generateCreativeImage} disabled={imageBusy||imagePrompt.trim().length<8}>{imageBusy?"Generating image…":"Generate image"}</button><button onClick={downloadGeneratedImage} disabled={!generatedImage}>Download image</button></div>
-    {generatedImage&&<div className="clw-generated-image"><img src={"data:"+generatedImage.mimeType+";base64,"+generatedImage.data} alt="AURORA-generated creative image"/><small>Generated with {generatedImage.model}. Review the result before publishing.</small></div>}
+    <div className="clw-actions"><button className="clw-primary" onClick={()=>generateCreativeImage(false)} disabled={imageBusy||imagePrompt.trim().length<8}>{imageBusy?(imageReference?"Editing image…":"Generating image…"):(imageReference?"Edit image":"Generate image")}</button><button onClick={()=>generateCreativeImage(true)} disabled={imageBusy||imagePrompt.trim().length<8}>Create variation</button><button onClick={downloadGeneratedImage} disabled={!generatedImage}>Download image</button></div>
+    {generatedImage&&<div className="clw-generated-image"><img src={"data:"+generatedImage.mimeType+";base64,"+generatedImage.data} alt="AURORA-generated creative image"/><small>Generated with {generatedImage.model} via {generatedImage.provider}. Review the result before publishing.</small><div className="clw-actions"><button onClick={saveCurrentImage}>Save to library</button>{onSendToChat&&<button onClick={()=>onSendToChat({...generatedImage,prompt:imagePrompt})}>Send to chat</button>}</div></div>}
    </div>
-   <h3>AURORA Media Browser & Download Centre</h3>
+
+   <section className="clw-image-library">
+    <h3>Image library</h3>
+    <p className="clw-help">Only images you explicitly save are kept on this device. {imageStorage.count} saved · {(imageStorage.bytes/1048576).toFixed(1)} MB estimated local storage.</p>
+    <p className="clw-help">Today's generation activity on this device: {imageUsage.total===null?"not available":imageUsage.total+" successful image request(s)"} · Cloudflare {imageUsage.cloudflare??"—"} · Gemini {imageUsage.gemini??"—"}. This is a local activity counter, not a provider quota balance.</p>
+    {savedImages.length===0?<p className="clw-empty">Your saved images will appear here after you choose “Save to library”.</p>:<div className="clw-media-search-grid">{savedImages.map(item=><article className="clw-media-result" key={item.id}><button type="button" className="clw-image-library-open" onClick={()=>openSavedImage(item.id)}><strong>{item.prompt||"Saved image"}</strong><small>{new Date(item.createdAt).toLocaleString()} · {item.mimeType}</small></button><div className="clw-actions"><button onClick={()=>openSavedImage(item.id)}>Open full screen</button><button onClick={async()=>{const full=await getAuroraImage(item.id);downloadSavedImage(full);}}>Download</button><button onClick={()=>removeSavedImage(item.id)}>Delete</button></div></article>)}</div>}
+   </section>
+   {imagePreview&&<div className="clw-image-lightbox" role="dialog" aria-modal="true" aria-label="Saved image preview" onClick={()=>setImagePreview(null)}><div className="clw-image-lightbox-content" onClick={event=>event.stopPropagation()}><button type="button" onClick={()=>setImagePreview(null)}>Close preview</button><img src={"data:"+imagePreview.mimeType+";base64,"+imagePreview.data} alt={imagePreview.prompt||"Saved AURORA image"}/><p>{imagePreview.prompt}</p><div className="clw-actions"><button onClick={()=>downloadSavedImage(imagePreview)}>Download</button><button onClick={()=>removeSavedImage(imagePreview.id)}>Delete image</button></div></div></div>}
+\n   <h3>AURORA Media Browser & Download Centre</h3>
    <p className="clw-help">Search public media libraries, preview matching images and videos, then download direct files into Android Downloads. Other providers open their official pages so you can use their own download controls.</p>
    <label>Describe the media<input value={mediaSearchQuery} onChange={e=>setMediaSearchQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")searchMediaFallback();}} placeholder="e.g. plant cell animation, rainforest video, microscope image"/></label>
    <label>Media type<select value={mediaSearchKind} onChange={e=>setMediaSearchKind(e.target.value)}><option value="all">Images and videos</option><option value="image">Images only</option><option value="video">Videos only</option></select></label>

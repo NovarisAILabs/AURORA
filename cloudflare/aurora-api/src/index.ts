@@ -116,6 +116,18 @@ async function probeSupabase(env: Env): Promise<{ configured: boolean; status: "
   }
 }
 
+function imageGenerationStatus(env: Env) {
+  const cloudflareBindingConfigured = Boolean(env.AI);
+  const geminiFreeTierEnabled = Boolean(env.GEMINI_API_KEY) && String(env.GEMINI_IMAGE_FREE_TIER_ENABLED).toLowerCase() === "true";
+  return {
+    freeOnly: true,
+    cloudflareWorkersAI: { bindingConfigured: cloudflareBindingConfigured, model: "@cf/black-forest-labs/flux-2-klein-9b" },
+    gemini: { apiKeyConfigured: Boolean(env.GEMINI_API_KEY), freeTierExplicitlyEnabled: geminiFreeTierEnabled, model: String(env.GEMINI_IMAGE_MODEL || "gemini-3.1-flash-image") },
+    eligibleProviderCandidates: [...(cloudflareBindingConfigured ? ["cloudflare"] : []), ...(geminiFreeTierEnabled ? ["gemini"] : [])],
+    readinessMeaning: "Configuration only; a successful authenticated generation is required to verify live provider availability.",
+    providerQuota: "Not exposed or inferred by this endpoint."
+  };
+}
 async function handleMetadata(request: Request, env: Env, route: string): Promise<Response> {
   const headers = corsHeaders(request, env, "GET, OPTIONS");
   const origin = request.headers.get("Origin") || "";
@@ -150,7 +162,8 @@ async function handleMetadata(request: Request, env: Env, route: string): Promis
         supabaseConnectivity: supabaseProbe.status,
         supabaseAuth: supabaseProbe.status === "reachable",
         userScopedData: supabase && supabaseProbe.status === "reachable",
-        imageGeneration: Boolean(env.GEMINI_API_KEY),
+        imageGeneration: Boolean(env.AI || (env.GEMINI_API_KEY && String(env.GEMINI_IMAGE_FREE_TIER_ENABLED).toLowerCase() === "true")),
+        imageGenerationDetails: imageGenerationStatus(env),
         imageSearch: {
           brave: Boolean(env.BRAVE_SEARCH_API_KEY),
           pexels: Boolean(env.PEXELS_API_KEY),
@@ -270,6 +283,7 @@ export default {
         service: "AURORA Cloudflare API",
         platform: "cloudflare-workers",
         stage: env.AURORA_BACKEND_STAGE || "stage-7-release-validation",
+        imageGeneration: imageGenerationStatus(env),
         legacyFallbackConfigured: Boolean(normalizedOrigin(env.LEGACY_API_ORIGIN || "")),
         safeToSwitchClients: false,
         releaseGates: {
@@ -438,9 +452,9 @@ export default {
     }
 
     if (url.pathname === "/api/media-generate") {
-      const mediaConfigured = Boolean((env.SUPABASE_URL || env.VITE_SUPABASE_URL || env.VITE_SUPABASE_API) && (env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY) && env.GEMINI_API_KEY);
-      if (request.method !== "POST" || !workerRouteOriginAllowed(request, env) || mediaConfigured) return handleMediaGenerate(request, env);
-      return proxyToLegacy(request, env);
+      // Image generation is free-only: never proxy to the legacy Gemini route,
+      // which may not have the same quota guard or Cloudflare AI binding.
+      return handleMediaGenerate(request, env);
     }
 
     if (url.pathname === "/api/admin/agent-factory") return handleAgentFactory(request, env);
